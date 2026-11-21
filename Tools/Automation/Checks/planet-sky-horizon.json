@@ -1,0 +1,16 @@
+[
+  {"type":"open_level","path":"Content/Levels/Tests/Planet Sky Horizon.manalevel"},
+  {"type":"gizmos","visible":false},
+  {"type":"sky","name":"Day"},
+  {"type":"wait","frames":260},
+  {"type":"move_camera","position":[3640400.71,4700137.99,2297208.99],"target":[3680195.02,4688099.74,2269181.21]},
+  {"type":"wait","frames":140},
+  {"type":"screenshot","path":"@@OUT@@.seattle.png","clean":true},
+  {"type":"move_camera","position":[5520251.13,40,-3187068],"target":[5498593.86,-4317.79,-3232079.5]},
+  {"type":"wait","frames":140},
+  {"type":"screenshot","path":"@@OUT@@.equator.png","clean":true},
+  {"type":"move_camera","position":[8779664.14,11335466.33,5540231.49],"target":[32,40,32]},
+  {"type":"wait","frames":140},
+  {"type":"screenshot","path":"@@OUT@@.orbit.png","clean":true},
+  {"type":"quit"}
+]

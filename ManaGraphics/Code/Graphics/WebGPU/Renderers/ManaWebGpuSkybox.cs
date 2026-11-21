@@ -153,19 +153,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 CelestialEast = new Vector4(sky.CelestialEast, sky.ConstellationLines),
                 CelestialUp = new Vector4(sky.CelestialUp, Math.Clamp(sky.Space, 0.0f, 1.0f)),
                 CelestialNorth = new Vector4(sky.CelestialNorth, _starCatalogue ? 1.0f : 0.0f),
-                Planet = PlanetEye(camera.Position, sky.Planet)
+                Planet = ManaSky.PlanetEye(camera, sky.Planet)
             };
             Api.QueueWriteBuffer(Queue, (WebGpuBuffer*)_uniformBuffers[slot], 0, &uniform, (nuint)sizeof(SkyboxUniform));
-        }
-
-        private static Vector4 PlanetEye(Vector3 cameraPosition, Vector4 planet)
-        {
-            if (planet.W <= 0.0f)
-            {
-                return Vector4.Zero;
-            }
-            var centre = new Vector3(planet.X, planet.Y, planet.Z);
-            return new Vector4((cameraPosition - centre) / planet.W, 1.0f);
         }
 
         private void EnsurePipeline(TextureFormat colorFormat, uint sampleCount)

@@ -8,6 +8,17 @@ public static class SkyClockChecks
 {
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
+        var planet = new Vector4(32, 40, 32, 6_371_000);
+        var side = new ManaCameraData(Matrix4x4.Identity, Matrix4x4.Identity, new Vector3(6_371_032.5f, 40, 32), 0.1f, 10_000.0f)
+        {
+            PrecisePosition = new ManaPosition(6_371_032.375, 40, 32)
+        };
+        check("the sky observer is relative to the planet centre on its side",
+            ManaSky.PlanetEye(side, planet) == new Vector4((float)(1.0 + 0.375 / 6_371_000), 0, 0, 1), "");
+        var south = side with { Position = new Vector3(32, -6_370_960, 32), PrecisePosition = null };
+        check("the sky observer points outward at the south pole and is disabled on flat scenes",
+            ManaSky.PlanetEye(south, planet) == new Vector4(0, -1, 0, 1) && ManaSky.PlanetEye(side, Vector4.Zero) == Vector4.Zero, "");
+
         check("6 am is sunrise, noon a quarter turn on", Near(ManaSky.PhaseAt(6.0), 0.0f) && Near(ManaSky.PhaseAt(12.0), 0.25f), "");
         var constellationSettings = new ManaIrradianceSettings { Sky = ManaSkyMode.DayNightCycle };
         check("constellation figures are enabled by default", ManaSky.Evaluate(constellationSettings).ConstellationLines == 1.0f, "");

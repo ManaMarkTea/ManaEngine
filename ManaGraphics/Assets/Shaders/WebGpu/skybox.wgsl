@@ -197,15 +197,6 @@ fn sun_visibility(point : vec3<f32>, toward_sun : vec3<f32>) -> f32 {
     return smoothstep(PlanetRadius - 0.0025, PlanetRadius + 0.0025, closest);
 }
 
-// The light scattered towards the eye along a view ray. `jitter`, 0..1 per pixel, shifts where the samples
-// fall so what is left of their steps dissolves into noise rather than lining up into bands.
-fn in_scattered(direction : vec3<f32>, toward_sun : vec3<f32>, jitter : f32) -> vec3<f32> {
-    let through = ray_sphere(vec3<f32>(0.0), AtmosphereRadius, Eye, direction).y;
-    let ground = ray_sphere(vec3<f32>(0.0), PlanetRadius, Eye, direction);
-    let ray_length = select(through, min(through, ground.x), ground.y > 0.0);
-    return in_scattered_along(Eye, direction, ray_length, toward_sun, jitter);
-}
-
 // The air round a planet seen from wherever the camera is, inside the air or out in space: the ray from where it
 // enters the air to where it leaves or meets the ground.
 fn in_scattered_from(eye : vec3<f32>, direction : vec3<f32>, toward_sun : vec3<f32>, jitter : f32) -> vec3<f32> {
@@ -251,9 +242,9 @@ fn in_scattered_along(start : vec3<f32>, direction : vec3<f32>, ray_length : f32
 }
 
 // The sunlight that makes it down to the eye, reddened by the air it came through.
-fn sunlight(toward_sun : vec3<f32>) -> vec3<f32> {
-    let sun_length = ray_sphere(vec3<f32>(0.0), AtmosphereRadius, Eye, toward_sun).y;
-    return transmittance(optical_depth(Eye, toward_sun, sun_length));
+fn sunlight(eye : vec3<f32>, toward_sun : vec3<f32>) -> vec3<f32> {
+    let sun_length = ray_sphere(vec3<f32>(0.0), AtmosphereRadius, eye, toward_sun).y;
+    return transmittance(optical_depth(eye, toward_sun, sun_length));
 }
 
 // ---- Noise, for clouds, stars and nebulae ---------------------------------------------------------------
@@ -296,6 +287,40 @@ fn fbm(start : vec2<f32>) -> f32 {
     return total;
 }
 
+// Hash integer corners so adjacent cells agree even at planet-scale coordinates.
+fn cloud_hash(cell : vec3<i32>) -> f32 {
+    let p = bitcast<vec3<u32>>(cell);
+    var bits = p.x * 374761393u + p.y * 668265263u + p.z * 2246822519u;
+    bits = (bits ^ (bits >> 13u)) * 1274126177u;
+    return f32((bits ^ (bits >> 16u)) & 0x00ffffffu) / 16777216.0;
+}
+
+fn cloud_noise(p : vec3<f32>) -> f32 {
+    let i = vec3<i32>(floor(p));
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = mix(cloud_hash(i), cloud_hash(i + vec3<i32>(1, 0, 0)), u.x);
+    let b = mix(cloud_hash(i + vec3<i32>(0, 1, 0)), cloud_hash(i + vec3<i32>(1, 1, 0)), u.x);
+    let c = mix(cloud_hash(i + vec3<i32>(0, 0, 1)), cloud_hash(i + vec3<i32>(1, 0, 1)), u.x);
+    let d = mix(cloud_hash(i + vec3<i32>(0, 1, 1)), cloud_hash(i + vec3<i32>(1, 1, 1)), u.x);
+    return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
+}
+
+fn planet_clouds(eye : vec3<f32>, direction : vec3<f32>) -> vec2<f32> {
+    let cloud_radius = 1.0016;
+    let fade = 1.0 - smoothstep(1.0012, cloud_radius, length(eye));
+    if (fade <= 0.0) {
+        return vec2<f32>(0.0);
+    }
+    // Sample a planet-centred shell so the cloud field stays in place across poles and camera rolls.
+    let hit = ray_sphere(vec3<f32>(0.0), cloud_radius, eye, direction);
+    let p = (eye + direction * (hit.x + hit.y)) * 650.0 + vec3<f32>(0.02, 0.0, 0.008) * sky.parameters.z;
+    let base = cloud_noise(p);
+    let detail = cloud_noise(p.zxy * 2.03 + 13.1);
+    let grain = cloud_noise(p.yzx * 4.12 + 5.3);
+    return vec2<f32>(smoothstep(0.54, 0.8, base * 0.58 + detail * 0.28 + grain * 0.14) * fade, detail);
+}
+
 // A star field: one candidate star per cell of a fine grid over the sphere of directions, most cells empty.
 fn stars(direction : vec3<f32>, density : f32, seconds : f32) -> vec3<f32> {
     let cells = direction * 220.0;
@@ -335,12 +360,18 @@ fn keep_hue(colour : vec3<f32>) -> vec3<f32> {
     return colour * (rolled / peak);
 }
 
+#include "include/sky_horizon.wgsl"
+
 fn day_sky(direction : vec3<f32>, jitter : f32) -> vec3<f32> {
-    let up = direction.y;
+    let radial = sky_local_up(sky.planet);
+    let has_planet = sky.planet.w > 0.5;
+    let eye = select(Eye, radial * max(length(sky.planet.xyz), Eye.y), has_planet);
+    let up = dot(direction, radial);
     let toward_sun = normalize(sky.sun.xyz);
+    let sun_height = dot(toward_sun, radial);
     let daylight = sky.parameters.y;
     let sun_dot = max(dot(direction, toward_sun), 0.0);
-    let reaching = sunlight(toward_sun);
+    let reaching = sunlight(eye, toward_sun);
 
     // Well below the horizon the sky is the flat ground colour and nothing else (the mix at the end is complete from
     // -0.25), so skip the air, clouds and stars: a camera looking down at a board is nearly all such pixels.
@@ -351,8 +382,8 @@ fn day_sky(direction : vec3<f32>, jitter : f32) -> vec3<f32> {
 
     // The air, lit by the sun where it can see it. Looking below the horizon the air is sampled at a
     // grazing angle instead, so the haze runs right down to the floor's edge rather than stopping at a line.
-    let air_direction = normalize(vec3<f32>(direction.x, max(up, 0.015), direction.z));
-    var colour = keep_hue(in_scattered(air_direction, toward_sun, jitter) * 1.5);
+    let air_direction = normalize(direction + radial * max(0.015 - up, 0.0));
+    var colour = keep_hue(in_scattered_from(eye, air_direction, toward_sun, jitter) * 1.5);
 
     // Night: a deep blue floor for the sky, the moon opposite the sun, and stars once the light has gone.
     let night = 1.0 - smoothstep(0.08, 0.5, daylight);
@@ -369,7 +400,7 @@ fn day_sky(direction : vec3<f32>, jitter : f32) -> vec3<f32> {
         let toward_moon = normalize(sky.moon.xyz);
         let moon_dot = max(dot(direction, toward_moon), 0.0);
         // A restrained horizon-size cue stands in for the Moon illusion, not a physical change in angular size.
-        let horizon = 1.0 - smoothstep(0.0, 0.2, toward_moon.y);
+        let horizon = 1.0 - smoothstep(0.0, 0.2, dot(toward_moon, radial));
         let moon_cos_radius = mix(MoonCosRadius, HorizonMoonCosRadius, horizon);
         let moon = moon_disc(direction, toward_moon, toward_sun, moon_cos_radius);
         let moon_visibility = mix(0.42, 1.0, night);
@@ -383,18 +414,23 @@ fn day_sky(direction : vec3<f32>, jitter : f32) -> vec3<f32> {
     // into noise, and lit by the same sunlight -- white at noon, pink at sunset, grey at night.
     if (up > 0.0) {
         // A light breeze: a cloud crosses its own width in about half a minute, faster when the day runs fast.
-        let layer = direction.xz / (up + 0.12) * 1.6 + vec2<f32>(0.02, 0.008) * sky.parameters.z;
-        let density = smoothstep(0.53, 0.8, fbm(layer));
-        let shade = 1.05 + 0.25 * pow(sun_dot, 4.0) - 0.25 * smoothstep(0.6, 0.9, fbm(layer * 1.7 + 3.1));
+        var density_and_detail : vec2<f32>;
+        if (has_planet) {
+            density_and_detail = planet_clouds(eye, direction);
+        } else {
+            let layer = direction.xz / (up + 0.12) * 1.6 + vec2<f32>(0.02, 0.008) * sky.parameters.z;
+            density_and_detail = vec2<f32>(smoothstep(0.53, 0.8, fbm(layer)), fbm(layer * 1.7 + 3.1));
+        }
+        let shade = 1.05 + 0.25 * pow(sun_dot, 4.0) - 0.25 * smoothstep(0.6, 0.9, density_and_detail.y);
         // Sunlight on their tops, plus the sky's own light from overhead so they are never flat brown.
-        let skylight = in_scattered(vec3<f32>(0.0, 1.0, 0.0), toward_sun, 0.5) * 2.5;
-        let lit = reaching * max(toward_sun.y + 0.15, 0.0) * 0.9 + skylight + vec3<f32>(0.03, 0.035, 0.05);
+        let skylight = in_scattered_from(eye, radial, toward_sun, 0.5) * 2.5;
+        let lit = reaching * max(sun_height + 0.15, 0.0) * 0.9 + skylight + vec3<f32>(0.03, 0.035, 0.05);
         let cloud = vec3<f32>(shade) * lit;
-        colour = mix(colour, cloud, density * smoothstep(0.02, 0.30, up) * 0.95);
+        colour = mix(colour, cloud, density_and_detail.x * smoothstep(0.02, 0.30, up) * 0.95);
     }
 
     // The sun, over the clouds so they never hide it, and the colour the air leaves it.
-    if (toward_sun.y > -0.05) {
+    if (sun_height > -0.05) {
         // Rolled off by hue too, or a low sun clips to pale yellow however orange its light is.
         colour = colour + reaching * pow(sun_dot, 64.0) * 0.35 + keep_hue(reaching * 6.0) * 1.6 * smoothstep(0.9994, 0.9997, sun_dot);
     }

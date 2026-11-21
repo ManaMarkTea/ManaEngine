@@ -1,5 +1,9 @@
 # Finished
 
+[x] - Align the sky with the planet's horizon (2026-11-21). The full atmosphere and the simple sky both
+    use the observer's radial up. Clouds sample a spherical layer, and environment reflections use
+    the same observer. Surface and orbit checks are in `Tools/Automation/Checks/planet-sky-horizon.json`.
+
 [x] - Fix inland water bands and low planet camera movement (2026-11-20). The water shader clips tile
     overlap and shares ripple phase across seams. `PlanetWaterTessellation` measures distance to real
     shores on a finer bank mesh. The fly camera keeps its base speed near the ground and accumulates

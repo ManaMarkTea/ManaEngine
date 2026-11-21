@@ -34,6 +34,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         /// <summary>The sky last drawn into the cubes, or null when they have not been drawn yet.</summary>
         public ManaSky.State? DrawnSky { get; set; }
+        public Vector4 DrawnSkyEye { get; set; }
 
         /// <summary>Frames since the sky was drawn, so a moving day is redrawn now and then, not every frame.</summary>
         public int FramesSinceSkyDrawn { get; set; }

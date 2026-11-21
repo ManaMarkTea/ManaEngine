@@ -51,6 +51,18 @@ namespace ManaCore.Graphics
         private const double ObserverLatitudeDegrees = 47.6062;
         private const double ObserverLongitudeDegrees = -122.3321;
 
+        /// <summary>The observer relative to the planet centre, in planet radii. W is zero for an ordinary sky.</summary>
+        public static Vector4 PlanetEye(in ManaCameraData camera, Vector4 planet)
+        {
+            if (planet.W <= 0.0f)
+            {
+                return Vector4.Zero;
+            }
+            var centre = new ManaPosition(planet.X, planet.Y, planet.Z);
+            var position = camera.PrecisePosition ?? new ManaPosition(camera.Position);
+            return new Vector4(((position - centre) * (1.0 / planet.W)).ToVector3(), 1.0f);
+        }
+
         /// <summary>
         /// Moves a day-night cycle on by the time since the last tick, at its speed -- or to the wall clock's
         /// time of day -- then evaluates it. Called once a frame, by the world whose settings these are.

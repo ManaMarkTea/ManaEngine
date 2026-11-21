@@ -52,8 +52,14 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             }
 
             var sky = scene.Sky with { TowardSun = ManaWebGpuSkyPass.TowardSun(scene) };
+            var eye = ManaSky.PlanetEye(scene.Camera, sky.Planet);
             map.FramesSinceSkyDrawn++;
-            if (map.DrawnSky is { } drawn && (!SkyMoved(drawn, sky) || map.FramesSinceSkyDrawn < SkyRedrawFrames))
+            var changedObserver = sky.Mode != ManaSkyMode.Space &&
+                (Vector4.DistanceSquared(map.DrawnSkyEye, eye) > 0.0001f
+                    || MathF.Abs(map.DrawnSkyEye.Length() - eye.Length()) > 0.00035f);
+            if (map.DrawnSky is { } drawn &&
+                (map.FramesSinceSkyDrawn < SkyRedrawFrames ||
+                    (!changedObserver && !SkyMoved(drawn, sky))))
             {
                 return;
             }
@@ -72,12 +78,14 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             for (var face = 0; face < 6; face++)
             {
                 // Bound only to fill the layout -- a computed sky never samples it -- and not a cube drawn into here.
-                DrawSkyFace(frame, (TextureView*)environmentMap.RenderTargetViews[face], CubeFaceCamera(face), sky,
+                var camera = CubeFaceCamera(face) with { Position = scene.Camera.Position, PrecisePosition = scene.Camera.PrecisePosition };
+                DrawSkyFace(frame, (TextureView*)environmentMap.RenderTargetViews[face], camera, sky,
                     (TextureView*)prefilteredMap.TextureView, face);
             }
 
             _environment.Prefilter(frame.Encoder, map);
             map.DrawnSky = sky;
+            map.DrawnSkyEye = eye;
             map.HasPhoto = false;
             map.FramesSinceSkyDrawn = 0;
         }
@@ -90,6 +98,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 Vector3.Dot(drawn.TowardSun, sky.TowardSun) < 0.99985f ||
                 (sky.Mode == ManaSkyMode.DayNightCycle && Vector3.Dot(drawn.TowardMoon, sky.TowardMoon) < 0.99985f) ||
                 MathF.Abs(drawn.Daylight - sky.Daylight) > 0.01f ||
+                MathF.Abs(drawn.Space - sky.Space) > 0.05f ||
                 drawn.ConstellationLines != sky.ConstellationLines ||
                 (sky.Mode == ManaSkyMode.DayNightCycle && Vector3.Dot(drawn.CelestialEast, sky.CelestialEast) < 0.99985f) ||
                 moonPhaseDelta > 0.001f;
