@@ -14,7 +14,6 @@ public sealed class ManaFluid3DComponent : ManaComponent
     public const string ScriptType = "Fluid3D";
     private const float StepSeconds = 1f / 90f;
     private const int MaxStepsPerFrame = 2;
-    private const float MeshInterval = 1f / 30f;
 
     /// <summary>Closed simulation box extending along the node's local positive axes.</summary>
     [Category("Volume")] public Vector3 Size { get; set; } = new(7f, 5f, 6f);
@@ -33,6 +32,10 @@ public sealed class ManaFluid3DComponent : ManaComponent
     /// <summary>Water thickness along the node's Y axis, in node units, at which the color reaches its deepest shade.</summary>
     [Category("Appearance")] public float DepthFadeDistance { get; set; } = 0.9f;
     [Category("Appearance")] public float DepthDarkening { get; set; } = 0.72f;
+    /// <summary>Surface grid cell size as a share of particle spacing. Higher values produce a coarser, cheaper mesh.</summary>
+    [Category("Performance")] public float SurfaceCellScale { get; set; } = 0.65f;
+    /// <summary>Target mesh refreshes per simulated second, independent of the particle solver's update rate.</summary>
+    [Category("Performance")] public float SurfaceUpdateRate { get; set; } = 30f;
 
     private readonly Action _tick;
     private readonly ManaDrawingNode _drawing;
@@ -44,7 +47,7 @@ public sealed class ManaFluid3DComponent : ManaComponent
     private (Vector3 Size, Vector3 Start, Vector3 End, float Spacing) _layout;
     private float _carry;
     private float _sinceMesh;
-    private (float FadeDistance, float Darkening) _drawnDepth;
+    private (float CellScale, float FadeDistance, float Darkening) _drawnSurface;
     private bool _restart = true;
 
     public ManaFluid3DComponent(ManaSceneNode owner) : base(owner)
@@ -155,14 +158,19 @@ public sealed class ManaFluid3DComponent : ManaComponent
         {
             return;
         }
-        var depth = (FadeDistance: Clamp(DepthFadeDistance, 0.01f, 100f), Darkening: Clamp(DepthDarkening, 0f, 1f));
-        if (reset || _mesh == null || _sinceMesh >= MeshInterval || _renderer is { IsVisible: false } || depth != _drawnDepth)
+        var appearance = (CellScale: Clamp(SurfaceCellScale, 0.5f, 1f),
+            FadeDistance: Clamp(DepthFadeDistance, 0.01f, 100f), Darkening: Clamp(DepthDarkening, 0f, 1f));
+        var meshInterval = 1f / Clamp(SurfaceUpdateRate, 10f, 90f);
+        if (reset || _mesh == null || _sinceMesh >= meshInterval || _renderer is { IsVisible: false } || appearance != _drawnSurface)
         {
             using var profile = ManaFrameProfiler.Measure("Fluid 3D: surface");
-            _surface ??= new ManaParticleFluidSurface(size, fluid.Spacing);
-            var data = _surface.Build(fluid.Positions, depth.FadeDistance, depth.Darkening);
-            _drawnDepth = depth;
-            _sinceMesh = 0f;
+            if (_surface == null || _drawnSurface.CellScale != appearance.CellScale)
+            {
+                _surface = new ManaParticleFluidSurface(size, fluid.Spacing, appearance.CellScale);
+            }
+            var data = _surface.Build(fluid.Positions, appearance.FadeDistance, appearance.Darkening);
+            _drawnSurface = appearance;
+            _sinceMesh %= meshInterval;
             if (data.Indexes.Length > 0)
             {
                 Publish(data);

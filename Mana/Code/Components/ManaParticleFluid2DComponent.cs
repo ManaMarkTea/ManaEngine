@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Mana.Code.Nodes;
 using Mana.Code.Shapes;
 using ManaCore.Graphics;
+using ManaCore.Diagnostics;
 
 namespace Mana.Code.Components;
 
@@ -137,6 +138,7 @@ public sealed class ManaParticleFluid2DComponent : ManaComponent
         _carry = Math.Min(2f * StepSeconds, _carry + Clamp(elapsed, 0f, 0.1f) * Clamp(Speed, 0f, 4f));
         if (_carry >= StepSeconds)
         {
+            using var profile = ManaFrameProfiler.Measure("Fluid 2D: particles");
             _colliders.Refresh(Context.Physics, domain, inverse, new Vector3(size, 0f), planar: true);
             var gravity = new Vector3(Clamp(Gravity, -120f, 120f), 0f);
             var viscosity = Clamp(Viscosity, 0f, 1f);
@@ -165,6 +167,7 @@ public sealed class ManaParticleFluid2DComponent : ManaComponent
             FadeDistance: Clamp(DepthFadeDistance, 0.01f, 100f), Darkening: Clamp(DepthDarkening, 0f, 1f));
         if (Context.GraphicsDevice != null && (_renderer == null || _drawTime >= DrawInterval || _drawnAppearance != appearance))
         {
+            using var profile = ManaFrameProfiler.Measure("Fluid 2D: surface");
             _drawTime = 0f;
             _drawnAppearance = appearance;
             if (!clipRefreshed)

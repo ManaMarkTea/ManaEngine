@@ -1,3 +1,6 @@
+using ManaCore.Diagnostics;
+using System.Runtime.InteropServices;
+
 namespace Mana.Code;
 
 /// <summary>Position-based liquid using the same density and contact solve in a plane or a volume.</summary>
@@ -16,7 +19,7 @@ internal sealed class ManaParticleFluid
     private readonly Vector3 _minimum;
     private readonly Vector3 _maximum;
     private readonly int _width, _height, _depth;
-    private readonly int[] _heads, _links, _pairCounts;
+    private readonly int[] _heads, _links, _pairCounts, _activeCells, _neighborOffsets;
     private readonly Vector3[] _positions, _predicted, _velocity, _changes, _selfGradients;
     private readonly float[] _pressure, _density, _gradientSquared;
     private readonly List<(int A, int B)> _pairs;
@@ -60,12 +63,15 @@ internal sealed class ManaParticleFluid
         _maximum = new Vector3(size.X - _radius, size.Y - _radius, (size.Z - _radius) * extent);
         _support = spacing * SupportInParticles;
         _inverseSupportSquared = 1f / (_support * _support);
-        _width = (int)(size.X / _support) + 1;
-        _height = (int)(size.Y / _support) + 1;
-        _depth = (int)(size.Z * extent / _support) + 1;
+        // A cell of padding lets the half-stencil step over the boundary without wrapping into another row.
+        _width = (int)(size.X / _support) + 3;
+        _height = (int)(size.Y / _support) + 3;
+        _depth = (int)(size.Z * extent / _support) + 3;
         _heads = new int[_width * _height * _depth];
         _links = new int[capacity];
         _pairCounts = new int[capacity];
+        _activeCells = new int[capacity];
+        _neighborOffsets = NeighborOffsets(extent);
         _positions = new Vector3[capacity];
         _predicted = new Vector3[capacity];
         _velocity = new Vector3[capacity];
@@ -161,29 +167,43 @@ internal sealed class ManaParticleFluid
     {
         var acceleration = gravity * dt;
         var speedLimit = Spacing * 1.5f / dt;
-        for (var i = 0; i < _count; i++)
+        var workers = 1;
+        if (_count >= 1024 && colliders.CanProjectInParallel && !OperatingSystem.IsBrowser())
         {
-            _velocity[i] = Limit(_velocity[i] + acceleration, speedLimit);
-            var start = _positions[i];
-            var next = Constrain(start + _velocity[i] * dt);
-            _predicted[i] = Constrain(colliders.Project(start, next, _radius, movingColliders));
+            workers = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        }
+        using (ManaFrameProfiler.Measure("Fluid: predict contacts"))
+        {
+            if (workers > 1)
+            {
+                Parallel.For(0, workers, i => Predict(i * _count / workers, (i + 1) * _count / workers,
+                    dt, acceleration, speedLimit, colliders, movingColliders));
+            }
+            else
+            {
+                Predict(0, _count, dt, acceleration, speedLimit, colliders, movingColliders);
+            }
         }
 
-        FindPairs();
+        using (ManaFrameProfiler.Measure("Fluid: find neighbors"))
+        {
+            FindPairs();
+        }
         var correctionLimit = Spacing * 0.24f;
         for (var iteration = 0; iteration < 2; iteration++)
         {
-            SolveDensity();
-            for (var i = 0; i < _count; i++)
+            using (ManaFrameProfiler.Measure("Fluid: solve pressure"))
             {
-                var delta = Limit(_changes[i], correctionLimit);
-                if (delta.LengthSquared() < 1e-10f)
-                {
-                    continue;
-                }
-                var start = _predicted[i];
-                var next = Constrain(start + delta);
-                _predicted[i] = Constrain(colliders.Project(start, next, _radius, false));
+                SolveDensity();
+            }
+            using var contactScope = ManaFrameProfiler.Measure("Fluid: correct contacts");
+            if (workers > 1)
+            {
+                Parallel.For(0, workers, i => Correct(i * _count / workers, (i + 1) * _count / workers, correctionLimit, colliders));
+            }
+            else
+            {
+                Correct(0, _count, correctionLimit, colliders);
             }
         }
 
@@ -195,6 +215,7 @@ internal sealed class ManaParticleFluid
         }
         if (viscosity > 0f)
         {
+            using var viscosityScope = ManaFrameProfiler.Measure("Fluid: viscosity");
             SmoothVelocities(viscosity);
         }
         if (_drain)
@@ -203,49 +224,118 @@ internal sealed class ManaParticleFluid
         }
     }
 
+    private void Predict(int first, int last, float dt, Vector3 acceleration, float speedLimit,
+        ManaFluidColliders colliders, bool movingColliders)
+    {
+        for (var i = first; i < last; i++)
+        {
+            _velocity[i] = Limit(_velocity[i] + acceleration, speedLimit);
+            var start = _positions[i];
+            var next = Constrain(start + _velocity[i] * dt);
+            _predicted[i] = Constrain(colliders.Project(start, next, _radius, movingColliders));
+        }
+    }
+
+    private void Correct(int first, int last, float correctionLimit, ManaFluidColliders colliders)
+    {
+        for (var i = first; i < last; i++)
+        {
+            var delta = Limit(_changes[i], correctionLimit);
+            if (delta.LengthSquared() < 1e-10f)
+            {
+                continue;
+            }
+            var start = _predicted[i];
+            var next = Constrain(start + delta);
+            _predicted[i] = Constrain(colliders.Project(start, next, _radius, false));
+        }
+    }
+
     private void FindPairs()
     {
         Array.Fill(_heads, -1);
         Array.Clear(_pairCounts, 0, _count);
         _pairs.Clear();
+        var activeCount = 0;
+        var inverseSupport = 1f / _support;
         for (var i = 0; i < _count; i++)
         {
             var point = _predicted[i];
-            var cx = Math.Clamp((int)(point.X / _support), 0, _width - 1);
-            var cy = Math.Clamp((int)(point.Y / _support), 0, _height - 1);
-            var cz = Math.Clamp((int)(point.Z / _support), 0, _depth - 1);
-            var x0 = Math.Max(0, cx - 1);
-            var x1 = Math.Min(_width - 1, cx + 1);
-            var y0 = Math.Max(0, cy - 1);
-            var y1 = Math.Min(_height - 1, cy + 1);
-            var z1 = Math.Min(_depth - 1, cz + 1);
-            for (var z = Math.Max(0, cz - 1); z <= z1; z++)
+            var x = Math.Clamp((int)(point.X * inverseSupport) + 1, 1, _width - 2);
+            var y = Math.Clamp((int)(point.Y * inverseSupport) + 1, 1, _height - 2);
+            var z = Math.Clamp((int)(point.Z * inverseSupport) + 1, 1, _depth - 2);
+            var cell = (z * _height + y) * _width + x;
+            if (_heads[cell] < 0)
             {
-                for (var y = y0; y <= y1; y++)
-                {
-                    var row = (z * _height + y) * _width;
-                    for (var x = x0; x <= x1; x++)
-                    {
-                        for (var j = _heads[row + x]; j >= 0 && _pairCounts[i] < NeighbourLimit; j = _links[j])
-                        {
-                            if (_pairCounts[j] < NeighbourLimit && Vector3.DistanceSquared(point, _predicted[j]) < _support * _support)
-                            {
-                                _pairs.Add((i, j));
-                                _pairCounts[i]++;
-                                _pairCounts[j]++;
-                            }
-                        }
-                    }
-                }
+                _activeCells[activeCount++] = cell;
             }
-            var cell = (cz * _height + cy) * _width + cx;
             _links[i] = _heads[cell];
             _heads[cell] = i;
+        }
+
+        var supportSquared = _support * _support;
+        for (var index = 0; index < activeCount; index++)
+        {
+            var cell = _activeCells[index];
+            var head = _heads[cell];
+            for (var a = head; a >= 0; a = _links[a])
+            {
+                AddPairs(a, _links[a], supportSquared);
+            }
+            // Visit each occupied cell pair once, then compare the two lists of particles.
+            foreach (var offset in _neighborOffsets)
+            {
+                var other = _heads[cell + offset];
+                if (other < 0)
+                {
+                    continue;
+                }
+                for (var a = head; a >= 0; a = _links[a])
+                {
+                    AddPairs(a, other, supportSquared);
+                }
+            }
         }
         if (_gradients.Length < _pairs.Count)
         {
             _gradients = new Vector4[_pairs.Count * 2];
         }
+    }
+
+    private void AddPairs(int a, int b, float supportSquared)
+    {
+        var point = _predicted[a];
+        var remaining = NeighbourLimit - _pairCounts[a];
+        for (; b >= 0 && remaining > 0; b = _links[b])
+        {
+            if (_pairCounts[b] < NeighbourLimit && Vector3.DistanceSquared(point, _predicted[b]) < supportSquared)
+            {
+                _pairs.Add((a, b));
+                remaining--;
+                _pairCounts[b]++;
+            }
+        }
+        _pairCounts[a] = NeighbourLimit - remaining;
+    }
+
+    private int[] NeighborOffsets(int depth)
+    {
+        var offsets = new List<int>(13);
+        for (var z = -depth; z <= depth; z++)
+        {
+            for (var y = -1; y <= 1; y++)
+            {
+                for (var x = -1; x <= 1; x++)
+                {
+                    var offset = (z * _height + y) * _width + x;
+                    if (offset > 0)
+                    {
+                        offsets.Add(offset);
+                    }
+                }
+            }
+        }
+        return offsets.ToArray();
     }
 
     private void SolveDensity()
@@ -255,9 +345,10 @@ internal sealed class ManaParticleFluid
         Array.Fill(_density, 1f, 0, _count);
         Array.Clear(_selfGradients, 0, _count);
         Array.Clear(_gradientSquared, 0, _count);
-        for (var pair = 0; pair < _pairs.Count; pair++)
+        var pairs = CollectionsMarshal.AsSpan(_pairs);
+        for (var pair = 0; pair < pairs.Length; pair++)
         {
-            var (a, b) = _pairs[pair];
+            var (a, b) = pairs[pair];
             var delta = _predicted[a] - _predicted[b];
             var weight = Weight(delta.LengthSquared() * _inverseSupportSquared, out var square);
             var gradient = delta * (derivative * square);
@@ -278,9 +369,9 @@ internal sealed class ManaParticleFluid
 
         Array.Clear(_changes, 0, _count);
         var repulsion = 0.005f * _support * _support;
-        for (var pair = 0; pair < _pairs.Count; pair++)
+        for (var pair = 0; pair < pairs.Length; pair++)
         {
-            var (a, b) = _pairs[pair];
+            var (a, b) = pairs[pair];
             var gradient = _gradients[pair];
             var correction = new Vector3(gradient.X, gradient.Y, gradient.Z)
                 * (_pressure[a] + _pressure[b] - repulsion * gradient.W);
@@ -293,7 +384,7 @@ internal sealed class ManaParticleFluid
     {
         Array.Clear(_changes, 0, _count);
         Array.Fill(_density, 1f, 0, _count);
-        foreach (var (a, b) in _pairs)
+        foreach (var (a, b) in CollectionsMarshal.AsSpan(_pairs))
         {
             var weight = Weight(Vector3.DistanceSquared(_positions[a], _positions[b]) * _inverseSupportSquared);
             var change = (_velocity[b] - _velocity[a]) * weight;

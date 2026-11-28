@@ -2,6 +2,7 @@ using BepuPhysics;
 using BepuPhysics.Collidables;
 using BepuPhysics.Trees;
 using BepuUtilities.Memory;
+using System.Runtime.InteropServices;
 
 namespace Mana.Code;
 
@@ -20,12 +21,16 @@ internal sealed class ManaFluidColliders
     private float _radiusScale = 1f;
     private bool _planar;
 
+    // Triangle raycasts share Bepu's BufferPool. Analytic contacts read only the captured obstacle poses.
+    public bool CanProjectInParallel { get; private set; } = true;
+
     public void Refresh(ManaPhysics? physics, Matrix4x4 domain, Matrix4x4 worldToFluid, Vector3 size, bool planar = false)
     {
         _obstacles.Clear();
         _current.Clear();
         _pool = physics?.BufferPool;
         _planar = planar;
+        CanProjectInParallel = true;
         if (physics == null)
         {
             _last.Clear();
@@ -110,6 +115,7 @@ internal sealed class ManaFluidColliders
                 && obstacle.Min.X <= size.X + margin && obstacle.Min.Y <= size.Y + margin && obstacle.Min.Z <= size.Z + margin)
             {
                 _obstacles.Add(obstacle);
+                CanProjectInParallel &= shape.Type != Mesh.Id;
             }
             _current.Add(handle, obstacle with { Min = min, Max = max });
         }
@@ -131,7 +137,7 @@ internal sealed class ManaFluidColliders
         var worldRadius = radius * _radiusScale;
         var high = Vector3.Max(start, end) + padding;
         var low = Vector3.Min(start, end) - padding;
-        foreach (var obstacle in _obstacles)
+        foreach (ref readonly var obstacle in CollectionsMarshal.AsSpan(_obstacles))
         {
             if (high.X < obstacle.Min.X || high.Y < obstacle.Min.Y || high.Z < obstacle.Min.Z
                 || low.X > obstacle.Max.X || low.Y > obstacle.Max.Y || low.Z > obstacle.Max.Z)
