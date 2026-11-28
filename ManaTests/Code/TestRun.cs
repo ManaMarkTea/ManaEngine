@@ -136,6 +136,7 @@ public static class TestRunner
         ("Mana", "line mesh in-place refresh", LineMeshRefreshChecks.Run),
         ("Mana", "pawn camera controls", PawnCameraControlChecks.Run),
         ("Mana", "2D fluid and level colliders", Fluid2DChecks.Run),
+        ("Mana", "3D fluid and level colliders", Fluid3DChecks.Run),
         ("ManaEditor", "flying mount", FlyingMountChecks.Run),
         ("ManaEditor", "course pieces", CoursePieceChecks.Run),
         ("ManaEditor", "bow", BowChecks.Run),

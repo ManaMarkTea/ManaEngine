@@ -1,0 +1,19 @@
+[
+  { "type": "record", "path": "@@OUT@@.clock", "frames": 60, "visible": false, "clean": true },
+  { "type": "open_level", "path": "Content/Levels/Tests/Fluid 3D.manalevel" },
+  { "type": "gizmos", "visible": false },
+  { "type": "move_camera", "position": [59, 8.75, 42.5], "target": [51.75, 2.65, 50.8], "fov": 47 },
+  { "type": "wait", "frames": 8 },
+  { "type": "screenshot", "path": "@@OUT@@.pour.png", "clean": true },
+  { "type": "wait", "frames": 30 },
+  { "type": "screenshot", "path": "@@OUT@@.splash.png", "clean": true },
+  { "type": "wait", "frames": 125 },
+  { "type": "screenshot", "path": "@@OUT@@.pool.png", "clean": true },
+  { "type": "profile_reset" },
+  { "type": "wait", "frames": 70 },
+  { "type": "profile_dump", "path": "@@OUT@@.profile.txt" },
+  { "type": "screenshot", "path": "@@OUT@@.plunger.png", "clean": true },
+  { "type": "stop_record" },
+  { "type": "dirty_report", "path": "@@OUT@@.level" },
+  { "type": "quit" }
+]

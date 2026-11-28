@@ -84,6 +84,12 @@ namespace ManaEditor.Code.Levels
                 },
                 new()
                 {
+                    Type = ManaFluid3DComponent.ScriptType,
+                    ComponentType = typeof(ManaFluid3DComponent),
+                    Create = node => new ManaFluid3DComponent(node)
+                },
+                new()
+                {
                     Type = "UiCanvas",
                     ComponentType = typeof(ManaUiCanvasComponent),
                     Create = node => new ManaUiCanvasComponent(node)
@@ -316,6 +322,7 @@ namespace ManaEditor.Code.Levels
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPixelFxComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPolygonColliderComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaFluid2DComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaFluid3DComponent))]
         /// <param name="occurrence">
         /// Which of its kind this script is on the node, counting from zero. For a type a node may only have one of,
         /// it is ignored in practice; for a type that can repeat without <c>AllowMultiple</c> (trigger volumes), it
