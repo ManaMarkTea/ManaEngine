@@ -8,22 +8,25 @@
     "order": 3
   },
   "camera": {
-    "position": [
-      60,
-      6,
-      84
-    ],
-    "rotation": [
-      -0.25,
-      0,
-      0
-    ]
+    "position": [52.21168, 3.6747408, 66.9567],
+    "rotation": [-0.09319995, -0.36799985, 0]
   },
   "gameModes": [
     {
       "id": "f036d540b2994851b70dc34984a0510e",
       "type": "TargetPractice",
-      "properties": {}
+      "properties": {
+        "targetPrefix": "Target",
+        "popSeconds": 0.2,
+        "shoulderOffset": 0.6,
+        "cameraDistance": 4,
+        "gravity": 24,
+        "jumpHeight": 1.6,
+        "gunPrefab": "Prefabs/Target Practice/Pea Shooter.manaprefab",
+        "peaPrefab": "Prefabs/Target Practice/Pea.manaprefab",
+        "hitEffect": "impacts/hit-spark",
+        "winEffect": "explosions/firework-burst"
+      }
     }
   ],
   "nodes": [
@@ -31,21 +34,9 @@
       "id": "0c533c5d425e4c60b941fd558ce4a7a6",
       "name": "Player Start",
       "kind": "PlayerStart",
-      "position": [
-        60,
-        0.5,
-        70
-      ],
-      "rotation": [
-        0,
-        3.1416,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [60, 0.5, 70],
+      "rotation": [0, -3.1415856, 0],
+      "scale": [1, 1, 1],
       "character": {
         "pack": "kenney_blocky-characters_20",
         "name": "character-a",
@@ -56,33 +47,12 @@
       "id": "7f9ba80096594067bf298a2e42c45a19",
       "name": "Floor",
       "kind": "Shape",
-      "position": [
-        60,
-        -0.1,
-        52
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [60, -0.1, 52],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "shape": "Cube",
-      "color": [
-        0.36,
-        0.52,
-        0.32,
-        1
-      ],
-      "size": [
-        400,
-        0.2,
-        400
-      ],
+      "color": [0.36, 0.52, 0.32, 1],
+      "size": [400, 0.2, 400],
       "collision": {
         "useVisualBounds": true
       }
@@ -91,33 +61,12 @@
       "id": "29c58f62c2514c0883d64e4e12b205bd",
       "name": "Back Wall",
       "kind": "Shape",
-      "position": [
-        60,
-        3,
-        34
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [60, 3, 34],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "shape": "Cube",
-      "color": [
-        0.62,
-        0.6,
-        0.56,
-        1
-      ],
-      "size": [
-        30,
-        6,
-        1
-      ],
+      "color": [0.62, 0.6, 0.56, 1],
+      "size": [30, 6, 1],
       "collision": {
         "useVisualBounds": true
       }
@@ -126,146 +75,74 @@
       "id": "9b85ead084df4a4892af6b859353767e",
       "name": "Fence Left",
       "kind": "Group",
-      "position": [
-        35,
-        0,
-        52
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [35, 0, 52],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "children": [
         {
           "id": "27f4e27f8ec1467ba4c2a4a00ec6a462",
-          "name": "Fence Left 1",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            -20
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Left 1",
+          "kind": "Prefab",
+          "position": [0, 0, -20],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "76dfaa72a980467aba9141c4b737e48f",
-          "name": "Fence Left 2",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            -10
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Left 2",
+          "kind": "Prefab",
+          "position": [0, 0, -10],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "6c35c86255734d798a486d441d84f500",
-          "name": "Fence Left 3",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Left 3",
+          "kind": "Prefab",
+          "position": [0, 0, 0],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "470240f11fbd410c81aff89ef9471e36",
-          "name": "Fence Left 4",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            10
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Left 4",
+          "kind": "Prefab",
+          "position": [0, 0, 10],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "77cc7e5a03c74708ad7e233b13a49f67",
-          "name": "Fence Left 5",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            20
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Left 5",
+          "kind": "Prefab",
+          "position": [0, 0, 20],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         }
       ]
     },
@@ -273,146 +150,74 @@
       "id": "d609f89897cc49a09f6e977d1c479af4",
       "name": "Fence Right",
       "kind": "Group",
-      "position": [
-        85,
-        0,
-        52
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [85, 0, 52],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "children": [
         {
           "id": "414f405024cd449895c7a16321d85994",
-          "name": "Fence Right 1",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            -20
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Right 1",
+          "kind": "Prefab",
+          "position": [0, 0, -20],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "0a810d68bf1d4ab4b2a754ac1a8f37a9",
-          "name": "Fence Right 2",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            -10
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Right 2",
+          "kind": "Prefab",
+          "position": [0, 0, -10],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "766f50c9d77143a196dc5db704b78421",
-          "name": "Fence Right 3",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Right 3",
+          "kind": "Prefab",
+          "position": [0, 0, 0],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "72732e4b94c9404d851870fd5c565134",
-          "name": "Fence Right 4",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            10
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Right 4",
+          "kind": "Prefab",
+          "position": [0, 0, 10],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "f3afb591a7ae4826be208438b1dadf4a",
-          "name": "Fence Right 5",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            20
-          ],
-          "rotation": [
-            0,
-            1.5707963267948966,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Right 5",
+          "kind": "Prefab",
+          "position": [0, 0, 20],
+          "rotation": [0, 1.5707964, 0],
+          "scale": [1, 1, 1]
         }
       ]
     },
@@ -420,255 +225,126 @@
       "id": "348607c7dee54d1a8ca7f37aef6905d1",
       "name": "Fence Front",
       "kind": "Group",
-      "position": [
-        60,
-        0,
-        77
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [60, 0, 77],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "children": [
         {
           "id": "fe7e048b864d453fa580a5fb3b7d7bf5",
-          "name": "Fence Front 1",
-          "kind": "Prefab",
-          "position": [
-            -20,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            0.0,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Front 1",
+          "kind": "Prefab",
+          "position": [-20, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "6f1c0eadc171448ca5e488682c0c112e",
-          "name": "Fence Front 2",
-          "kind": "Prefab",
-          "position": [
-            -10,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            0.0,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Front 2",
+          "kind": "Prefab",
+          "position": [-10, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "bcc80fda045b436584908d83bbed9f80",
-          "name": "Fence Front 3",
-          "kind": "Prefab",
-          "position": [
-            0,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            0.0,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Front 3",
+          "kind": "Prefab",
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "b8a486f3fbce4ac484d01ff834e3df7c",
-          "name": "Fence Front 4",
-          "kind": "Prefab",
-          "position": [
-            10,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            0.0,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Front 4",
+          "kind": "Prefab",
+          "position": [10, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
         },
         {
           "id": "1de1e88e62e747cfa332e29f0106ca50",
-          "name": "Fence Front 5",
-          "kind": "Prefab",
-          "position": [
-            20,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            0.0,
-            0
-          ],
-          "scale": [
-            1,
-            1,
-            1
-          ],
           "prefab": {
             "assetId": "45f6656e0efe423fac9f717d54f881e0",
             "assetPath": "Prefabs/Target Practice/Fence Run.manaprefab",
             "overrides": []
-          }
+          },
+          "name": "Fence Front 5",
+          "kind": "Prefab",
+          "position": [20, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
         }
       ]
     },
     {
       "id": "1a5da66d3534439684be976667b9c86f",
-      "name": "Crate Left",
-      "kind": "Prefab",
-      "position": [
-        52,
-        0,
-        52
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "c4e1185b3e52420494b05a4535607b0a",
         "assetPath": "Prefabs/Target Practice/Crate.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Crate Left",
+      "kind": "Prefab",
+      "position": [52, 0, 52],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "26e968c1c7b343d48da8e39bf51baa8e",
-      "name": "Crate Right",
-      "kind": "Prefab",
-      "position": [
-        68,
-        0,
-        50
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "c4e1185b3e52420494b05a4535607b0a",
         "assetPath": "Prefabs/Target Practice/Crate.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Crate Right",
+      "kind": "Prefab",
+      "position": [68, 0, 50],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "78fb4bf19dda4ff0b59f439f99848bbd",
-      "name": "Crate Middle",
-      "kind": "Prefab",
-      "position": [
-        60,
-        0,
-        44
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "c4e1185b3e52420494b05a4535607b0a",
         "assetPath": "Prefabs/Target Practice/Crate.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Crate Middle",
+      "kind": "Prefab",
+      "position": [60, 0, 44],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "dd5dbfc1491844ce85ebc27f8366605b",
       "name": "Pillar Left",
       "kind": "Shape",
-      "position": [
-        48,
-        1.25,
-        62
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [48, 1.25, 62],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "shape": "Cube",
-      "color": [
-        0.78,
-        0.74,
-        0.66,
-        1
-      ],
-      "size": [
-        1.5,
-        2.5,
-        1.5
-      ],
+      "color": [0.78, 0.74, 0.66, 1],
+      "size": [1.5, 2.5, 1.5],
       "collision": {
         "useVisualBounds": true
       }
@@ -677,331 +353,166 @@
       "id": "aca4919aa3164f7193a9ab697ccb7609",
       "name": "Pillar Right",
       "kind": "Shape",
-      "position": [
-        72,
-        1.25,
-        64
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [72, 1.25, 64],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "shape": "Cube",
-      "color": [
-        0.78,
-        0.74,
-        0.66,
-        1
-      ],
-      "size": [
-        1.5,
-        2.5,
-        1.5
-      ],
+      "color": [0.78, 0.74, 0.66, 1],
+      "size": [1.5, 2.5, 1.5],
       "collision": {
         "useVisualBounds": true
       }
     },
     {
       "id": "e0c030695d2a425194f72f9baa666d4e",
-      "name": "Target 1",
-      "kind": "Prefab",
-      "position": [
-        52,
-        2.0,
-        34.55
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "9caf567c5f1a4277be78d8efb52e090f",
         "assetPath": "Prefabs/Target Practice/Target.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 1",
+      "kind": "Prefab",
+      "position": [52, 2, 34.55],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "c25217f633594d4da290f813b2f0fa0a",
-      "name": "Target 2",
-      "kind": "Prefab",
-      "position": [
-        60,
-        3.5,
-        34.55
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "9caf567c5f1a4277be78d8efb52e090f",
         "assetPath": "Prefabs/Target Practice/Target.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 2",
+      "kind": "Prefab",
+      "position": [60, 3.5, 34.55],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "7de5f9ae16904cbe87c4f66f8f81e8a2",
-      "name": "Target 3",
-      "kind": "Prefab",
-      "position": [
-        68,
-        2.0,
-        34.55
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "9caf567c5f1a4277be78d8efb52e090f",
         "assetPath": "Prefabs/Target Practice/Target.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 3",
+      "kind": "Prefab",
+      "position": [68, 2, 34.55],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "3f01896882ff48a6937565e412e3df7a",
-      "name": "Target 4",
-      "kind": "Prefab",
-      "position": [
-        55,
-        4.8,
-        34.55
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "9caf567c5f1a4277be78d8efb52e090f",
         "assetPath": "Prefabs/Target Practice/Target.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 4",
+      "kind": "Prefab",
+      "position": [55, 4.8, 34.55],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "15fda1fbf7a44113886fc197f8f7f424",
-      "name": "Target 5",
-      "kind": "Prefab",
-      "position": [
-        65,
-        4.8,
-        34.55
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "9caf567c5f1a4277be78d8efb52e090f",
         "assetPath": "Prefabs/Target Practice/Target.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 5",
+      "kind": "Prefab",
+      "position": [65, 4.8, 34.55],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "e2956e37c5164bc0ab1589e4ac87d7a9",
-      "name": "Target 6",
-      "kind": "Prefab",
-      "position": [
-        52,
-        1.4,
-        52.0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "1890fe88a48b40caa98e8b6b2aac117b",
         "assetPath": "Prefabs/Target Practice/Target On Post.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 6",
+      "kind": "Prefab",
+      "position": [52, 1.4, 52],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "031378624daf4937b7642deb272dabc6",
-      "name": "Target 7",
-      "kind": "Prefab",
-      "position": [
-        68,
-        1.4,
-        50.0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "1890fe88a48b40caa98e8b6b2aac117b",
         "assetPath": "Prefabs/Target Practice/Target On Post.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 7",
+      "kind": "Prefab",
+      "position": [68, 1.4, 50],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "92c2b1884b20454ab4e5293959fb0ae1",
-      "name": "Target 8",
-      "kind": "Prefab",
-      "position": [
-        60,
-        1.4,
-        44.0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "1890fe88a48b40caa98e8b6b2aac117b",
         "assetPath": "Prefabs/Target Practice/Target On Post.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 8",
+      "kind": "Prefab",
+      "position": [60, 1.4, 44],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "1bfc4d4b20d94757a75ddef8bb4eb417",
-      "name": "Target 9",
-      "kind": "Prefab",
-      "position": [
-        48,
-        2.5,
-        62.0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "1890fe88a48b40caa98e8b6b2aac117b",
         "assetPath": "Prefabs/Target Practice/Target On Post.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 9",
+      "kind": "Prefab",
+      "position": [48, 2.5, 62],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "ae271a868aee473b9a508c03607a9d9f",
-      "name": "Target 10",
-      "kind": "Prefab",
-      "position": [
-        72,
-        2.5,
-        64.0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "1890fe88a48b40caa98e8b6b2aac117b",
         "assetPath": "Prefabs/Target Practice/Target On Post.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 10",
+      "kind": "Prefab",
+      "position": [72, 2.5, 64],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "fad4e974b74f4919b12d213b236349b4",
-      "name": "Target 11",
-      "kind": "Prefab",
-      "position": [
-        60,
-        2.0,
-        35.4
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
       "prefab": {
         "assetId": "114e76b546d640d39319980bd6d91a1b",
         "assetPath": "Prefabs/Target Practice/Moving Target.manaprefab",
         "overrides": []
-      }
+      },
+      "name": "Target 11",
+      "kind": "Prefab",
+      "position": [60, 2, 35.4],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1]
     },
     {
       "id": "5a871656b6eb403dad4ab15457c54206",
       "name": "HUD",
       "kind": "Group",
-      "position": [
-        60,
-        0,
-        70
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [60, 0, 70],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "ae488b9e6a234701ad1fab4a05fbe6d9",
@@ -1015,42 +526,37 @@
             "visible": true
           }
         }
-      ]
+      ],
+      "children": []
     },
     {
       "id": "f30b33e5d180417a901dff533d423d7c",
       "name": "Sounds",
       "kind": "Group",
-      "position": [
-        60,
-        0,
-        70
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [60, 0, 70],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "56d6ab8f40654f588df1152c9656bd45",
           "type": "AudioSource",
           "properties": {
             "clipPath": "Assets/Audio/Music/Pixel Peeker Polka - faster.wav",
+            "variants": "",
             "cue": "None",
             "global": true,
             "spatial": false,
+            "localOffset": [0, 0, 0],
             "playOnBegin": true,
             "loop": true,
             "volume": 0.25,
             "pitch": 1,
+            "referenceDistance": 1,
+            "maxDistance": 100,
+            "rolloff": 1,
             "bus": "Music",
-            "fadeSeconds": 0.5
+            "fadeSeconds": 0.5,
+            "delaySeconds": 0
           }
         },
         {
@@ -1058,292 +564,185 @@
           "type": "AudioSource",
           "properties": {
             "clipPath": "Assets/Audio/Starter/Gameplay/goal.wav",
+            "variants": "",
             "cue": "Goal",
             "global": true,
             "spatial": false,
+            "localOffset": [0, 0, 0],
             "playOnBegin": false,
             "loop": false,
             "volume": 0.9,
             "pitch": 1,
+            "referenceDistance": 1,
+            "maxDistance": 100,
+            "rolloff": 1,
             "bus": "Sfx",
-            "fadeSeconds": 0.08
+            "fadeSeconds": 0.08,
+            "delaySeconds": 0
           }
         }
-      ]
+      ],
+      "children": []
     },
     {
       "id": "21ebd299768149be8993b3365e0ec4d9",
       "name": "Trees",
       "kind": "Group",
-      "position": [
-        60,
-        0,
-        52
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [60, 0, 52],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "children": [
         {
           "id": "37c49f64cb6d4d36bc7f43959e722c99",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            -32,
-            0,
-            -22
-          ],
-          "rotation": [
-            0,
-            5.160000000000012,
-            0
-          ],
-          "scale": [
-            3.2,
-            3.2,
-            3.2
-          ],
+          "position": [-32, 0, -22],
+          "rotation": [0, -1.1231856, 0],
+          "scale": [3.2, 3.2, 3.2],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree-high.glb"
         },
         {
           "id": "e79ea67f0ee143899af18c8464aa9ae8",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            -31,
-            0,
-            -6
-          ],
-          "rotation": [
-            0,
-            3.6400000000000095,
-            0
-          ],
-          "scale": [
-            3.0,
-            3.0,
-            3.0
-          ],
+          "position": [-31, 0, -6],
+          "rotation": [0, -2.6431854, 0],
+          "scale": [3, 3, 3],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree.glb"
         },
         {
           "id": "43863243418e45159d271370266cd140",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            -33,
-            0,
-            10
-          ],
-          "rotation": [
-            0,
-            6.240000000000008,
-            0
-          ],
-          "scale": [
-            3.6,
-            3.6,
-            3.6
-          ],
+          "position": [-33, 0, 10],
+          "rotation": [0, -0.04318571, 0],
+          "scale": [3.6, 3.6, 3.6],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree-high.glb"
         },
         {
           "id": "422456ea432744f3917885a7bd20eb00",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            -30,
-            0,
-            22
-          ],
-          "rotation": [
-            0,
-            0.4400000000000057,
-            0
-          ],
-          "scale": [
-            2.8,
-            2.8,
-            2.8
-          ],
+          "position": [-30, 0, 22],
+          "rotation": [0, 0.44, 0],
+          "scale": [2.8, 2.8, 2.8],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree.glb"
         },
         {
           "id": "f3d269b1a2fa4250a29a2ed09ee6ad21",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            32,
-            0,
-            -20
-          ],
-          "rotation": [
-            0,
-            0.7199999999999935,
-            0
-          ],
-          "scale": [
-            3.1,
-            3.1,
-            3.1
-          ],
+          "position": [32, 0, -20],
+          "rotation": [0, 0.72, 0],
+          "scale": [3.1, 3.1, 3.1],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree.glb"
         },
         {
           "id": "4cfa1ee1f7114ccf9971c7808c002a8f",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            31,
-            0,
-            -4
-          ],
-          "rotation": [
-            0,
-            4.039999999999992,
-            0
-          ],
-          "scale": [
-            3.4,
-            3.4,
-            3.4
-          ],
+          "position": [31, 0, -4],
+          "rotation": [0, -2.2431855, 0],
+          "scale": [3.4, 3.4, 3.4],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree-high.glb"
         },
         {
           "id": "2ac3492a957343d29cfb18b6923f27f7",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            34,
-            0,
-            12
-          ],
-          "rotation": [
-            0,
-            3.9599999999999893,
-            0
-          ],
-          "scale": [
-            3.0,
-            3.0,
-            3.0
-          ],
+          "position": [34, 0, 12],
+          "rotation": [0, -2.3231854, 0],
+          "scale": [3, 3, 3],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree.glb"
         },
         {
           "id": "f2a72ce23bf242319e01dbd39bf1611e",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            30,
-            0,
-            24
-          ],
-          "rotation": [
-            0,
-            5.679999999999989,
-            0
-          ],
-          "scale": [
-            2.9,
-            2.9,
-            2.9
-          ],
+          "position": [30, 0, 24],
+          "rotation": [0, -0.60318565, 0],
+          "scale": [2.9, 2.9, 2.9],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree-high.glb"
         },
         {
           "id": "4b8c8089f0a34eafa7b0f4cf89f4cab2",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            -14,
-            0,
-            -27
-          ],
-          "rotation": [
-            0,
-            3.120000000000007,
-            0
-          ],
-          "scale": [
-            3.3,
-            3.3,
-            3.3
-          ],
+          "position": [-14, 0, -27],
+          "rotation": [0, 3.12, 0],
+          "scale": [3.3, 3.3, 3.3],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree.glb"
         },
         {
           "id": "1b3cfc2635e54153916bceb017995041",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            -4,
-            0,
-            -29
-          ],
-          "rotation": [
-            0,
-            4.320000000000005,
-            0
-          ],
-          "scale": [
-            3.8,
-            3.8,
-            3.8
-          ],
+          "position": [-4, 0, -29],
+          "rotation": [0, -1.9631853, 0],
+          "scale": [3.8, 3.8, 3.8],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree-high.glb"
         },
         {
           "id": "721ee6b018764ee3ae579202f20d9970",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            8,
-            0,
-            -28
-          ],
-          "rotation": [
-            0,
-            3.4000000000000012,
-            0
-          ],
-          "scale": [
-            3.1,
-            3.1,
-            3.1
-          ],
+          "position": [8, 0, -28],
+          "rotation": [0, -2.8831854, 0],
+          "scale": [3.1, 3.1, 3.1],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree.glb"
         },
         {
           "id": "4e2489179e824f828075c1b70dd3eb47",
           "name": "Tree",
           "kind": "Mesh",
-          "position": [
-            18,
-            0,
-            -27
-          ],
-          "rotation": [
-            0,
-            1.0399999999999983,
-            0
-          ],
-          "scale": [
-            3.5,
-            3.5,
-            3.5
-          ],
+          "position": [18, 0, -27],
+          "rotation": [0, 1.04, 0],
+          "scale": [3.5, 3.5, 3.5],
           "asset": "zip:kenney_mini-forest_1.0.zip/Models/GLB format/tree-high.glb"
         }
       ]
+    },
+    {
+      "id": "4dc7211127fa48e09f11d156cfebb414",
+      "name": "Retro",
+      "kind": "Group",
+      "position": [0, 0, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "scripts": [
+        {
+          "id": "0a940fef24a8459ea0c97e85a823a834",
+          "type": "RetroFilter",
+          "properties": {
+            "lines": 480,
+            "colorLevels": 10,
+            "dither": 0.72999996,
+            "scanlines": 0.065,
+            "chromaticAberration": 0.19999999,
+            "noise": 0.03,
+            "glitch": 0.06,
+            "vignette": 0.415,
+            "curvature": 0,
+            "saturation": 0.85,
+            "enabled": true,
+            "scope": "Screen"
+          }
+        }
+      ],
+      "children": []
     }
-  ]
+  ],
+  "playerStart": {
+    "id": "0c533c5d425e4c60b941fd558ce4a7a6",
+    "name": "Player Start",
+    "kind": "PlayerStart",
+    "position": [60, 0.5, 70],
+    "rotation": [0, -3.1415856, 0],
+    "scale": [1, 1, 1],
+    "character": {
+      "pack": "kenney_blocky-characters_20",
+      "name": "character-a",
+      "height": 1
+    }
+  }
 }
