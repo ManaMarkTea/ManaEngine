@@ -6,6 +6,13 @@
   { "type": "screenshot", "path": "@@OUT@@.flow.png", "clean": true },
   { "type": "wait", "frames": 520 },
   { "type": "screenshot", "path": "@@OUT@@.pool.png", "clean": true },
+  { "type": "move_camera", "position": [59.2, 3.25, 53.4], "target": [59.2, 3.25, 48] },
+  { "type": "wait", "frames": 45 },
+  { "type": "screenshot", "path": "@@OUT@@.piston-a.png", "clean": true },
+  { "type": "wait", "frames": 50 },
+  { "type": "screenshot", "path": "@@OUT@@.piston-b.png", "clean": true },
+  { "type": "wait", "frames": 50 },
+  { "type": "screenshot", "path": "@@OUT@@.piston-c.png", "clean": true },
   { "type": "dirty_report", "path": "@@OUT@@.level" },
   { "type": "quit" }
 ]

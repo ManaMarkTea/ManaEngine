@@ -5,14 +5,16 @@ internal sealed class ManaFluidGrid(int columns, int rows)
 {
     private const float Compression = 0.06f;
     private const float MinimumFlow = 0.0001f;
+    private const float SideConductance = 0.32f;
     private float[] _volume = new float[columns * rows];
     private float[] _next = new float[columns * rows];
+    private readonly bool[] _movingFootprint = new bool[columns * rows];
+    private readonly bool[] _wake = new bool[columns * rows];
 
     public int Columns { get; } = columns;
     public int Rows { get; } = rows;
     public int[] Obstacles { get; } = new int[columns * rows];
     public bool Solid(int index) => Obstacles[index] != 0;
-    public float Volume(int index) => _volume[index];
     public float Fill(int index) => Solid(index) ? 0f : Math.Min(1f, _volume[index]);
 
     public void Clear() => Array.Clear(_volume);
@@ -26,6 +28,174 @@ internal sealed class ManaFluidGrid(int columns, int rows)
             return previous != _volume[index];
         }
         return false;
+    }
+
+    public void DisplaceMovingObstacle(int[] previous, int[] footprint, Vector2 travel)
+    {
+        if (Math.Abs(travel.Y) <= Math.Abs(travel.X) || footprint.Length < 5)
+        {
+            return;
+        }
+
+        foreach (var cell in footprint)
+        {
+            _movingFootprint[cell] = Obstacles[cell] == 1;
+        }
+        var descending = travel.Y < 0f;
+        if (!descending)
+        {
+            foreach (var cell in previous)
+            {
+                _wake[cell] = !Solid(cell);
+            }
+        }
+        // Read the waterline before this shove so successive cells cannot stack a jet higher in the same tick.
+        Array.Copy(_volume, _next, _volume.Length);
+        foreach (var cell in footprint)
+        {
+            var amount = _volume[cell];
+            if (amount < MinimumFlow || !_movingFootprint[cell])
+            {
+                continue;
+            }
+
+            // A descending platform squeezes the water out sideways. Trace through its own footprint so
+            // a wide platform expels water at both shoulders without passing through an adjacent wall.
+            var left = SideExit(cell, -1);
+            var right = SideExit(cell, 1);
+            if (!descending && (left >= 0 || right >= 0))
+            {
+                // Water above an ascending platform can go around its edge into the space it just opened below.
+                // Use the adjacent pool as a supply only while that wake is still submerged.
+                var trailing = WakeBelow(cell);
+                if (trailing >= 0 && WakeTouchesWater(trailing, left, right))
+                {
+                    var refill = Math.Min(amount * 0.85f, Math.Max(0f, 1f - _volume[trailing]));
+                    _volume[trailing] += refill;
+                    amount -= refill;
+                }
+            }
+            if (left >= 0 && right >= 0)
+            {
+                var leftAmount = amount * (right - cell) / (right - left);
+                Expel(left, -1, leftAmount, descending);
+                Expel(right, 1, amount - leftAmount, descending);
+            }
+            else if (left >= 0)
+            {
+                Expel(left, -1, amount, descending);
+            }
+            else if (right >= 0)
+            {
+                Expel(right, 1, amount, descending);
+            }
+            else
+            {
+                continue;
+            }
+            _volume[cell] = 0f;
+        }
+        foreach (var cell in footprint)
+        {
+            _movingFootprint[cell] = false;
+        }
+        if (!descending)
+        {
+            foreach (var cell in previous)
+            {
+                _wake[cell] = false;
+            }
+        }
+    }
+
+    private int WakeBelow(int cell)
+    {
+        var trailing = cell - Columns;
+        while (trailing >= 0 && _movingFootprint[trailing])
+        {
+            trailing -= Columns;
+        }
+        if (trailing >= 0 && _wake[trailing])
+        {
+            return trailing;
+        }
+        return -1;
+    }
+
+    private bool WakeTouchesWater(int wake, int left, int right)
+    {
+        var row = wake / Columns * Columns;
+        return (left >= 0 && HasWaterPath(wake, row + left % Columns, -1))
+            || (right >= 0 && HasWaterPath(wake, row + right % Columns, 1));
+    }
+
+    private bool HasWaterPath(int from, int to, int direction)
+    {
+        if (_next[to] <= 0.3f)
+        {
+            return false;
+        }
+        for (var cell = from + direction; cell != to + direction; cell += direction)
+        {
+            if (Solid(cell))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private int SideExit(int cell, int direction)
+    {
+        var rowStart = cell / Columns * Columns;
+        for (var target = cell + direction; target >= rowStart && target < rowStart + Columns; target += direction)
+        {
+            if (!Solid(target))
+            {
+                return target;
+            }
+            if (!_movingFootprint[target])
+            {
+                break;
+            }
+        }
+        return -1;
+    }
+
+    private void Expel(int exit, int direction, float amount, bool descending)
+    {
+        if (!descending)
+        {
+            _volume[exit] += amount;
+            return;
+        }
+        // Transmit part of the displacement to the top of the connected water column. This preserves
+        // the volume and lets the free surface respond during the impact instead of several ticks later.
+        var rise = amount * 0.52f;
+        _volume[exit] += amount - rise;
+        var rowStart = exit / Columns * Columns;
+        for (var step = 0; step < 3; step++)
+        {
+            var column = exit + step * direction;
+            var next = column + direction;
+            if (step == 2 || next < rowStart || next >= rowStart + Columns || Solid(next))
+            {
+                _volume[SurfaceAbove(column)] += rise;
+                break;
+            }
+            var share = rise * 0.55f;
+            _volume[SurfaceAbove(column)] += share;
+            rise -= share;
+        }
+    }
+
+    private int SurfaceAbove(int cell)
+    {
+        while (cell + Columns < _volume.Length && !Solid(cell + Columns) && _next[cell] >= 0.65f)
+        {
+            cell += Columns;
+        }
+        return cell;
     }
 
     public bool Step(bool drainAtEdges)
@@ -130,7 +300,7 @@ internal sealed class ManaFluidGrid(int columns, int rows)
         {
             if (drainAtEdges)
             {
-                return available * 0.22f;
+                return available * SideConductance;
             }
             return 0f;
         }
@@ -138,7 +308,7 @@ internal sealed class ManaFluidGrid(int columns, int rows)
         {
             return 0f;
         }
-        return Math.Min((available - _volume[neighbour]) * 0.22f, 1f);
+        return Math.Min((available - _volume[neighbour]) * SideConductance, 1f);
     }
 
     private void Transfer(int from, int to, float amount, ref float available)

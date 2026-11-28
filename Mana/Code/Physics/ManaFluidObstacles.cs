@@ -8,6 +8,7 @@ namespace Mana.Code;
 internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
 {
     private const float Slice = 0.00001f;
+    public const int SamplesPerCell = 4;
     private static readonly int[] BoxFaces =
     [
         0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6,
@@ -15,7 +16,7 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
         0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5
     ];
 
-    private sealed record Obstacle(ManaCollisionComponent? Owner, TypedIndex Shape, RigidPose Pose, int[] Cells)
+    private sealed record Obstacle(ManaCollisionComponent? Owner, TypedIndex Shape, RigidPose Pose, int[] Cells, int[] Pixels)
     {
         public int Frame;
     }
@@ -25,15 +26,19 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
     private readonly List<(Vector2 A, Vector2 B)> _edges = new();
     private readonly List<(float X, int Direction)> _crossings = new();
     private readonly HashSet<int> _cells = new();
+    private readonly List<(int[] Previous, int[] Current, Vector2 Travel)> _moving = new();
+    public int[] RenderMask { get; } = new int[grid.Columns * grid.Rows * SamplesPerCell * SamplesPerCell];
     private Matrix4x4 _worldToGrid;
     private int _frame;
 
     public bool Refresh(ManaPhysics physics, Matrix4x4 worldToGrid)
     {
+        _moving.Clear();
         var changed = worldToGrid != _worldToGrid;
         if (changed)
         {
             Array.Clear(grid.Obstacles);
+            Array.Clear(RenderMask);
             _obstacles.Clear();
             _worldToGrid = worldToGrid;
         }
@@ -64,6 +69,15 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
         return changed;
     }
 
+    public void DisplaceLiquid()
+    {
+        foreach (var (previous, current, travel) in _moving)
+        {
+            grid.DisplaceMovingObstacle(previous, current, travel);
+        }
+        _moving.Clear();
+    }
+
     private bool RefreshBody(ManaPhysics physics, BodyHandle handle, ManaCollisionComponent? collider)
     {
         var body = physics.Simulation.Bodies[handle];
@@ -82,12 +96,21 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
         }
 
         var changed = previous != null && Remove(previous);
-        var cells = Rasterize(physics.Simulation.Shapes, shape, pose);
+        var (cells, pixels) = Rasterize(physics.Simulation.Shapes, shape, pose);
         foreach (var cell in cells)
         {
             grid.Obstacles[cell]++;
         }
-        _obstacles[handle] = new Obstacle(collider, shape, pose, cells) { Frame = _frame };
+        foreach (var pixel in pixels)
+        {
+            RenderMask[pixel]++;
+        }
+        if (previous != null && previous.Owner == collider && previous.Shape.Packed == shape.Packed && cells.Length > 0)
+        {
+            var travel = Vector3.TransformNormal(pose.Position - previous.Pose.Position, _worldToGrid);
+            _moving.Add((previous.Cells, cells, new Vector2(travel.X, travel.Y)));
+        }
+        _obstacles[handle] = new Obstacle(collider, shape, pose, cells, pixels) { Frame = _frame };
         return changed || cells.Length > 0;
     }
 
@@ -97,10 +120,14 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
         {
             grid.Obstacles[cell]--;
         }
+        foreach (var pixel in obstacle.Pixels)
+        {
+            RenderMask[pixel]--;
+        }
         return obstacle.Cells.Length > 0;
     }
 
-    private int[] Rasterize(BepuPhysics.Collidables.Shapes shapes, TypedIndex shape, RigidPose pose)
+    private (int[] Cells, int[] Pixels) Rasterize(BepuPhysics.Collidables.Shapes shapes, TypedIndex shape, RigidPose pose)
     {
         shapes.UpdateBounds(pose, shape, out var bounds);
         var center = Vector3.Transform((bounds.Min + bounds.Max) * 0.5f, _worldToGrid);
@@ -112,7 +139,7 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
         var max = center + radii;
         if (min.Z > Slice || max.Z < Slice || max.X < 0f || max.Y < 0f || min.X >= grid.Columns || min.Y >= grid.Rows)
         {
-            return [];
+            return ([], []);
         }
 
         var toGrid = Matrix4x4.CreateFromQuaternion(pose.Orientation) * Matrix4x4.CreateTranslation(pose.Position) * _worldToGrid;
@@ -138,7 +165,7 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
                 SliceSphere(pose.Position, shapes.GetShape<Sphere>(shape.Index).Radius);
                 break;
         }
-        return RasterizeEdges(min.Y, max.Y);
+        return (RasterizeEdges(min.Y, max.Y, 1), RasterizeEdges(min.Y, max.Y, SamplesPerCell));
     }
 
     private void SliceBox(Box box, Matrix4x4 toGrid)
@@ -235,7 +262,7 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
 
     private void AddEdge(Vector3 a, Vector3 b) => _edges.Add((new Vector2(a.X, a.Y), new Vector2(b.X, b.Y)));
 
-    private int[] RasterizeEdges(float minY, float maxY)
+    private int[] RasterizeEdges(float minY, float maxY, int samples)
     {
         if (_edges.Count == 0)
         {
@@ -243,17 +270,21 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
         }
 
         _cells.Clear();
-        var firstRow = (int)MathF.Floor(Math.Max(0f, minY));
-        var lastRow = (int)MathF.Floor(Math.Min(grid.Rows - 1, maxY));
+        var conservative = samples == 1;
+        var firstRow = (int)MathF.Floor(Math.Max(0f, minY * samples));
+        var lastRow = (int)MathF.Floor(Math.Min(grid.Rows * samples - 1, maxY * samples));
         for (var y = firstRow; y <= lastRow; y++)
         {
             _crossings.Clear();
             var winding = 0;
+            var low = y / (float)samples;
+            var high = (y + 1f) / samples;
+            var mid = (y + 0.5f) / samples;
             foreach (var (a, b) in _edges)
             {
                 var bottom = Math.Min(a.Y, b.Y);
                 var top = Math.Max(a.Y, b.Y);
-                if (top < y || bottom >= y + 1)
+                if (top < low || bottom >= high)
                 {
                     continue;
                 }
@@ -261,15 +292,20 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
                 // Cover every cell touched by the boundary, even on a very thin or steep wall.
                 if (bottom == top)
                 {
-                    Cover(y, a.X, b.X);
+                    if (conservative)
+                    {
+                        Cover(y, a.X, b.X, samples);
+                    }
                     continue;
                 }
                 var slope = (b.X - a.X) / (b.Y - a.Y);
-                var start = a.X + (Math.Max(y, bottom) - a.Y) * slope;
-                var end = a.X + (Math.Min(y + 1, top) - a.Y) * slope;
-                Cover(y, start, end);
+                if (conservative)
+                {
+                    var start = a.X + (Math.Max(low, bottom) - a.Y) * slope;
+                    var end = a.X + (Math.Min(high, top) - a.Y) * slope;
+                    Cover(y, start, end, samples);
+                }
 
-                var mid = y + 0.5f;
                 if (mid >= bottom && mid < top)
                 {
                     var direction = Math.Sign(b.Y - a.Y);
@@ -289,26 +325,32 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
                 winding += _crossings[i].Direction;
                 if (winding != 0)
                 {
-                    Cover(y, _crossings[i].X, _crossings[i + 1].X);
+                    Cover(y, _crossings[i].X, _crossings[i + 1].X, samples);
                 }
             }
         }
         return _cells.ToArray();
     }
 
-    private void Cover(int row, float a, float b)
+    private void Cover(int row, float a, float b, int samples)
     {
-        var min = Math.Min(a, b);
-        var max = Math.Max(a, b);
-        if (max < 0f || min >= grid.Columns)
+        var min = Math.Min(a, b) * samples;
+        var max = Math.Max(a, b) * samples;
+        var width = grid.Columns * samples;
+        if (max < 0f || min >= width)
         {
             return;
         }
-        var first = (int)MathF.Floor(Math.Max(0f, min));
-        var last = (int)MathF.Floor(Math.Min(grid.Columns - 1, max));
+        var first = (int)Math.Max(0f, MathF.Floor(min));
+        var last = (int)Math.Min(width - 1, MathF.Floor(max));
+        if (samples > 1)
+        {
+            first = (int)Math.Max(0f, MathF.Ceiling(min - 0.5f));
+            last = (int)Math.Min(width - 1, MathF.Floor(max - 0.5f));
+        }
         for (var x = first; x <= last; x++)
         {
-            _cells.Add(row * grid.Columns + x);
+            _cells.Add(row * width + x);
         }
     }
 }

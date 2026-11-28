@@ -11,7 +11,6 @@ public sealed class ManaFluid2DComponent : ManaComponent
 {
     public const string ScriptType = "Fluid2D";
     private const float StepSeconds = 1f / 120f;
-    private const int PixelsPerCell = 3;
     private const int MaxCellsPerAxis = 160;
 
     /// <summary>Simulation rectangle in local units, measured up and right from the node.</summary>
@@ -59,7 +58,7 @@ public sealed class ManaFluid2DComponent : ManaComponent
     private (Vector2 Offset, Vector2 Size, bool Filled, float Waterline) _source;
     private ManaFluidGrid? _grid;
     private ManaFluidObstacles? _obstacles;
-    private ManaDynamicTexture? _texture;
+    private ManaFluidSurface? _surface;
     private MeshRendererComponent? _renderer;
     private Vector4 _drawnColor;
     private float _carry;
@@ -104,7 +103,7 @@ public sealed class ManaFluid2DComponent : ManaComponent
         _drawing.Clear();
         _grid = null;
         _obstacles = null;
-        _texture = null;
+        _surface = null;
         _renderer = null;
     }
 
@@ -140,7 +139,7 @@ public sealed class ManaFluid2DComponent : ManaComponent
             _obstacles = new ManaFluidObstacles(_grid);
             _drawing.Clear();
             _renderer = null;
-            _texture = null;
+            _surface = null;
             Restart();
         }
         var grid = _grid;
@@ -187,6 +186,10 @@ public sealed class ManaFluid2DComponent : ManaComponent
         {
             rate = Clamp(SourceRate, 0f, 10000f) * StepSeconds * scaleX * scaleY / sourceCells;
         }
+        if (_carry >= StepSeconds && _hasLiquid)
+        {
+            _obstacles?.DisplaceLiquid();
+        }
         while (_carry >= StepSeconds)
         {
             if (rate > 0f)
@@ -204,12 +207,13 @@ public sealed class ManaFluid2DComponent : ManaComponent
 
         if (_renderer == null && Context.GraphicsDevice != null)
         {
-            BuildDrawing();
+            BuildDrawing(grid);
             changed = true;
         }
-        if (_texture is { } texture && (changed || Color != _drawnColor))
+        if (_surface is { } surface && (changed || Color != _drawnColor))
         {
-            DrawLiquid(grid, texture);
+            _drawnColor = Color;
+            surface.Draw(grid, _obstacles?.RenderMask, Color);
         }
     }
 
@@ -245,10 +249,10 @@ public sealed class ManaFluid2DComponent : ManaComponent
         return changed;
     }
 
-    private void BuildDrawing()
+    private void BuildDrawing(ManaFluidGrid grid)
     {
-        var texture = new ManaDynamicTexture(_layout.Columns * PixelsPerCell, _layout.Rows * PixelsPerCell);
-        _texture = texture;
+        _surface = new ManaFluidSurface(grid);
+        var texture = _surface.Texture;
         var mesh = new ManaSpriteMesh(Context, texture, Name, _layout.Size, Vector2.Zero, Vector4.One, false, lift: 0.01f);
         var material = mesh.Materials[0];
         material.Unlit = true;
@@ -258,83 +262,4 @@ public sealed class ManaFluid2DComponent : ManaComponent
         material.UvScale = Vector2.One - material.UvOffset * 2f;
         _renderer = _drawing.Add(mesh);
     }
-
-    private void DrawLiquid(ManaFluidGrid grid, ManaDynamicTexture texture)
-    {
-        _drawnColor = Color;
-        var color = Vector4.Clamp(Color, Vector4.Zero, Vector4.One);
-        var red = ToByte(color.X * 0.77f);
-        var green = ToByte(color.Y * 0.88f);
-        var blue = ToByte(color.Z);
-        var rimRed = ToByte(color.X * 0.77f + 0.36f);
-        var rimGreen = ToByte(color.Y * 0.88f + 0.36f);
-        var rimBlue = ToByte(color.Z + 0.36f);
-        lock (texture.Sync)
-        {
-            var pixels = texture.Pixels;
-            Array.Clear(pixels);
-            for (var row = 0; row < grid.Rows; row++)
-            {
-                for (var column = 0; column < grid.Columns; column++)
-                {
-                    var cell = row * grid.Columns + column;
-                    var fill = grid.Fill(cell);
-                    if (fill < 0.003f)
-                    {
-                        continue;
-                    }
-                    var over = row + 1 < grid.Rows && grid.Fill(cell + grid.Columns) > 0.02f;
-                    var below = cell - grid.Columns;
-                    var falling = row > 0 && !grid.Solid(below) && grid.Volume(below) < 0.85f;
-                    var left = fill;
-                    var right = fill;
-                    if (column > 0 && !grid.Solid(cell - 1))
-                    {
-                        left = (fill + grid.Fill(cell - 1)) * 0.5f;
-                    }
-                    if (column + 1 < grid.Columns && !grid.Solid(cell + 1))
-                    {
-                        right = (fill + grid.Fill(cell + 1)) * 0.5f;
-                    }
-
-                    for (var x = 0; x < PixelsPerCell; x++)
-                    {
-                        var height = x switch { 0 => left, PixelsPerCell - 1 => right, _ => fill };
-                        var opacity = color.W;
-                        if (falling && fill < 0.85f)
-                        {
-                            // A lightly filled falling cell is a thin stream spanning the cell vertically.
-                            opacity *= MathF.Sqrt(height);
-                            height = 1f;
-                        }
-                        else if (over && fill > 0.6f)
-                        {
-                            height = 1f;
-                        }
-                        for (var y = 0; y < PixelsPerCell; y++)
-                        {
-                            var coverage = Math.Clamp(height * PixelsPerCell - y, 0f, 1f);
-                            var index = ((row * PixelsPerCell + y) * texture.Width + column * PixelsPerCell + x) * 4;
-                            if (!falling && !over && fill > 0.1f && y + 1 >= height * PixelsPerCell)
-                            {
-                                pixels[index] = rimRed;
-                                pixels[index + 1] = rimGreen;
-                                pixels[index + 2] = rimBlue;
-                            }
-                            else
-                            {
-                                pixels[index] = red;
-                                pixels[index + 1] = green;
-                                pixels[index + 2] = blue;
-                            }
-                            pixels[index + 3] = ToByte(opacity * coverage);
-                        }
-                    }
-                }
-            }
-        }
-        texture.Publish();
-    }
-
-    private static byte ToByte(float value) => (byte)(Clamp(value, 0f, 1f) * 255f + 0.5f);
 }

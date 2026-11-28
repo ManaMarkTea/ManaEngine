@@ -93,6 +93,26 @@ public static class Fluid2DChecks
         report("convex hulls and spheres exclude water only within their section",
             fluid.FillAt(new Vector2(1.5f, 0.6f)) == 0f && fluid.FillAt(new Vector2(3.5f, 0.6f)) == 0f
             && fluid.FillAt(new Vector2(2.1f, 0.6f)) == 1f, "");
+
+        var basinOrigin = origin + Vector3.UnitZ * 8f;
+        var basin = new ManaFluid2DComponent(Node(context, basinOrigin))
+        {
+            Size = new Vector2(5f, 3f), CellSize = 0.125f, InitialFillHeight = 1.25f, StartFilled = false
+        };
+        var platform = context.Physics.AddBoxBody(Node(context, basinOrigin + new Vector3(2.5f, 1.6f, 0f)),
+            new Vector3(1.72f, 0.5f, 0.5f), Vector3.Zero);
+        basin.Advance(0f);
+        platform.Owner.Position -= Vector3.UnitY * 0.36f;
+        platform.Owner.UpdateTransform();
+        platform.UpdateComponent();
+        Step(basin, 2);
+
+        var leftShoulder = basin.FillAt(new Vector2(1.54f, 1.32f));
+        var rightShoulder = basin.FillAt(new Vector2(3.46f, 1.32f));
+        var farSurface = basin.FillAt(new Vector2(0.54f, 1.32f));
+        report("a wide plunging platform raises water on both sides during entry",
+            leftShoulder > 0.45f && rightShoulder > 0.45f && farSurface < 0.1f,
+            $"left {leftShoulder:F2}, right {rightShoulder:F2}, far {farSurface:F2}");
     }
 
     private static ManaSceneNode Node(ManaContext context, Vector3 position)
