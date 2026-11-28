@@ -706,7 +706,7 @@
       "id": "4dc7211127fa48e09f11d156cfebb414",
       "name": "Retro",
       "kind": "Group",
-      "position": [0, 0, 0],
+      "position": [32, 0, 32],
       "rotation": [0, 0, 0],
       "scale": [1, 1, 1],
       "scripts": [
