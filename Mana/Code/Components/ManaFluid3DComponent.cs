@@ -13,6 +13,7 @@ public sealed class ManaFluid3DComponent : ManaComponent
 {
     public const string ScriptType = "Fluid3D";
     private const float StepSeconds = 1f / 90f;
+    private const int MaxStepsPerFrame = 2;
     private const float MeshInterval = 1f / 30f;
 
     /// <summary>Closed simulation box extending along the node's local positive axes.</summary>
@@ -128,7 +129,8 @@ public sealed class ManaFluid3DComponent : ManaComponent
             }
             return;
         }
-        _carry = Math.Min(6f * StepSeconds, _carry + Clamp(elapsed, 0f, 0.1f) * Clamp(Speed, 0f, 4f));
+        // A slow frame must not schedule a burst of work that makes the next frame even slower.
+        _carry = Math.Min(MaxStepsPerFrame * StepSeconds, _carry + Clamp(elapsed, 0f, 0.1f) * Clamp(Speed, 0f, 4f));
         if (_carry >= StepSeconds)
         {
             using var profile = ManaFrameProfiler.Measure("Fluid 3D: particles");

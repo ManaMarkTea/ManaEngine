@@ -84,6 +84,12 @@ namespace ManaEditor.Code.Levels
                 },
                 new()
                 {
+                    Type = ManaParticleFluid2DComponent.ScriptType,
+                    ComponentType = typeof(ManaParticleFluid2DComponent),
+                    Create = node => new ManaParticleFluid2DComponent(node)
+                },
+                new()
+                {
                     Type = ManaFluid3DComponent.ScriptType,
                     ComponentType = typeof(ManaFluid3DComponent),
                     Create = node => new ManaFluid3DComponent(node)
@@ -322,6 +328,7 @@ namespace ManaEditor.Code.Levels
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPixelFxComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPolygonColliderComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaFluid2DComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaParticleFluid2DComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaFluid3DComponent))]
         /// <param name="occurrence">
         /// Which of its kind this script is on the node, counting from zero. For a type a node may only have one of,

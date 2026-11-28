@@ -5,7 +5,7 @@ using Mana.Code.Components;
 namespace Mana.Code;
 
 /// <summary>Rasterizes the intersection of a liquid plane and the level's physics shapes.</summary>
-internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
+internal sealed class ManaFluidObstacles(ManaFluidGrid grid, int samplesPerCell = ManaFluidObstacles.SamplesPerCell)
 {
     private const float Slice = 0.00001f;
     public const int SamplesPerCell = 4;
@@ -27,7 +27,7 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
     private readonly List<(float X, int Direction)> _crossings = new();
     private readonly HashSet<int> _cells = new();
     private readonly List<(int[] Previous, int[] Current, Vector2 Travel)> _moving = new();
-    public int[] RenderMask { get; } = new int[grid.Columns * grid.Rows * SamplesPerCell * SamplesPerCell];
+    public int[] RenderMask { get; } = new int[grid.Columns * grid.Rows * samplesPerCell * samplesPerCell];
     private Matrix4x4 _worldToGrid;
     private int _frame;
 
@@ -165,7 +165,7 @@ internal sealed class ManaFluidObstacles(ManaFluidGrid grid)
                 SliceSphere(pose.Position, shapes.GetShape<Sphere>(shape.Index).Radius);
                 break;
         }
-        return (RasterizeEdges(min.Y, max.Y, 1), RasterizeEdges(min.Y, max.Y, SamplesPerCell));
+        return (RasterizeEdges(min.Y, max.Y, 1), RasterizeEdges(min.Y, max.Y, samplesPerCell));
     }
 
     private void SliceBox(Box box, Matrix4x4 toGrid)

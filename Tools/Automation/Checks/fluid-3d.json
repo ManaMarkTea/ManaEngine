@@ -9,11 +9,12 @@
   { "type": "screenshot", "path": "@@OUT@@.splash.png", "clean": true },
   { "type": "wait", "frames": 125 },
   { "type": "screenshot", "path": "@@OUT@@.pool.png", "clean": true },
+  { "type": "stop_record" },
+  { "type": "wait", "frames": 12 },
   { "type": "profile_reset" },
   { "type": "wait", "frames": 70 },
   { "type": "profile_dump", "path": "@@OUT@@.profile.txt" },
   { "type": "screenshot", "path": "@@OUT@@.plunger.png", "clean": true },
-  { "type": "stop_record" },
   { "type": "dirty_report", "path": "@@OUT@@.level" },
   { "type": "quit" }
 ]

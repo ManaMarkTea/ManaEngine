@@ -10,19 +10,22 @@ internal sealed class ManaFluidColliders
 {
     private readonly record struct Obstacle(
         TypedIndex Shape, object? Owner, Matrix4x4 ToShape, Matrix4x4 Previous, Matrix4x4 ToFluid,
-        Vector3 Min, Vector3 Max, Vector4[]? Planes, float SphereRadius, Mesh Mesh);
+        Vector3 Min, Vector3 Max, Vector4[]? Planes, Vector4[]? DomainPlanes, Vector4[]? PreviousPlanes,
+        float SphereRadius, Mesh Mesh);
 
     private readonly List<Obstacle> _obstacles = new();
     private Dictionary<BodyHandle, Obstacle> _last = new();
     private Dictionary<BodyHandle, Obstacle> _current = new();
     private BufferPool? _pool;
     private float _radiusScale = 1f;
+    private bool _planar;
 
-    public void Refresh(ManaPhysics? physics, Matrix4x4 domain, Matrix4x4 worldToFluid, Vector3 size)
+    public void Refresh(ManaPhysics? physics, Matrix4x4 domain, Matrix4x4 worldToFluid, Vector3 size, bool planar = false)
     {
         _obstacles.Clear();
         _current.Clear();
         _pool = physics?.BufferPool;
+        _planar = planar;
         if (physics == null)
         {
             _last.Clear();
@@ -54,7 +57,8 @@ internal sealed class ManaFluidColliders
             var toShape = domain * inversePose;
             var previous = toShape;
             Vector4[]? planes = null;
-            if (_last.TryGetValue(handle, out var old) && old.Shape.Packed == shape.Packed && ReferenceEquals(old.Owner, owner))
+            var sameShape = _last.TryGetValue(handle, out var old) && old.Shape.Packed == shape.Packed && ReferenceEquals(old.Owner, owner);
+            if (sameShape)
             {
                 previous = old.ToShape;
                 planes = old.Planes;
@@ -76,16 +80,33 @@ internal sealed class ManaFluidColliders
                     mesh = shapes.GetShape<Mesh>(shape.Index);
                     break;
             }
+            Vector4[]? domainPlanes = null;
+            Vector4[]? previousPlanes = null;
+            if (planes != null)
+            {
+                if (sameShape && old.ToShape == toShape)
+                {
+                    domainPlanes = old.DomainPlanes;
+                }
+                domainPlanes ??= ProjectPlanes(planes, toShape, planar);
+                previousPlanes = domainPlanes;
+                if (sameShape && old.DomainPlanes != null && (!planar || old.Min.Z <= 0f && old.Max.Z >= 0f))
+                {
+                    previousPlanes = old.DomainPlanes;
+                }
+            }
             // Keep previous poses for nearby bodies so moving platforms can sweep across the tank boundary.
-            var obstacle = new Obstacle(shape, owner, toShape, previous, toWorld * worldToFluid, min, max, planes, radius, mesh);
+            var obstacle = new Obstacle(shape, owner, toShape, previous, toWorld * worldToFluid,
+                min, max, planes, domainPlanes, previousPlanes, radius, mesh);
             var low = Vector3.Min(min, old.Min);
             var high = Vector3.Max(max, old.Max);
-            if (old.Shape.Exists)
+            if (sameShape)
             {
                 obstacle = obstacle with { Min = low, Max = high };
             }
             var margin = Math.Max(size.X, Math.Max(size.Y, size.Z)) * 0.05f;
-            if ((obstacle.Max.X >= -margin && obstacle.Max.Y >= -margin && obstacle.Max.Z >= -margin)
+            if ((!planar || min.Z <= 1e-5f && max.Z >= -1e-5f)
+                && (obstacle.Max.X >= -margin && obstacle.Max.Y >= -margin && obstacle.Max.Z >= -margin)
                 && obstacle.Min.X <= size.X + margin && obstacle.Min.Y <= size.Y + margin && obstacle.Min.Z <= size.Z + margin)
             {
                 _obstacles.Add(obstacle);
@@ -108,41 +129,103 @@ internal sealed class ManaFluidColliders
     {
         var padding = new Vector3(radius);
         var worldRadius = radius * _radiusScale;
+        var high = Vector3.Max(start, end) + padding;
+        var low = Vector3.Min(start, end) - padding;
         foreach (var obstacle in _obstacles)
         {
-            var high = Vector3.Max(start, end) + padding;
-            var low = Vector3.Min(start, end) - padding;
             if (high.X < obstacle.Min.X || high.Y < obstacle.Min.Y || high.Z < obstacle.Min.Z
                 || low.X > obstacle.Max.X || low.Y > obstacle.Max.Y || low.Z > obstacle.Max.Z)
             {
                 continue;
             }
-            var startTransform = obstacle.ToShape;
-            if (moving)
+            var next = end;
+            if (obstacle.DomainPlanes is { } planes)
             {
-                startTransform = obstacle.Previous;
+                var previous = planes;
+                if (moving && obstacle.PreviousPlanes != null)
+                {
+                    previous = obstacle.PreviousPlanes;
+                }
+                next = AgainstPlanes(planes, previous, start, end, radius);
             }
-            var from = Vector3.Transform(start, startTransform);
-            var candidate = Vector3.Transform(end, obstacle.ToShape);
-            var to = candidate;
-            if (obstacle.Planes is { } planes)
+            else if (_planar && obstacle.SphereRadius > 0f)
             {
-                to = AgainstPlanes(planes, from, to, worldRadius);
+                var center = obstacle.ToFluid.Translation;
+                var distance = center.Z * _radiusScale;
+                var square = obstacle.SphereRadius * obstacle.SphereRadius - distance * distance;
+                if (square > 0f)
+                {
+                    center.Z = 0f;
+                    var previous = center;
+                    if (moving && Matrix4x4.Invert(obstacle.Previous, out var previousTransform))
+                    {
+                        previous = previousTransform.Translation;
+                        previous.Z = 0f;
+                    }
+                    next = AgainstSphere(start - previous, end - center, MathF.Sqrt(square) / _radiusScale + radius) + center;
+                }
             }
-            else if (obstacle.SphereRadius > 0f)
+            else
             {
-                to = AgainstSphere(from, to, obstacle.SphereRadius + worldRadius);
+                var startTransform = obstacle.ToShape;
+                if (moving)
+                {
+                    startTransform = obstacle.Previous;
+                }
+                var from = Vector3.Transform(start, startTransform);
+                var candidate = Vector3.Transform(end, obstacle.ToShape);
+                var to = candidate;
+                if (obstacle.SphereRadius > 0f)
+                {
+                    to = AgainstSphere(from, to, obstacle.SphereRadius + worldRadius);
+                }
+                else if (_pool != null)
+                {
+                    to = AgainstMesh(obstacle.Mesh, from, to, worldRadius, _pool);
+                }
+                if (to != candidate)
+                {
+                    next = Vector3.Transform(to, obstacle.ToFluid);
+                }
             }
-            else if (_pool != null)
+            if (next != end)
             {
-                to = AgainstMesh(obstacle.Mesh, from, to, worldRadius, _pool);
-            }
-            if (to != candidate)
-            {
-                end = Vector3.Transform(to, obstacle.ToFluid);
+                end = next;
+                high = Vector3.Max(start, end) + padding;
+                low = Vector3.Min(start, end) - padding;
             }
         }
         return end;
+    }
+
+    private static Vector4[] ProjectPlanes(Vector4[] source, Matrix4x4 matrix, bool planar)
+    {
+        var result = new Vector4[source.Length];
+        var x = new Vector3(matrix.M11, matrix.M12, matrix.M13);
+        var y = new Vector3(matrix.M21, matrix.M22, matrix.M23);
+        var z = new Vector3(matrix.M31, matrix.M32, matrix.M33);
+        if (planar)
+        {
+            z = Vector3.Zero;
+        }
+        for (var i = 0; i < source.Length; i++)
+        {
+            var plane = source[i];
+            var normal = new Vector3(plane.X, plane.Y, plane.Z);
+            var projected = new Vector3(Vector3.Dot(normal, x), Vector3.Dot(normal, y), Vector3.Dot(normal, z));
+            var distance = plane.W - Vector3.Dot(normal, matrix.Translation);
+            var length = projected.Length();
+            if (length > 1e-5f)
+            {
+                result[i] = new Vector4(projected, distance) / length;
+            }
+            else
+            {
+                // A face parallel to the simulation plane either excludes the whole plane or adds no limit.
+                result[i] = new Vector4(0, 0, 0, MathF.CopySign(1e6f, distance));
+            }
+        }
+        return result;
     }
 
     private static Vector4[] BoxPlanes(Box box) =>
@@ -182,17 +265,20 @@ internal sealed class ManaFluidColliders
         return planes.ToArray();
     }
 
-    private static Vector3 AgainstPlanes(Vector4[] planes, Vector3 from, Vector3 to, float radius)
+    private static Vector3 AgainstPlanes(Vector4[] planes, Vector4[] previous, Vector3 from, Vector3 to, float radius)
     {
         var enter = 0f;
         var exit = 1f;
         var enteringNormal = Vector3.Zero;
+        var enteringDistance = 0f;
         var closest = float.NegativeInfinity;
         var closestNormal = Vector3.Zero;
-        foreach (var plane in planes)
+        for (var i = 0; i < planes.Length; i++)
         {
+            var plane = planes[i];
+            var before = previous[i];
             var normal = new Vector3(plane.X, plane.Y, plane.Z);
-            var a = Vector3.Dot(normal, from) - plane.W - radius;
+            var a = Vector3.Dot(new Vector3(before.X, before.Y, before.Z), from) - before.W - radius;
             var b = Vector3.Dot(normal, to) - plane.W - radius;
             if (a > 0f && b > 0f)
             {
@@ -210,6 +296,7 @@ internal sealed class ManaFluidColliders
                 {
                     enter = t;
                     enteringNormal = normal;
+                    enteringDistance = b;
                 }
             }
             else if (b > 0f)
@@ -223,7 +310,7 @@ internal sealed class ManaFluidColliders
         }
         if (enteringNormal != Vector3.Zero)
         {
-            return Slide(from, to, enter, enteringNormal);
+            return to + enteringNormal * (0.0001f - enteringDistance);
         }
         if (closest <= 0f && closestNormal != Vector3.Zero)
         {

@@ -18,14 +18,15 @@
       "scripts": [
         {
           "id": "f2000000000000000000000000000002",
-          "type": "Fluid2D",
+          "type": "ParticleFluid2D",
           "properties": {
             "size": [15, 9],
-            "cellSize": 0.095,
+            "particleSpacing": 0.128,
             "sourceOffset": [2.8, 6.95],
             "sourceSize": [1.05, 0.5],
             "sourceRate": 1.05,
             "initialFillHeight": 1.93,
+            "viscosity": 0.24,
             "color": [0.08, 0.63, 0.86, 0.97]
           }
         }
