@@ -17,16 +17,18 @@ internal sealed class ManaParticleFluidSurface(Vector3 size, float spacing)
     private readonly int _height = (int)MathF.Ceiling(size.Y / (spacing * 0.65f)) + 3;
     private readonly int _depth = (int)MathF.Ceiling(size.Z / (spacing * 0.65f)) + 3;
     private float[] _density = [];
+    private float[] _waterDepth = [];
     private int[] _vertices = [];
     private readonly List<Vector3> _positions = new();
     private readonly List<Vector3> _normals = new();
+    private readonly List<Vector4> _colors = new();
     private readonly List<uint> _triangles = new();
     private Vector3 _firstSample;
     private Vector3 _lastSample;
     private Vector3[] _sums = [];
     private int[] _counts = [];
 
-    public ManaMeshCpuData Build(ReadOnlySpan<Vector3> particles)
+    public ManaMeshCpuData Build(ReadOnlySpan<Vector3> particles, float fadeDistance, float darkening)
     {
         var length = _width * _height * _depth;
         if (_density.Length != length)
@@ -38,6 +40,7 @@ internal sealed class ManaParticleFluidSurface(Vector3 size, float spacing)
         Array.Fill(_vertices, -1);
         _positions.Clear();
         _normals.Clear();
+        _colors.Clear();
         _triangles.Clear();
         _firstSample = new Vector3(_width, _height, _depth);
         _lastSample = Vector3.Zero;
@@ -45,18 +48,24 @@ internal sealed class ManaParticleFluidSurface(Vector3 size, float spacing)
         {
             Splat(particle);
         }
-        BuildVertices();
+        if (darkening > 0f)
+        {
+            if (_waterDepth.Length != length)
+            {
+                _waterDepth = new float[length];
+            }
+            MeasureWaterDepth();
+        }
+        BuildVertices(1f / fadeDistance, darkening);
         BuildFaces();
         SmoothSurface();
 
         var count = _positions.Count;
-        var colors = new Vector4[count];
-        Array.Fill(colors, Vector4.One);
         var coordinates = new Vector2[count];
         return new ManaMeshCpuData
         {
             Positions = _positions.ToArray(), Normals = _normals.ToArray(), Indexes = _triangles.ToArray(),
-            Colors = colors, TextureCoordinates0 = coordinates, TextureCoordinates1 = coordinates, Unshared = true
+            Colors = _colors.ToArray(), TextureCoordinates0 = coordinates, TextureCoordinates1 = coordinates, Unshared = true
         };
     }
 
@@ -85,9 +94,40 @@ internal sealed class ManaParticleFluidSurface(Vector3 size, float spacing)
         }
     }
 
-    private void BuildVertices()
+    private void MeasureWaterDepth()
+    {
+        // Accumulate only the continuous span of water in each column. Air gaps reset the thickness.
+        var firstY = (int)_firstSample.Y;
+        for (var z = (int)_firstSample.Z - 1; z <= (int)_lastSample.Z + 1; z++)
+        {
+            for (var y = firstY; y <= (int)_lastSample.Y; y++)
+            {
+                for (var x = (int)_firstSample.X - 1; x <= (int)_lastSample.X + 1; x++)
+                {
+                    var cell = Index(x, y, z);
+                    var density = _density[cell];
+                    if (density < SurfaceDensity)
+                    {
+                        continue;
+                    }
+                    var below = _density[cell - _width];
+                    if (y > firstY && below >= SurfaceDensity)
+                    {
+                        _waterDepth[cell] = _waterDepth[cell - _width] + _step;
+                    }
+                    else
+                    {
+                        _waterDepth[cell] = _step * (density - SurfaceDensity) / Math.Max(1e-6f, density - below);
+                    }
+                }
+            }
+        }
+    }
+
+    private void BuildVertices(float inverseFade, float darkening)
     {
         Span<float> samples = stackalloc float[8];
+        Span<int> corners = stackalloc int[8];
         for (var z = (int)_firstSample.Z - 1; z <= (int)_lastSample.Z; z++)
         {
             for (var y = (int)_firstSample.Y - 1; y <= (int)_lastSample.Y; y++)
@@ -98,8 +138,8 @@ internal sealed class ManaParticleFluidSurface(Vector3 size, float spacing)
                     var bits = 0;
                     for (var corner = 0; corner < 8; corner++)
                     {
-                        samples[corner] = _density[cell + (corner & 1) + (corner >> 1 & 1) * _width
-                            + (corner >> 2) * _width * _height] - SurfaceDensity;
+                        corners[corner] = cell + (corner & 1) + (corner >> 1 & 1) * _width + (corner >> 2) * _width * _height;
+                        samples[corner] = _density[corners[corner]] - SurfaceDensity;
                         if (samples[corner] >= 0f)
                         {
                             bits |= 1 << corner;
@@ -122,8 +162,15 @@ internal sealed class ManaParticleFluidSurface(Vector3 size, float spacing)
                         }
                     }
                     _vertices[cell] = _positions.Count;
-                    var local = (new Vector3(x - 1, y - 1, z - 1) + position / intersections) * _step;
+                    position /= intersections;
+                    var local = (new Vector3(x - 1, y - 1, z - 1) + position) * _step;
                     _positions.Add(Vector3.Clamp(local, Vector3.Zero, size));
+                    var color = Vector4.One;
+                    if (darkening > 0f)
+                    {
+                        color = DepthColor(bits, corners, position, inverseFade, darkening);
+                    }
+                    _colors.Add(color);
 
                     var gradient = new Vector3(samples[0] + samples[2] + samples[4] + samples[6] - samples[1] - samples[3] - samples[5] - samples[7],
                         samples[0] + samples[1] + samples[4] + samples[5] - samples[2] - samples[3] - samples[6] - samples[7],
@@ -136,6 +183,26 @@ internal sealed class ManaParticleFluidSurface(Vector3 size, float spacing)
                 }
             }
         }
+    }
+
+    private Vector4 DepthColor(int inside, ReadOnlySpan<int> corners, Vector3 vertex, float inverseFade, float darkening)
+    {
+        var distance = 0f;
+        var sum = 0f;
+        for (var corner = 0; corner < 8; corner++)
+        {
+            if ((inside & (1 << corner)) == 0)
+            {
+                continue;
+            }
+            var delta = vertex - Corner(corner);
+            var weight = 1f / (0.2f + delta.LengthSquared());
+            distance += Math.Max(0f, _waterDepth[corners[corner]] + delta.Y * _step) * weight;
+            sum += weight;
+        }
+        var t = Math.Clamp(distance * inverseFade / sum, 0f, 1f);
+        var attenuation = t * t * (3f - 2f * t) * darkening;
+        return new Vector4(Vector3.One - new Vector3(0.55f, 0.64f, 0.43f) * attenuation, 1f);
     }
 
     private void BuildFaces()

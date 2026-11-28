@@ -30,6 +30,9 @@ public sealed class ManaFluid3DComponent : ManaComponent
 
     [Category("Appearance")] public Vector4 Color { get; set; } = new(0.035f, 0.43f, 0.59f, 1f);
     [Category("Appearance")] public float Roughness { get; set; } = 0.22f;
+    /// <summary>Water thickness along the node's Y axis, in node units, at which the color reaches its deepest shade.</summary>
+    [Category("Appearance")] public float DepthFadeDistance { get; set; } = 0.9f;
+    [Category("Appearance")] public float DepthDarkening { get; set; } = 0.72f;
 
     private readonly Action _tick;
     private readonly ManaDrawingNode _drawing;
@@ -41,6 +44,7 @@ public sealed class ManaFluid3DComponent : ManaComponent
     private (Vector3 Size, Vector3 Start, Vector3 End, float Spacing) _layout;
     private float _carry;
     private float _sinceMesh;
+    private (float FadeDistance, float Darkening) _drawnDepth;
     private bool _restart = true;
 
     public ManaFluid3DComponent(ManaSceneNode owner) : base(owner)
@@ -151,11 +155,13 @@ public sealed class ManaFluid3DComponent : ManaComponent
         {
             return;
         }
-        if (reset || _mesh == null || _sinceMesh >= MeshInterval || _renderer is { IsVisible: false })
+        var depth = (FadeDistance: Clamp(DepthFadeDistance, 0.01f, 100f), Darkening: Clamp(DepthDarkening, 0f, 1f));
+        if (reset || _mesh == null || _sinceMesh >= MeshInterval || _renderer is { IsVisible: false } || depth != _drawnDepth)
         {
             using var profile = ManaFrameProfiler.Measure("Fluid 3D: surface");
             _surface ??= new ManaParticleFluidSurface(size, fluid.Spacing);
-            var data = _surface.Build(fluid.Positions);
+            var data = _surface.Build(fluid.Positions, depth.FadeDistance, depth.Darkening);
+            _drawnDepth = depth;
             _sinceMesh = 0f;
             if (data.Indexes.Length > 0)
             {

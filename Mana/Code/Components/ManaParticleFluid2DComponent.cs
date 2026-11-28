@@ -27,6 +27,9 @@ public sealed class ManaParticleFluid2DComponent : ManaComponent
     [Category("Motion")] public float Viscosity { get; set; } = 0.17f;
     [Category("Motion")] public float Speed { get; set; } = 1f;
     [Category("Appearance")] public Vector4 Color { get; set; } = new(0.075f, 0.51f, 0.82f, 0.94f);
+    /// <summary>Distance from the free edge, in node units, where the water reaches its deepest color.</summary>
+    [Category("Appearance")] public float DepthFadeDistance { get; set; } = 0.95f;
+    [Category("Appearance")] public float DepthDarkening { get; set; } = 0.88f;
 
     private readonly ManaDrawingNode _drawing;
     private readonly Action _tick;
@@ -36,7 +39,7 @@ public sealed class ManaParticleFluid2DComponent : ManaComponent
     private ManaParticleFluidPicture? _picture;
     private MeshRendererComponent? _renderer;
     private Random _random = new(27);
-    private Vector4 _drawnColor;
+    private (Vector4 Color, float FadeDistance, float Darkening) _drawnAppearance;
     private float _carry;
     private float _drawTime;
     private float _sourceCarry;
@@ -158,15 +161,17 @@ public sealed class ManaParticleFluid2DComponent : ManaComponent
             }
         }
 
-        if (Context.GraphicsDevice != null && (reset || _drawTime >= DrawInterval || _drawnColor != Color))
+        var appearance = (Color: Vector4.Clamp(Color, Vector4.Zero, Vector4.One),
+            FadeDistance: Clamp(DepthFadeDistance, 0.01f, 100f), Darkening: Clamp(DepthDarkening, 0f, 1f));
+        if (Context.GraphicsDevice != null && (_renderer == null || _drawTime >= DrawInterval || _drawnAppearance != appearance))
         {
             _drawTime = 0f;
-            _drawnColor = Color;
+            _drawnAppearance = appearance;
             if (!clipRefreshed)
             {
                 picture.RefreshClip(Context.Physics, inverse);
             }
-            picture.Draw(fluid.Positions, Vector4.Clamp(Color, Vector4.Zero, Vector4.One));
+            picture.Draw(fluid.Positions, appearance.Color, appearance.FadeDistance, appearance.Darkening, DrainAtEdges);
             if (_renderer == null)
             {
                 var texture = picture.Texture;
