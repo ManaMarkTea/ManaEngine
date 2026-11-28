@@ -1,0 +1,353 @@
+{
+  "format": "mana-level",
+  "version": 2,
+  "name": "Fluid 2D",
+  "camera": {
+    "position": [55.5, 5.5, 58.3],
+    "rotation": [0, 0, 0]
+  },
+  "sky": {
+    "mode": "Day"
+  },
+  "nodes": [
+    {
+      "id": "f2000000000000000000000000000001",
+      "name": "Liquid",
+      "kind": "Group",
+      "position": [48, 1, 48],
+      "scripts": [
+        {
+          "id": "f2000000000000000000000000000002",
+          "type": "Fluid2D",
+          "properties": {
+            "size": [15, 9],
+            "cellSize": 0.095,
+            "sourceOffset": [2.8, 6.95],
+            "sourceSize": [1.05, 0.5],
+            "sourceRate": 1.05,
+            "initialFillHeight": 1.42,
+            "color": [0.08, 0.63, 0.86, 0.97]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2000000000000000000000000000003",
+      "name": "Backplate",
+      "kind": "Shape",
+      "position": [55.5, 5.5, 47.1],
+      "shape": "Cube",
+      "size": [15.3, 9.3, 0.2],
+      "color": [0.30, 0.41, 0.49, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f2000000000000000000000000000004",
+      "name": "Basin floor",
+      "kind": "Shape",
+      "position": [55.5, 1.35, 48],
+      "shape": "Cube",
+      "size": [15, 0.7, 0.6],
+      "color": [0.26, 0.35, 0.45, 1],
+      "material": {
+        "unlit": true
+      },
+      "scripts": [
+        {
+          "id": "f2000000000000000000000000000005",
+          "type": "BoxCollider",
+          "properties": {
+            "size": [15, 0.7, 0.9]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2000000000000000000000000000006",
+      "name": "Left retaining wall",
+      "kind": "Shape",
+      "position": [48.25, 5.5, 48],
+      "shape": "Cube",
+      "size": [0.5, 9, 0.6],
+      "color": [0.26, 0.35, 0.45, 1],
+      "material": {
+        "unlit": true
+      },
+      "scripts": [
+        {
+          "id": "f2000000000000000000000000000007",
+          "type": "BoxCollider",
+          "properties": {
+            "size": [0.5, 9, 0.9]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2000000000000000000000000000008",
+      "name": "Right retaining wall",
+      "kind": "Shape",
+      "position": [62.75, 5.5, 48],
+      "shape": "Cube",
+      "size": [0.5, 9, 0.6],
+      "color": [0.26, 0.35, 0.45, 1],
+      "material": {
+        "unlit": true
+      },
+      "scripts": [
+        {
+          "id": "f2000000000000000000000000000009",
+          "type": "BoxCollider",
+          "properties": {
+            "size": [0.5, 9, 0.9]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f200000000000000000000000000000a",
+      "name": "Top frame",
+      "kind": "Shape",
+      "position": [55.5, 9.83, 48],
+      "shape": "Cube",
+      "size": [15, 0.34, 0.6],
+      "color": [0.26, 0.35, 0.45, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000000b",
+      "name": "Feed pipe",
+      "kind": "Shape",
+      "position": [51.3, 9.12, 48],
+      "shape": "Cube",
+      "size": [1.63, 1.13, 0.6],
+      "color": [0.39, 0.51, 0.59, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000000c",
+      "name": "Feed nozzle",
+      "kind": "Shape",
+      "position": [51.3, 8.52, 48],
+      "shape": "Cube",
+      "size": [1.86, 0.27, 0.7],
+      "color": [0.91, 0.59, 0.25, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000000d",
+      "name": "First chute — polygon collider",
+      "kind": "Shape",
+      "position": [51.61, 6.27, 48],
+      "shape": "Cube",
+      "size": [4.87, 0.34, 0.6],
+      "color": [0.26, 0.35, 0.45, 1],
+      "material": {
+        "unlit": true
+      },
+      "rotation": [0, 0, -0.31],
+      "scripts": [
+        {
+          "id": "f200000000000000000000000000000e",
+          "type": "PolygonCollider",
+          "properties": {
+            "points": [-2.435, -0.17, 2.435, -0.17, 2.435, 0.17, -2.435, 0.17],
+            "depth": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "id": "f200000000000000000000000000000f",
+      "name": "Second chute — box collider",
+      "kind": "Shape",
+      "position": [55.53, 4.68, 48],
+      "shape": "Cube",
+      "size": [4.02, 0.36, 0.6],
+      "color": [0.26, 0.35, 0.45, 1],
+      "material": {
+        "unlit": true
+      },
+      "rotation": [0, 0, 0.32],
+      "scripts": [
+        {
+          "id": "f2000000000000000000000000000010",
+          "type": "BoxCollider",
+          "properties": {
+            "size": [4.02, 0.36, 0.9]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2000000000000000000000000000011",
+      "name": "Overflow weir",
+      "kind": "Shape",
+      "position": [58.4, 2.25, 48],
+      "shape": "Cube",
+      "size": [0.22, 1.15, 0.6],
+      "color": [0.39, 0.51, 0.59, 1],
+      "material": {
+        "unlit": true
+      },
+      "scripts": [
+        {
+          "id": "f2000000000000000000000000000012",
+          "type": "BoxCollider",
+          "properties": {
+            "size": [0.22, 1.15, 0.9]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2000000000000000000000000000013",
+      "name": "Piston rail",
+      "kind": "Shape",
+      "position": [54.32, 5.02, 47.57],
+      "shape": "Cube",
+      "size": [0.22, 6.5, 0.23],
+      "color": [0.18, 0.27, 0.35, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f2000000000000000000000000000014",
+      "name": "Moving piston",
+      "kind": "Shape",
+      "position": [54.32, 3.72, 48],
+      "shape": "Cube",
+      "size": [1.62, 0.52, 0.62],
+      "color": [0.91, 0.59, 0.25, 1],
+      "material": {
+        "unlit": true
+      },
+      "scripts": [
+        {
+          "id": "f2000000000000000000000000000015",
+          "type": "BoxCollider",
+          "properties": {
+            "size": [1.62, 0.52, 0.9]
+          }
+        },
+        {
+          "id": "f2000000000000000000000000000016",
+          "type": "Motion",
+          "properties": {
+            "moveAxis": [0, 1, 0],
+            "moveDistance": 1.68,
+            "moveSpeed": 0.37,
+            "phase": 0.18
+          }
+        }
+      ],
+      "children": [
+        {
+          "id": "f2000000000000000000000000000017",
+          "name": "Piston face",
+          "kind": "Shape",
+          "position": [0, 0, 0.32],
+          "shape": "Cube",
+          "size": [1.28, 0.18, 0.04],
+          "color": [0.65, 0.36, 0.17, 1],
+          "material": {
+            "unlit": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2000000000000000000000000000018",
+      "name": "Depth mark 1",
+      "kind": "Shape",
+      "position": [61.96, 2.58, 47.45],
+      "shape": "Cube",
+      "size": [0.36, 0.024, 0.01],
+      "color": [0.2, 0.31, 0.4, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f2000000000000000000000000000019",
+      "name": "Depth mark 2",
+      "kind": "Shape",
+      "position": [61.96, 3.58, 47.45],
+      "shape": "Cube",
+      "size": [0.65, 0.024, 0.01],
+      "color": [0.2, 0.31, 0.4, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000001a",
+      "name": "Depth mark 3",
+      "kind": "Shape",
+      "position": [61.96, 4.58, 47.45],
+      "shape": "Cube",
+      "size": [0.36, 0.024, 0.01],
+      "color": [0.2, 0.31, 0.4, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000001b",
+      "name": "Depth mark 4",
+      "kind": "Shape",
+      "position": [61.96, 5.58, 47.45],
+      "shape": "Cube",
+      "size": [0.65, 0.024, 0.01],
+      "color": [0.2, 0.31, 0.4, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000001c",
+      "name": "Depth mark 5",
+      "kind": "Shape",
+      "position": [61.96, 6.58, 47.45],
+      "shape": "Cube",
+      "size": [0.36, 0.024, 0.01],
+      "color": [0.2, 0.31, 0.4, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000001d",
+      "name": "Depth mark 6",
+      "kind": "Shape",
+      "position": [61.96, 7.58, 47.45],
+      "shape": "Cube",
+      "size": [0.65, 0.024, 0.01],
+      "color": [0.2, 0.31, 0.4, 1],
+      "material": {
+        "unlit": true
+      }
+    },
+    {
+      "id": "f200000000000000000000000000001e",
+      "name": "Depth mark 7",
+      "kind": "Shape",
+      "position": [61.96, 8.58, 47.45],
+      "shape": "Cube",
+      "size": [0.36, 0.024, 0.01],
+      "color": [0.2, 0.31, 0.4, 1],
+      "material": {
+        "unlit": true
+      }
+    }
+  ]
+}

@@ -135,6 +135,7 @@ public static class TestRunner
         ("ManaLidar", "depth image meshing", DepthMeshChecks.Run),
         ("Mana", "line mesh in-place refresh", LineMeshRefreshChecks.Run),
         ("Mana", "pawn camera controls", PawnCameraControlChecks.Run),
+        ("Mana", "2D fluid and level colliders", Fluid2DChecks.Run),
         ("ManaEditor", "flying mount", FlyingMountChecks.Run),
         ("ManaEditor", "course pieces", CoursePieceChecks.Run),
         ("ManaEditor", "bow", BowChecks.Run),
