@@ -2016,6 +2016,8 @@ In `Content/`, referenced by their path under it, and each game's `Games/<Name>/
 
 | Kind | Asset |
 |---|---|
+| Prefab | `Prefabs/Aircraft/Airliner.manaprefab` |
+| Prefab | `Prefabs/Aircraft/Light Aircraft.manaprefab` |
 | Prefab | `Prefabs/Blue Lamp.manaprefab` |
 | Prefab | `Prefabs/Camping/Forest Tent.manaprefab` |
 | Prefab | `Prefabs/Camping/Pond Picnic Blanket.manaprefab` |
@@ -2076,6 +2078,10 @@ In `Content/`, referenced by their path under it, and each game's `Games/<Name>/
 | Sprite sheet | `Sprites/Items/Wooden Arrow.manasheet` |
 | Sprite sheet | `Sprites/Items/Wooden Bow.manasheet` |
 | Sprite sheet | `Sprites/Items/Yellow Flag.manasheet` |
+| Sprite sheet | `Sprites/Stacks/Car.manasheet` |
+| Sprite sheet | `Sprites/Stacks/Cottage.manasheet` |
+| Sprite sheet | `Sprites/Stacks/Crate.manasheet` |
+| Sprite sheet | `Sprites/Stacks/Pine.manasheet` |
 | 9-slice | `Sprites/Terrain/Dirt Block.manaslice` |
 | 9-slice | `Sprites/Terrain/Dirt Cloud.manaslice` |
 | 9-slice | `Sprites/Terrain/Dirt Platform.manaslice` |
@@ -2118,16 +2124,23 @@ In `Content/`, referenced by their path under it, and each game's `Games/<Name>/
 | Level | `Levels/Target Practice.manalevel` |
 | Level | `Levels/Tests/Anti Aliasing.manalevel` |
 | Level | `Levels/Tests/Cloth.manalevel` |
+| Level | `Levels/Tests/Fluid 2D.manalevel` |
+| Level | `Levels/Tests/Fluid 3D.manalevel` |
 | Level | `Levels/Tests/Many Lights.manalevel` |
 | Level | `Levels/Tests/Orthographic Navigation.manalevel` |
 | Level | `Levels/Tests/Parallax.manalevel` |
 | Level | `Levels/Tests/Particles.manalevel` |
 | Level | `Levels/Tests/Pixel FX.manalevel` |
+| Level | `Levels/Tests/Planet Flight Follow.manalevel` |
+| Level | `Levels/Tests/Planet Inland Water.manalevel` |
+| Level | `Levels/Tests/Planet Road Cleanup.manalevel` |
+| Level | `Levels/Tests/Planet Sky Horizon.manalevel` |
 | Level | `Levels/Tests/Point Shadows.manalevel` |
 | Level | `Levels/Tests/Reflections.manalevel` |
 | Level | `Levels/Tests/Retro Filter Scoped.manalevel` |
 | Level | `Levels/Tests/Retro Filter.manalevel` |
 | Level | `Levels/Tests/Shadow Contact.manalevel` |
 | Level | `Levels/Tests/Sprite Normals.manalevel` |
+| Level | `Levels/Tests/Sprite Stack.manalevel` |
 | Level | `Levels/Tests/Terrain.manalevel` |
 | Level | `Levels/Voxel Showcase.manalevel` |

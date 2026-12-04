@@ -1,0 +1,19 @@
+{
+  "format": "mana-sprite-sheet",
+  "version": 1,
+  "id": "dab6cd1cb9380d253c7484c619f30c2a",
+  "name": "Crate",
+  "source": "Tools/Sprites/make_sprite_stacks.py",
+  "frames": [],
+  "texture": "Content/Sprites/Stacks/Crate.png",
+  "columns": 12,
+  "rows": 1,
+  "normalMap": "",
+  "light": "",
+  "pixelsPerUnit": 16,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "animations": []
+}

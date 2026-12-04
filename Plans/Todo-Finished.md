@@ -1,5 +1,12 @@
 # Finished
 
+[x] - Sprite stacking (2026-12-04). A `SpriteStack` script (`ManaSpriteStackComponent`, `ManaSpriteStackMesh`) piles a
+    slice sheet's frames into flat layers a picture pixel apart, each drawn `fill` times so a slanted view shows no
+    gaps; one mesh, both faces, pixel art. Samples in `Content/Sprites/Stacks/` from
+    `Tools/Sprites/make_sprite_stacks.py`; `Content/Levels/Tests/Sprite Stack.manalevel` with `sprite-stack.json`.
+    Follow-ups: bake a voxel node or a model into a slice sheet; a sheet editor that paints slices; side walls for
+    views near edge-on.
+
 [x] - Terrain scatter draws without nodes (2026-12-03). `ManaScatterComponent` is an `IManaRenderInstanceSource`
     (`ManaSceneNode.CollectRenderMeshInstances` asks it): one template copy per model, out of any scene, and a cached
     draw record per copy and part, remade only when the terrain moves or a template's mesh changes. On the Terrain

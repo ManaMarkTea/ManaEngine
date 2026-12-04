@@ -66,6 +66,12 @@ namespace ManaEditor.Code.Levels
                 },
                 new()
                 {
+                    Type = "SpriteStack",
+                    ComponentType = typeof(Mana.Code.Components.ManaSpriteStackComponent),
+                    Create = node => new Mana.Code.Components.ManaSpriteStackComponent(node)
+                },
+                new()
+                {
                     Type = "PixelFx",
                     ComponentType = typeof(Mana.Code.Components.ManaPixelFxComponent),
                     Create = node => new Mana.Code.Components.ManaPixelFxComponent(node)
@@ -325,6 +331,7 @@ namespace ManaEditor.Code.Levels
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaSpriteComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaSpriteSheetComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaSprite9SliceComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaSpriteStackComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPixelFxComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPolygonColliderComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaFluid2DComponent))]

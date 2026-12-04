@@ -1,0 +1,19 @@
+{
+  "format": "mana-sprite-sheet",
+  "version": 1,
+  "id": "0bebd5c75ed2816e33922a6384835d28",
+  "name": "Cottage",
+  "source": "Tools/Sprites/make_sprite_stacks.py",
+  "frames": [],
+  "texture": "Content/Sprites/Stacks/Cottage.png",
+  "columns": 26,
+  "rows": 1,
+  "normalMap": "",
+  "light": "",
+  "pixelsPerUnit": 16,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "animations": []
+}

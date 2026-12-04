@@ -218,6 +218,34 @@ public static class SpriteChecks
         collider.Rebuild();
         check("and rebuilds it when the outline changes, keeping just one", collider.Body != null && !ReferenceEquals(collider.Body, first)
             && ledge.Components.OfType<ManaCollisionComponent>().Count() == 1);
+
+        // ---- Sprite Stack: slices piled up into a model ---------------------------------------------------------------
+        var crateNode = Node("Stacked Crate");
+        var stack = new ManaSpriteStackComponent(crateNode)
+        {
+            Sheet = new ManaAssetRef("dab6cd1cb9380d253c7484c619f30c2a", "Sprites/Stacks/Crate.manasheet"),
+            Fill = 2
+        };
+        crateNode.Components.Add(stack);
+        stack.Refresh();
+        var stackMesh = stack.Mesh;
+        var stackData = stackMesh?.GetOrCreateCpuData();
+        check("a sprite stack draws its slices as one mesh", stackMesh != null && ManaDrawingNode.RenderersOf(crateNode).Count() == 1);
+        check("each of the 12 slices twice (fill 2): 24 flat quads", stackData != null && stackData.Indexes.Length == 24 * 6, $"{stackData?.Indexes.Length / 6} quads");
+        check("12 x 12 pixels at 16 a metre: a 0.75 m footprint, centred on the node", stackMesh != null && Near(stackMesh.Size, new Vector2(0.75f, 0.75f))
+            && stackData != null && MathF.Abs(stackData.Positions.Min(p => p.X) + 0.375f) < 1e-4f && MathF.Abs(stackData.Positions.Max(p => p.Z) - 0.375f) < 1e-4f);
+        check("the slices lie flat and climb a picture pixel each: the top copy at 11.5 / 16 m", stackData != null
+            && stackData.Normals.All(n => n == Vector3.UnitY) && MathF.Abs(stackData.Positions.Max(p => p.Y) - 11.5f / 16.0f) < 1e-4f,
+            $"{stackData?.Positions.Max(p => p.Y)}");
+        check("the bottom slice reads the sheet's first cell, the top one its last", stackData != null
+            && stackData.TextureCoordinates0[0].X == 0.0f && MathF.Abs(stackData.TextureCoordinates0[^3].X - 1.0f) < 1e-4f
+            && MathF.Abs(stackData.TextureCoordinates0[^4].X - 11.0f / 12.0f) < 1e-4f);
+        check("pixel art by default, and unlit", stackData?.NearestFiltering == true && stackMesh?.Materials[0].Unlit == true);
+        stack.LayerHeight = 2;
+        stack.Refresh();
+        check("a layer height of 2 pixels stands it twice as tall", stack.Mesh != null && !ReferenceEquals(stack.Mesh, stackMesh)
+            && MathF.Abs(stack.Mesh.GetOrCreateCpuData().Positions.Max(p => p.Y) - 23.0f / 16.0f) < 1e-4f
+            && ManaDrawingNode.RenderersOf(crateNode).Count() == 1);
     }
 
     private readonly record struct Pixel(byte R, byte G, byte B);

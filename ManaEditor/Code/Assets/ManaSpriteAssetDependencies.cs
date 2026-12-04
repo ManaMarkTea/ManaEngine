@@ -53,6 +53,9 @@ public static class ManaSpriteAssetDependencies
             case "SPRITESHEET":
                 Sheet(Reference(nameof(ManaSpriteSheetComponent.Sheet), ManaAssetRef.None));
                 break;
+            case "SPRITESTACK":
+                Sheet(Reference(nameof(ManaSpriteStackComponent.Sheet), ManaAssetRef.None));
+                break;
             case "PLATFORMER2D":
                 Sheet(Reference(nameof(ManaPlatformer2DComponent.Sheet), ManaPlatformer2DComponent.GreenAlien));
                 break;

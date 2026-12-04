@@ -1,0 +1,19 @@
+{
+  "format": "mana-sprite-sheet",
+  "version": 1,
+  "id": "77801577a0d7e1d25f7e47d6e588f5f0",
+  "name": "Pine",
+  "source": "Tools/Sprites/make_sprite_stacks.py",
+  "frames": [],
+  "texture": "Content/Sprites/Stacks/Pine.png",
+  "columns": 30,
+  "rows": 1,
+  "normalMap": "",
+  "light": "",
+  "pixelsPerUnit": 16,
+  "pivot": [
+    0.5,
+    0.5
+  ],
+  "animations": []
+}

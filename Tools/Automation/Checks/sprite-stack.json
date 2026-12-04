@@ -1,0 +1,18 @@
+[
+ {"type": "open_level", "path": "Content/Levels/Tests/Sprite Stack.manalevel"},
+ {"type": "wait", "frames": 120},
+ {"type": "gizmos", "visible": false},
+ {"type": "dirty_report", "path": "Artifacts/Automation/sprite-stack-dirty"},
+ {"type": "screenshot", "path": "Artifacts/Automation/sprite-stack-view.png", "clean": true},
+ {"type": "move_camera", "position": [50, 14, 45.5], "target": [50, 0, 44.5]},
+ {"type": "wait", "frames": 10},
+ {"type": "screenshot", "path": "Artifacts/Automation/sprite-stack-top.png", "clean": true},
+ {"type": "move_camera", "position": [43, 2.2, 50], "target": [48.5, 0.8, 44]},
+ {"type": "wait", "frames": 10},
+ {"type": "screenshot", "path": "Artifacts/Automation/sprite-stack-low.png", "clean": true},
+ {"type": "retro", "name": "Console", "count": 240},
+ {"type": "move_camera", "position": [50, 7, 55], "target": [50, 0.5, 45]},
+ {"type": "wait", "frames": 10},
+ {"type": "screenshot", "path": "Artifacts/Automation/sprite-stack-retro.png", "clean": true},
+ {"type": "quit"}
+]
