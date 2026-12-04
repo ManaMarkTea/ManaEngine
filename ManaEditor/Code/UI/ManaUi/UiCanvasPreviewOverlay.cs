@@ -44,7 +44,7 @@ namespace ManaEditor.Code.UI.ManaUi
             {
                 return false;
             }
-            return world.Context.GameMode is not VoxelEditorGameMode { IsPlaying: true } and not VoxelEditorGameMode { IsEjected: true };
+            return world.Context?.GameMode is not VoxelEditorGameMode { IsPlaying: true } and not VoxelEditorGameMode { IsEjected: true };
         }
 
         /// <summary>Binding target only: a new world update means the canvas list may have changed.</summary>

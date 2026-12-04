@@ -12,8 +12,8 @@ What is still to do in the engine. Finished work, with notes on how it was built
 [ ] - Project code cleanup (Plans/CodeCleanup.md): specify binding-wrapper lifetime and extract reviewed renderer resource
     owners (section 7); other mutable test hooks; register wasm-tools for SDK 10.0.402 (needs administrator rights).
 
-[ ] - Cloth: tents and awnings (collision with a box or the ground, more pin shapes); sleep cloths out of view; pin a cape to
-    the chest bone; turn capes on in a bundled level.
+[ ] - Cloth: tents and awnings (collision with a box or the ground, more pin shapes); pin a cape to the chest bone.
+    (Sleeping out of view and a cape in the Sample Course are done, see Todo-Finished.md.)
 
 [ ] - Lights: no depth pre-pass for the main scene (overdraw pays full lighting); a cell lists at most 256 lights.
 

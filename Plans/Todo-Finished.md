@@ -1,5 +1,10 @@
 # Finished
 
+[x] - Cloth sleeps out of view; a cape in a bundled level (2026-12-03). `ManaClothComponent.UpdateComponent` skips the
+    solve while a sphere round the sheet (its size plus 2 m, for streaming out and its shadow) misses the main
+    camera's view (`ManaFrustumTest.SphereMeets`, ManaCore), and on waking carries the sheet rigidly to where its
+    holder went. The Sample Course's Character mode has `cape: true`.
+
 [x] - UI canvases in the editor and across theme changes (2026-12-03). `UiCanvasPreviewOverlay` draws each live
     `UiCanvas` over the editor viewport while editing (bound to its mode's `HudViewModelType`, so design-time values;
     never takes the pointer; hidden in play and with gizmos off; follows layout edits). `ManaGameModeRunner.UseTheme`

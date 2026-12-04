@@ -108,6 +108,7 @@ namespace Mana.Code.Components
         private Matrix4x4? _lastPin;
         private Vector3 _anchorVelocity;
         private double _time;
+        private Matrix4x4? _sleptAt;
 
         public ManaClothComponent(ManaSceneNode owner) : base(owner)
         {
@@ -117,7 +118,35 @@ namespace Mana.Code.Components
         public override void UpdateComponent()
         {
             base.UpdateComponent();
+            // Out of view it sleeps: nobody sees it blow, and a level of flags pays only for those on screen.
+            if (_renderer != null && Owner.Context.World.MainCamera is { } camera && !InView(camera))
+            {
+                if (_sleptAt == null)
+                {
+                    _sleptAt = PinFrame();
+                }
+                return;
+            }
             Advance(Math.Clamp((float)ManaTime.GlobalTime.DeltaTime.TotalSeconds, 0.0f, 0.1f));
+        }
+
+        /// <summary>Whether it skipped its last update for being out of the camera's view.</summary>
+        public bool Asleep => _sleptAt != null;
+
+        /// <summary>Whether a sphere round the sheet, with room for it to blow, meets the camera's view.</summary>
+        public bool InView(CameraComponent camera)
+        {
+            var viewProjection = camera._ViewMatrix * camera._ProjectionMatrix;
+            if (viewProjection == default)
+            {
+                return true;
+            }
+            var frame = PinFrame();
+            var reach = MathF.Max(Size.X, Size.Y);
+            var centre = Vector3.Transform(new Vector3(Size.X * 0.5f, -Size.Y * 0.5f, 0.0f), frame);
+            // Room for it to stream out, and for its shadow to fall into view.
+            var radius = reach + 2.0f;
+            return ManaFrustumTest.SphereMeets(viewProjection, centre, radius);
         }
 
         /// <summary>
@@ -151,8 +180,32 @@ namespace Mana.Code.Components
                 Rebuild();
             }
 
-            Simulate(PinFrame(), elapsed);
+            var pin = PinFrame();
+            if (_sleptAt is { } slept)
+            {
+                Wake(slept, pin);
+            }
+            Simulate(pin, elapsed);
             Publish(Owner.WorldTransform);
+        }
+
+        // Carries the sheet as it hung to where its holder is now, so it wakes without a swing or a frame of catching up.
+        private void Wake(Matrix4x4 slept, Matrix4x4 pin)
+        {
+            _sleptAt = null;
+            _lastAnchor = null;
+            _lastPin = null;
+            _carry = 0.0f;
+            if (!Matrix4x4.Invert(slept, out var undo))
+            {
+                return;
+            }
+            var moved = undo * pin;
+            for (var i = 0; i < _points.Length; i++)
+            {
+                _points[i] = Vector3.Transform(_points[i], moved);
+                _previous[i] = Vector3.Transform(_previous[i], moved);
+            }
         }
 
         // Where the held edge hangs from in the world.

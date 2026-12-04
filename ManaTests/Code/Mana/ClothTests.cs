@@ -59,6 +59,28 @@ public static class ClothChecks
         var (highest, trailing) = SetOff();
         Check("a cape on a character setting off at a walk and turning never lifts above its neck", highest < -0.15f, $"hem peaked {highest:0.00} m from the neck");
         Check("and once walking it trails behind", trailing > 0.15f, $"hem {trailing:0.00} m behind");
+
+        // Out of the camera's view a cloth sleeps, and wakes carried to where its holder went.
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3.0f, 16.0f / 9.0f, 0.1f, 1000.0f);
+        var lookingAt = Matrix4x4.CreateLookAt(new Vector3(40.0f, 5.0f, 50.0f), new Vector3(40.0f, 5.0f, 40.0f), Vector3.UnitY);
+        Check("a sphere ahead of the camera is in view", ManaFrustumTest.SphereMeets(lookingAt * projection, new Vector3(40.0f, 5.0f, 40.0f), 1.0f));
+        Check("one behind it is not", !ManaFrustumTest.SphereMeets(lookingAt * projection, new Vector3(40.0f, 5.0f, 60.0f), 1.0f));
+        Check("one just off the side but overlapping the edge is", ManaFrustumTest.SphereMeets(lookingAt * projection, new Vector3(52.0f, 5.0f, 40.0f), 6.0f));
+
+        var sleeper = Hang(windSpeed: 4.0f);
+        var camera = new CameraComponent(new ManaSceneNode(sleeper.Node.Context, Matrix4x4.Identity));
+        sleeper.Node.Context.World.MainCamera = camera;
+        camera._ProjectionMatrix = projection;
+        camera._ViewMatrix = Matrix4x4.CreateLookAt(new Vector3(40.0f, 5.0f, 30.0f), new Vector3(40.0f, 5.0f, 20.0f), Vector3.UnitY);
+        var before = sleeper.Cloth.Points.ToArray();
+        sleeper.Cloth.UpdateComponent();
+        Check("a cloth behind the camera sleeps", sleeper.Cloth.Asleep && sleeper.Cloth.Points.SequenceEqual(before));
+        sleeper.Node.Position += new Vector3(0.0f, 1.0f, 0.0f);
+        sleeper.Node.UpdateTransform();
+        camera._ViewMatrix = lookingAt;
+        sleeper.Cloth.UpdateComponent();
+        var shifted = sleeper.Cloth.Points.Zip(before, (now, then) => now.Y - then.Y).Average();
+        Check("in view again it wakes, carried along with its pole", !sleeper.Cloth.Asleep && MathF.Abs(shifted - 1.0f) < 0.1f, $"moved {shifted:0.00} m");
     }
 
     // A cape on a 2 m character who stands for a second, sets off along +X at 7 m/s at once, as the pawn does, then

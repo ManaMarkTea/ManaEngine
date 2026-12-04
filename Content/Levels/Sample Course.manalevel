@@ -16,7 +16,8 @@
       "id": "914e0ab97482457b80d52b1d143a90a4",
       "type": "Character",
       "properties": {
-        "maxJumps": 2
+        "maxJumps": 2,
+        "cape": true
       }
     }
   ],
