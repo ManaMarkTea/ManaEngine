@@ -258,8 +258,24 @@ namespace Mana.Code.GameModes
         /// <summary>Where running modes' HUDs go; a host adds this once, over its own play HUD.</summary>
         public UiElement HudLayer => _hudLayer;
 
-        /// <summary>The theme a mode's HUD is built with; set by the host once its UI exists.</summary>
-        public void UseTheme(UiTheme theme) => _theme = theme;
+        /// <summary>The theme a mode's HUD is built with; set by the host once its UI exists, and again when it changes.</summary>
+        public void UseTheme(UiTheme theme)
+        {
+            if (ReferenceEquals(_theme, theme))
+            {
+                return;
+            }
+
+            _theme = theme;
+            // Canvas layouts capture their colours as they are built, so a new theme rebuilds the same ones.
+            var shown = _canvases.Keys.ToList();
+            foreach (var host in _canvases.Values)
+            {
+                _hudLayer.Children.Remove(host);
+            }
+            _canvases.Clear();
+            MatchCanvases(shown);
+        }
 
         public void Begin(IEnumerable<ManaLevelGameMode> modes, ManaPlaySession session)
         {

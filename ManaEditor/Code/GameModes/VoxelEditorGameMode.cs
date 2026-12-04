@@ -189,6 +189,7 @@ namespace Mana.Code.GameModes
             // rebuilt on the switch, because _playMode does not exist yet -- this runs before Load.
             // The play HUD for a character game, with the level's game modes' own HUDs over it.
             _gameModes.UseTheme(host.Root.Theme);
+            host.Root.ThemeChanged += (_, theme) => _gameModes.UseTheme(theme);
             var playHud = ManaUiPlayHud.Build(
                     host.Root.Theme,
                     GetPlayHudText,

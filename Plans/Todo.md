@@ -17,7 +17,6 @@ What is still to do in the engine. Finished work, with notes on how it was built
 
 [ ] - Lights: no depth pre-pass for the main scene (overdraw pays full lighting); a cell lists at most 256 lights.
 
-[ ] - UI: show a `UiCanvas` in the editor's viewport before pressing play; rebuild canvas layouts when the theme changes.
 
 [ ] - Imported scenes (Bistro): persist reparenting, duplication and authored nodes nested inside imported parts; improve
     the lighting against the ORCA references.

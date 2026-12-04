@@ -21,7 +21,8 @@ public sealed class ManaUiCanvasComponent(ManaSceneNode owner) : ManaComponent(o
         Context.World.NoteUiCanvas(this);
     }
 
-    public UiMarkupResult Build(UiTheme theme, object? viewModel = null)
+    /// <summary>Builds the layout; with only <paramref name="viewModelType"/> (the editor's preview) bindings show design-time values.</summary>
+    public UiMarkupResult Build(UiTheme theme, object? viewModel = null, Type? viewModelType = null)
     {
         var file = ManaContentAssets.Resolve(Layout, UiMarkup.Extension);
         if (file == null)
@@ -32,7 +33,7 @@ public sealed class ManaUiCanvasComponent(ManaSceneNode owner) : ManaComponent(o
         }
         try
         {
-            return UiMarkup.Load(File.ReadAllText(file), theme, viewModel);
+            return UiMarkup.Load(File.ReadAllText(file), theme, viewModel, viewModelType);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

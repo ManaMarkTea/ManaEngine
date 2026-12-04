@@ -694,7 +694,8 @@ namespace ManaEditor.Code.UI.ManaUi
                     () => menuBarHeight + viewportToolbarHeight + (topPanel.Visibility == Visibility.Collapsed ? 0.0f : topPanel.Size),
                     () => StatusBarHeight + (bottomPanel.Visibility == Visibility.Collapsed ? 0.0f : bottomPanel.Size),
                     camera,
-                    editor)
+                    editor,
+                    world)
                     .Anchor(left: 0.0f, top: 0.0f, right: 0.0f, bottom: 0.0f),
 
                 dockArea,

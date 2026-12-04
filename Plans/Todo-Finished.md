@@ -1,5 +1,11 @@
 # Finished
 
+[x] - UI canvases in the editor and across theme changes (2026-12-03). `UiCanvasPreviewOverlay` draws each live
+    `UiCanvas` over the editor viewport while editing (bound to its mode's `HudViewModelType`, so design-time values;
+    never takes the pointer; hidden in play and with gizmos off; follows layout edits). `ManaGameModeRunner.UseTheme`
+    rebuilds the canvases on screen, and both play hosts call it on `ThemeChanged`. Modes' own `BuildHud` HUDs are
+    still built once per play.
+
 [x] - Align the sky with the planet's horizon (2026-11-21). The full atmosphere and the simple sky both
     use the observer's radial up. Clouds sample a spherical layer, and environment reflections use
     the same observer. Surface and orbit checks are in `Tools/Automation/Checks/planet-sky-horizon.json`.

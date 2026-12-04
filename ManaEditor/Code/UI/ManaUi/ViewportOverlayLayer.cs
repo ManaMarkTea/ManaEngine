@@ -43,7 +43,8 @@ namespace ManaEditor.Code.UI.ManaUi
             Func<float> topHeight,
             Func<float> bottomHeight,
             Func<CameraComponent?> camera,
-            VoxelEditorViewModel? editor)
+            VoxelEditorViewModel? editor,
+            ManaWorld? world = null)
         {
             _leftWidth = leftWidth;
             _rightWidth = rightWidth;
@@ -62,6 +63,12 @@ namespace ManaEditor.Code.UI.ManaUi
                     ViewportSlot.TopRight,
                     new Vector2(ViewportCameraGizmoManaView.GizmoSize, ViewportCameraGizmoManaView.GizmoHeight),
                     ViewportCameraGizmoManaView.FitsIn);
+            }
+
+            // First, so the editor's own overlays draw over the HUD preview.
+            if (world != null)
+            {
+                Add(new UiCanvasPreviewOverlay(theme, world), ViewportSlot.Fill);
             }
 
             if (editor != null)

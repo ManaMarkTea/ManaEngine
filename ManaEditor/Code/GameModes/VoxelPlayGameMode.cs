@@ -207,6 +207,7 @@ namespace Mana.Code.GameModes
 
             // The level's game modes draw their own HUDs over it, and may hide it (see ManaLevelGameMode.ShowsPlayHud).
             _gameModes.UseTheme(host.Root.Theme);
+            host.Root.ThemeChanged += (_, theme) => _gameModes.UseTheme(theme);
             playHud.BindPolled(el => el.Visibility, () => _gameModes.ShowsPlayHud ? Visibility.Visible : Visibility.Collapsed);
             // Inside the safe area, so nothing sits under a phone's notch or home bar -- or its controls' bar.
             var hud = new Grid();

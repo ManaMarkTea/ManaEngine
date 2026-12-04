@@ -723,6 +723,10 @@ public static class LevelSerializationChecks
         lateCanvas.UpdateComponent();
         canvasRunner.Tick(0);
         Check("a UI node that turns up mid-play gets its overlay", ((Grid)canvasRunner.HudLayer).Children.Count == 1);
+        var hostBefore = ((Grid)canvasRunner.HudLayer).Children.Single();
+        canvasRunner.UseTheme(UiTheme.Light());
+        Check("a theme change rebuilds the canvases on screen", ((Grid)canvasRunner.HudLayer).Children.Count == 1
+            && !ReferenceEquals(((Grid)canvasRunner.HudLayer).Children.Single(), hostBefore));
         canvasRunner.End();
 
         var scriptedWorld = new ManaWorld();
