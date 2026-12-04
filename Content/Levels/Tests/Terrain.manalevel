@@ -73,7 +73,8 @@
             ],
             "followSlope": 1,
             "randomTurn": true,
-            "maximumCount": 5000
+            "maximumCount": 5000,
+            "fadeDistance": 70
           }
         },
         {
@@ -96,7 +97,9 @@
             ],
             "followSlope": 0,
             "randomTurn": true,
-            "maximumCount": 200
+            "maximumCount": 200,
+            "colliders": true,
+            "colliderWidth": 0.6
           }
         },
         {

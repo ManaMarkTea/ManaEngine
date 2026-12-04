@@ -6,8 +6,8 @@ What is still to do in the engine. Finished work, with notes on how it was built
     that look wrong (Tools/Automation/Checks/sprite-normals.json reads fine).
 
 [ ] - Terrain (Plans/Terrain.md): the path spline tool (flatten + paint along a draggable curve); caves and cliffs (a
-    marching-cubes node over a density grid, reusing the voxel chunking). Scatter should hand the renderer its transforms
-    directly (one instanced batch per model, not a node per copy), with a distance fade for grass and colliders for trees.
+    marching-cubes node over a density grid, reusing the voxel chunking). (Scatter instancing, fade and tree colliders
+    done 2026-12-03, see Todo-Finished.md.)
 
 [ ] - Project code cleanup (Plans/CodeCleanup.md): specify binding-wrapper lifetime and extract reviewed renderer resource
     owners (section 7); other mutable test hooks; register wasm-tools for SDK 10.0.402 (needs administrator rights).

@@ -3,6 +3,7 @@ using Mana;
 using Mana.Code;
 using Mana.Code.Components;
 using Mana.Code.Nodes;
+using ManaCore.Graphics;
 using ManaUI;
 
 namespace ManaTests;
@@ -53,5 +54,64 @@ public static class ScatterChecks
         scatter.FollowSlope = 1.0f;
         Check("leaning copies lean with it",
             scatter.Plan().All(rock => MathF.Abs(Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, rock.Transform)).X) > 0.5f));
+
+        Drawing(Check);
+    }
+
+    // Copies are draw records, not nodes: one per copy and part, moved with the terrain, thinned by distance.
+    private static void Drawing(Action<string, bool, string> check)
+    {
+        void Check(string what, bool ok, string detail = "") => check(what, ok, detail);
+        var world = new ManaWorld();
+        var context = new ManaContext(null!, null!, world) { DeferGpuUploads = true };
+        world.Context = context;
+        var terrain = new ManaTerrainNode(context, 65, 65, 0.5f);
+        terrain.Apply(new ManaTerrainDab(ManaTerrainBrush.Paint, 0.0f, 0.0f, 6.0f, 1.0f, 0.0f, Layer: 2));
+        var scatter = new ManaScatterComponent(terrain) { Models = ["Prefabs/Target Practice/Pea.manaprefab"], Layer = 2, Density = 1.0f };
+        terrain.Components.Add(scatter);
+        var childrenBefore = terrain.Children.Count;
+        scatter.Rebuild();
+
+        List<ManaRenderMeshInstance> Copies()
+        {
+            var meshes = new List<ManaRenderMeshInstance>();
+            terrain.CollectRenderMeshInstances(meshes);
+            return meshes.Where(mesh => mesh.InstanceKey?.Contains('#') == true).ToList();
+        }
+
+        var copies = Copies();
+        var count = scatter.Count;
+        Check("every copy is drawn", count > 50 && copies.Count >= count && copies.Count % count == 0, $"{copies.Count} records for {count} copies");
+        Check("without a node for each", terrain.Children.Count == childrenBefore, $"{terrain.Children.Count} children, {childrenBefore} before");
+        Check("each its own scene mesh to the renderer", copies.Select(copy => copy.InstanceKey).Distinct().Count() == copies.Count);
+        Check("the same records while nothing moves", Copies().Zip(copies).All(pair => ReferenceEquals(pair.First, pair.Second)));
+
+        terrain.Position = new Vector3(100.0f, 0.0f, 0.0f);
+        terrain.UpdateTransform();
+        var moved = Copies();
+        Check("they move with the terrain", moved.Zip(copies).All(pair => MathF.Abs(pair.First.WorldTransform.Translation.X - pair.Second.WorldTransform.Translation.X - 100.0f) < 1e-3f));
+
+        var camera = new CameraComponent(new ManaSceneNode(context, Matrix4x4.CreateTranslation(100.0f, 1.0f, 0.0f)));
+        camera.Owner.UpdateTransform();
+        world.MainCamera = camera;
+        scatter.FadeDistance = 3.0f;
+        var near = Copies();
+        Check("a fade distance draws only the near ones", near.Count > 0 && near.Count < moved.Count / 2, $"{near.Count} of {moved.Count}");
+        Check("shrinking those at its edge", near.Any(copy => copy.WorldTransform.GetDeterminant() < moved[0].WorldTransform.GetDeterminant() * 0.9f));
+
+        // Trunks: a box body per copy, standing where it stands, gone again when turned off.
+        context.Physics = new ManaPhysics(context);
+        scatter.Colliders = true;
+        scatter.ColliderWidth = 0.4f;
+        scatter.Rebuild();
+        var bodies = context.Physics.PhysicsMap.Values.Where(body => body.Owner.Name == "Scatter Collider").ToList();
+        Check("colliders give each copy a trunk", scatter.ColliderCount == scatter.Count && bodies.Count == scatter.Count, $"{bodies.Count} for {scatter.Count}");
+        var feet = scatter.Plan().Select(placement => Vector3.Transform(placement.Transform.Translation, terrain.WorldTransform)).ToList();
+        Check("each at the foot of its copy", bodies.All(body => feet.Any(foot => Vector3.Distance(foot, body.Owner.WorldTransform.Translation) < 1e-3f)));
+        Check("as wide as asked", bodies.All(body => body.Shape is BepuPhysics.Collidables.Box { Width: 0.4f }));
+        scatter.Colliders = false;
+        scatter.Rebuild();
+        Check("and taken away with them", scatter.ColliderCount == 0
+            && !context.Physics.PhysicsMap.Values.Any(body => body.Owner.Name == "Scatter Collider"));
     }
 }

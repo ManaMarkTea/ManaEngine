@@ -1,5 +1,13 @@
 # Finished
 
+[x] - Terrain scatter draws without nodes (2026-12-03). `ManaScatterComponent` is an `IManaRenderInstanceSource`
+    (`ManaSceneNode.CollectRenderMeshInstances` asks it): one template copy per model, out of any scene, and a cached
+    draw record per copy and part, remade only when the terrain moves or a template's mesh changes. On the Terrain
+    level: Scene: Collect Meshes 1.6 -> 0.17 ms, GPU: Scene Collect 4.1 -> 2.2 ms, 73 -> 93 fps. `fadeDistance`
+    shrinks copies away near it (the level's grass: 70 m); `colliders` stands a box trunk under each copy (the
+    level's trees). Also: the per-cell seed used `HashCode.Combine`, salted per process, so a wood grew differently
+    each launch -- now a fixed hash (`CellSeed`).
+
 [x] - Cloth sleeps out of view; a cape in a bundled level (2026-12-03). `ManaClothComponent.UpdateComponent` skips the
     solve while a sphere round the sheet (its size plus 2 m, for streaming out and its shadow) misses the main
     camera's view (`ManaFrustumTest.SphereMeets`, ManaCore), and on waking carries the sheet rigidly to where its

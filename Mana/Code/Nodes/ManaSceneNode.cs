@@ -382,6 +382,11 @@ namespace Mana.Code.Nodes
             var glowStrength = glowing?.CurrentStrength() ?? 0.0f;
             foreach (var component in Components)
             {
+                if (component is Components.IManaRenderInstanceSource source)
+                {
+                    source.CollectRenderMeshInstances(output, includeInEnvironmentCapture, postEffects);
+                    continue;
+                }
                 if (component is not MeshRendererComponent renderer || !renderer.IsVisible || renderer.Mesh == null)
                 {
                     continue;

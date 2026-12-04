@@ -367,9 +367,12 @@ are baked from; the live editor draws new ones with the GPU instead.
   `TerrainInputController`, the ring `TerrainBrushOverlay`. Reference: `Content/Levels/Tests/Terrain.manalevel`.
   A `Scatter` script on a terrain (`ManaScatterComponent`: `models` -- a `[ModelPath]` list with the Inspector's model
   picker --, `layer` 0 grass/1 dirt/2 rock/3 sand, `density` a square metre, `minimumPaint`, `maximumSlope`, `seed`,
-  `scale` [min, max], `followSlope`, `randomTurn`, `maximumCount`) strews model copies on a jittered grid where that
-  layer is painted, as editor-transient children (never saved, clicking one selects the terrain), regrown 0.3 s after
-  the terrain's `Revision` changes. The Terrain level grows grass, a wood and rocks this way (~2,900 copies, ~4 ms of CPU).
+  `scale` [min, max], `followSlope`, `randomTurn`, `maximumCount`, `fadeDistance` -- copies past it are not drawn,
+  shrinking away over its last quarter --, `colliders`/`colliderWidth` -- a box trunk per copy) strews model copies on a
+  jittered grid where that layer is painted, regrown 0.3 s after the terrain's `Revision` changes. Copies are not nodes:
+  the component is an `IManaRenderInstanceSource` handing the renderer one cached draw record per copy and part (never
+  saved; clicks fall through to the terrain). The Terrain level grows grass, a wood and rocks this way (~2,900 copies;
+  collecting them is ~0.2 ms a frame).
   The layers are drawn with ground pictures (on by default; the Inspector's Level JSON > Layers turns them off, saved as
   `"textured": false`): `Assets/Textures/Terrain/terrain_albedo.jpg`/`terrain_normal.jpg`, a 2 x 2 atlas of the CC0
   grass, soil, granite and sand packs made by `Tools/Terrain/make_terrain_atlas.py` (each pulled toward its layer's
