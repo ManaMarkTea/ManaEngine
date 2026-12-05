@@ -1,5 +1,11 @@
 # Finished
 
+[x] - Rounded junction corners (2026-12-05). Each pair of neighbouring arms at a planet road junction gets a curb
+    return (`PlanetRoadJunctions.Corners`) filled with asphalt and its own edge line, meeting the roads' edge lines
+    where the curves begin; stop lines sit there too. Follow-ups: a sharp-angled T leaves a plain wedge on its acute
+    side (one clear distance per road, not per side); street lights (`PlanetRoadProps`) can stand inside a junction;
+    junctions across tile seams.
+
 [x] - Planet road intersections (2026-12-05). `PlanetRoadJunctions` finds where a detailed tile's at-grade roads cross
     or end on one another; the paint stops across a crossing (and the tyre wear), the joined road's edge line opens
     at a T, and the lesser road gets stop lines. Packed per piece into the road mesh's colour.w; check

@@ -22,15 +22,24 @@ namespace ManaGeoTools.Code.Planet
         private readonly Vector3[][] _lines;
         private readonly float _metresPerUnit;
         private readonly IReadOnlyList<PlanetRoadJunctions.Mark>? _junctions;
+        private readonly IReadOnlyList<PlanetRoadJunctions.Corner>? _corners;
+        private readonly Vector3 _east;
+        private readonly Vector3 _north;
 
         public override ManaPosition? RenderOrigin { get; }
 
         public PlanetRoadMesh(ManaContext context, Vector3[][] lines, float metresPerUnit, ManaPosition? origin,
-            IReadOnlyList<PlanetRoadJunctions.Mark>? junctions = null) : base(context)
+            PlanetRoadJunctions? junctions = null, int lineClass = 0) : base(context)
         {
             _lines = lines;
             _metresPerUnit = metresPerUnit;
-            _junctions = junctions;
+            if (junctions != null)
+            {
+                _junctions = junctions.For(lineClass);
+                _corners = junctions.CornersFor(lineClass);
+                _east = junctions.East;
+                _north = junctions.North;
+            }
             RenderOrigin = origin;
             GenerateData();
         }
@@ -144,6 +153,11 @@ namespace ManaGeoTools.Code.Planet
                 }
             }
 
+            foreach (var corner in _corners ?? [])
+            {
+                AddCorner(corner, positions, normals, sides, uvs, indexes, ref min, ref max);
+            }
+
             MinSize = Vector3.Zero;
             MaxSize = Vector3.Zero;
             if (positions.Count > 0)
@@ -161,6 +175,47 @@ namespace ManaGeoTools.Code.Planet
                 TextureCoordinates1 = new Vector2[positions.Count],
                 Unshared = true
             });
+        }
+
+        // A rounded corner, flat at the junction's place on its line as laid now: the curb band (uv0.y metres from the
+        // curb, for its edge line), then a fan out to where the road edges meet. uv0.x 0 keeps the shader from widening it.
+        private void AddCorner(PlanetRoadJunctions.Corner corner, List<Vector3> positions, List<Vector3> normals, List<Vector4> sides,
+            List<Vector2> uvs, List<uint> indexes, ref Vector3 min, ref Vector3 max)
+        {
+            if (corner.Line >= _lines.Length || corner.Segment + 1 >= _lines[corner.Line].Length)
+            {
+                return;
+            }
+            var line = _lines[corner.Line];
+            var at = Vector3.Lerp(line[corner.Segment], line[corner.Segment + 1], corner.T);
+            var up = Vector3.Normalize(at + RenderOrigin.GetValueOrDefault().ToVector3());
+            // A few centimetres over the ribbons it overlaps near the curb's ends, so its edge line meets theirs.
+            at += up * (0.05f / _metresPerUnit);
+            var look = new Vector4(Vector3.Zero, PlanetRoadJunctions.Pack(1.0f, PlanetRoadJunctions.ClearAll | PlanetRoadJunctions.Fillet, 0.0f));
+            var newMin = min;
+            var newMax = max;
+            uint Vertex(Vector2 offset, float fromCurb)
+            {
+                var position = at + _east * offset.X + _north * offset.Y;
+                positions.Add(position);
+                normals.Add(up);
+                sides.Add(look);
+                uvs.Add(new Vector2(0.0f, fromCurb));
+                newMin = Vector3.Min(newMin, position);
+                newMax = Vector3.Max(newMax, position);
+                return (uint)(positions.Count - 1);
+            }
+
+            var arc = corner.Arc.Select(p => Vertex(p, 0.0f)).ToArray();
+            var inner = corner.Inner.Select(p => Vertex(p, PlanetRoadJunctions.CurbBand)).ToArray();
+            var tip = Vertex(corner.Point, PlanetRoadJunctions.CurbBand);
+            for (var k = 0; k + 1 < arc.Length; k++)
+            {
+                indexes.AddRange([arc[k], arc[k + 1], inner[k + 1], arc[k], inner[k + 1], inner[k]]);
+                indexes.AddRange([tip, inner[k], inner[k + 1]]);
+            }
+            min = newMin;
+            max = newMax;
         }
 
         // A line's junction stretches in metres along it, overlapping ones run together.

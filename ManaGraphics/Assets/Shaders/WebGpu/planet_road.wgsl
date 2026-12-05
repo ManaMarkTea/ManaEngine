@@ -4,8 +4,8 @@
 // Vertex channels (PlanetRoadMesh owns both sides):
 //   position - the road's centre line at that point, laid on the ground.
 //   color    - xyz: the unit way across the road toward this vertex's side (the shader widens along it).
-//              w: the junction this stretch belongs to (PlanetRoadJunctions.Pack): reach in metres and flags in the
-//              thousands, the signed metres from the meeting below; 0 for none.
+//              w: the junction this stretch belongs to (PlanetRoadJunctions.Pack): reach in metres and flags (16 a
+//              corner's fill, its uv0.y metres from the curb) in the thousands, the signed metres from the meeting below; 0 for none.
 //   uv0      - x: -1 or +1, the side; y: metres along the road from its start (for the lane dashes).
 
 struct VertexOutput {
@@ -139,8 +139,8 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     // Junctions (PlanetRoadJunctions): no paint across a crossing, no edge line where a road joins, a stop line before.
     let key = floor((input.junction + 500.0) / 1000.0);
     let from_meeting = abs(input.junction - key * 1000.0);
-    let flags = u32(max(key, 0.0)) % 16u;
-    let reach = floor(max(key, 0.0) / 16.0);
+    let flags = u32(max(key, 0.0)) % 32u;
+    let reach = floor(max(key, 0.0) / 32.0);
     let inside = select(0.0, 1.0, key > 0.5 && from_meeting < reach);
     let clear_all = inside * select(0.0, 1.0, (flags & 1u) != 0u);
     let gap = inside * select(0.0, 1.0, ((flags & 2u) != 0u && across > 0.0) || ((flags & 4u) != 0u && across < 0.0));
@@ -167,7 +167,9 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     let bar = select(0.0, 1.0, (flags & 8u) != 0u)
         * (1.0 - smoothstep(bar_line, bar_line + pixel_along, abs(from_meeting - reach - bar_line)))
         * step(abs(across), half - 0.4);
-    let paint = max(max(edge * (1.0 - max(clear_all, gap)), lane_line * (1.0 - clear_all)), bar) * paint_seen;
+    // A rounded corner's fill (flag 16): its curb's edge line, uv0.y being metres in from the curb.
+    let curb = select(0.0, 1.0, (flags & 16u) != 0u) * (1.0 - smoothstep(line * 0.5, line * 0.5 + pixel_along, abs(along - 0.6)));
+    let paint = max(max(max(edge * (1.0 - max(clear_all, gap)), lane_line * (1.0 - clear_all)), bar), curb) * paint_seen;
     surface = mix(surface, vec3<f32>(0.75, 0.75, 0.72), paint);
     var colour = surface * light;
 

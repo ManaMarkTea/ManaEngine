@@ -55,14 +55,29 @@ public static class PlanetRoadChecks
         Vector3 At(float x, float z) => new(x, 0, z);
 
         var across = (2, new[] { At(-50, 0), At(0, 0), At(50, 0) });
-        var crossing = Find(across, (2, new[] { At(0, -50), At(0, 0), At(0, 50) })).For(2);
-        check("two roads crossing at a shared node: one clear stretch each, with stop lines, reach half a road and a bit",
-            crossing.Count == 2 && crossing.All(m => m.Flags == (PlanetRoadJunctions.ClearAll | PlanetRoadJunctions.Bars) && MathF.Abs(m.Reach - 4.25f) < 1e-3f),
+        var crossroads = Find(across, (2, new[] { At(0, -50), At(0, 0), At(0, 50) }));
+        var crossing = crossroads.For(2);
+        // Roads 3.75 m to the edge, curbs of 6 m: each corner's circle is centred 9.75 m out along both roads.
+        check("two roads crossing at a shared node: one clear stretch each, with stop lines, out to where the curbs start",
+            crossing.Count == 2 && crossing.All(m => m.Flags == (PlanetRoadJunctions.ClearAll | PlanetRoadJunctions.Bars) && MathF.Abs(m.Reach - 9.75f) < 1e-3f),
             string.Join(", ", crossing));
+        var corners = crossroads.CornersFor(2);
+        var curbsMeetEdges = corners.All(corner =>
+            MathF.Abs(MathF.Min(MathF.Abs(corner.Arc[0].X), MathF.Abs(corner.Arc[0].Y)) - 3.75f) < 1e-3f
+            && MathF.Abs(MathF.Min(MathF.Abs(corner.Arc[^1].X), MathF.Abs(corner.Arc[^1].Y)) - 3.75f) < 1e-3f);
+        var bulges = corners.All(corner => MathF.Abs(corner.Arc[corner.Arc.Length / 2].Length() - (9.75f * MathF.Sqrt(2.0f) - 6.0f)) < 0.05f
+            && MathF.Abs(MathF.Abs(corner.Point.X) - 3.75f) < 1e-3f && MathF.Abs(MathF.Abs(corner.Point.Y) - 3.75f) < 1e-3f);
+        check("and four rounded corners, each curb leaving a road's edge and bowing in toward the middle",
+            corners.Count == 4 && curbsMeetEdges && bulges, string.Join(" | ", corners.Select(c => $"{c.Point} {c.Arc[0]} {c.Arc[^1]}")));
+        check("a corner's fill runs from its curb toward the corner, a curb band's width",
+            corners.All(corner => corner.Inner.Zip(corner.Arc).All(pair => MathF.Abs(Vector2.Distance(pair.First, pair.Second) - PlanetRoadJunctions.CurbBand) < 1e-3f)
+                && corner.Inner[5].Length() < corner.Arc[5].Length()), "");
         var unshared = Find((2, new[] { At(-50, 0), At(50, 0) }), (2, new[] { At(0, -50), At(0, 50) })).For(2);
         check("and found where segments cross without a shared node", unshared.Count == 2, $"{unshared.Count}");
 
-        var tee = Find(across, (2, new[] { At(0, 0), At(0, 40) })).For(2);
+        var teeJunction = Find(across, (2, new[] { At(0, 0), At(0, 40) }));
+        var tee = teeJunction.For(2);
+        check("a T rounds its two corners and leaves the far side straight", teeJunction.CornersFor(2).Count == 2, $"{teeJunction.CornersFor(2).Count}");
         check("a road ending on another clears its end and opens only the edge it joins on",
             tee.Count == 2 && tee.Any(m => m.Flags == (PlanetRoadJunctions.ClearAll | PlanetRoadJunctions.Bars))
             && tee.Any(m => m.Flags == PlanetRoadJunctions.GapPlus), string.Join(", ", tee));

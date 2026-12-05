@@ -537,7 +537,10 @@ dark when it casts shadows, which a click selects; the selected light's range as
   ground, `PlanetRoadJunctions` (once per tile, all classes together; bridges meet nothing, merges under ~20 degrees
   are left alone) clears the paint across a crossing, opens the joined road's edge line at a T, and puts a stop line
   on the lesser road (never a motorway); the mesh cuts each road into pieces at those stretches and packs them into
-  colour.w (`PlanetRoadJunctions.Pack`) for planet_road.wgsl. Check: `planet-road-junctions.json` (a west Phoenix crossroads). Tiles cache by zoom in
+  colour.w (`PlanetRoadJunctions.Pack`) for planet_road.wgsl. Neighbouring arms get rounded corners (`Corners`: a curb
+  circle touching both edges, ~6 m, tighter at sharp angles; each road's clear stretch runs out to where its curbs
+  start), drawn in the road mesh as flat fills hung from the junction's place on the laid line, 5 cm up, uv0.x 0 so
+  the shader does not widen them and uv0.y metres from the curb for its edge line (flag `Fillet`). Check: `planet-road-junctions.json` (a west Phoenix crossroads). Tiles cache by zoom in
   `Library/PlanetRoads/Tiles/` on desktop. The zoom-9 tiles' `water` layer
   (lakes, rivers and ponds) is triangulated around islands, then refined by `PlanetWaterTessellation` to sample real
   banks more closely. `PlanetWaterMesh` gives the shader shore distance and tile-local UVs. The shader keeps one owner

@@ -474,13 +474,13 @@ namespace ManaGeoTools.Code.Planet
 
             protected override ManaProceduralMesh CreateMesh(ManaContext context, PlanetDrapedLineSet geometry, int lineClass)
             {
-                IReadOnlyList<PlanetRoadJunctions.Mark>? junctions = null;
-                // Paint is drawn only close up, from the detailed tiles; bridges meet nothing.
+                PlanetRoadJunctions? junctions = null;
+                // Paint and corners are drawn only close up, from the detailed tiles; bridges meet nothing.
                 if (Detailed && lineClass < BridgeOffset)
                 {
-                    junctions = JunctionsOf(geometry).For(lineClass);
+                    junctions = JunctionsOf(geometry);
                 }
-                return new PlanetRoadMesh(context, geometry.Points[lineClass], MetresPerUnit, geometry.RoadOrigin, junctions);
+                return new PlanetRoadMesh(context, geometry.Points[lineClass], MetresPerUnit, geometry.RoadOrigin, junctions, lineClass);
             }
 
             // Found once per tile, for all its classes together: a crossing joins two of them.
