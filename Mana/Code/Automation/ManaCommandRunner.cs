@@ -186,6 +186,11 @@ namespace Mana.Code.Automation
 
             foreach (var node in nodes)
             {
+                // A component's hidden drawing child (a sprite's quad) shares names with real nodes and levels.
+                if (node.DrawsParent)
+                {
+                    continue;
+                }
                 if (node.Name == name)
                 {
                     return node;

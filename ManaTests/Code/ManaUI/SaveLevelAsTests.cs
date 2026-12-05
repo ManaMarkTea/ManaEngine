@@ -65,6 +65,7 @@ public static class SaveLevelAsChecks
 
     private sealed class Host : IManaLevelHost
     {
+        public void SavePreview() { }
         public string? SavedAs;
         public bool IsPlaying => false;
         public bool CanPlay => true;

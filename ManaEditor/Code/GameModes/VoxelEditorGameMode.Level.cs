@@ -4,6 +4,7 @@ using Mana.Code.Automation;
 using ManaEditor.Code.Automation;
 using ManaEditor.Code.Levels;
 using ManaEditor.Code.UI;
+using ManaEditor.Code.UI.ManaUi;
 using Silk.NET.Input;
 using System.Diagnostics;
 
@@ -435,12 +436,56 @@ namespace Mana.Code.GameModes
 
                 _viewModel.Levels.MarkSaved(path);
                 _viewModel.Levels.SetStatus($"Saved {level.Nodes.Count} object(s) to {Path.GetFileName(path)}.");
+                SavePreviewIfMissing(path);
             }
             catch (Exception exception)
             {
                 _viewModel.Levels.SetStatus($"Could not save '{Path.GetFileName(path)}': {exception.Message}");
                 Trace.TraceWarning($"Failed to save level '{path}': {exception}");
             }
+        }
+
+        private LevelPreviewCapture? _previewCapture;
+
+        private LevelPreviewCapture? PreviewCapture
+        {
+            get
+            {
+                if (_previewCapture == null && _webGpuContext != null)
+                {
+                    _previewCapture = new LevelPreviewCapture(_webGpuContext.CaptureFrameAsync)
+                    {
+                        Finished = message => _viewModel.Levels.SetStatus(message)
+                    };
+                }
+                return _previewCapture;
+            }
+        }
+
+        /// <summary>File > Save View As Preview: the view as it is framed now, replacing any picture the level had.</summary>
+        public void SavePreview()
+        {
+            var path = _viewModel.Levels.CurrentPath;
+            if (path == null)
+            {
+                _viewModel.Levels.SetStatus("Save the level first: its preview goes beside it.");
+                return;
+            }
+            if (PreviewCapture?.Request(path) != true)
+            {
+                _viewModel.Levels.SetStatus("The preview needs the WebGPU view.");
+            }
+        }
+
+        // A level saved with no picture gets the view it was saved from; one it has is kept (Save View As Preview replaces it).
+        // Not during scripted runs, whose own screenshots it would get in the way of.
+        private void SavePreviewIfMissing(string path)
+        {
+            if (!string.IsNullOrEmpty(CommandFilePath) || IsPlaying || ScenesManaView.PreviewPath(path) != null)
+            {
+                return;
+            }
+            PreviewCapture?.Request(path);
         }
 
         private void ResetLoadedPlanet() => _planetScenery.Reset();
@@ -481,6 +526,7 @@ namespace Mana.Code.GameModes
                 MarkSceneSaved(scene, path);
                 _viewModel.Levels.MarkSaved(path);
                 _viewModel.Levels.SetStatus($"Saved scene '{scene.Name}' ({level.Nodes.Count} objects).");
+                SavePreviewIfMissing(path);
             }
             catch (Exception exception)
             {
@@ -902,6 +948,8 @@ namespace Mana.Code.GameModes
                 StoryCommands.Register(_commandRunner);
                 // Steps out of (or back into) the running match, as F8 does.
                 _commandRunner.Register("eject", _ => ToggleEject());
+                // File > Save View As Preview, for the open level.
+                _commandRunner.Register("save_preview", _ => SavePreview());
                 _commandRunner.Register("measure", command => MeasureInput.RunMeasureCommand(command.Name, command.Position));
                 // With a path, saves the open level there as Save As does; without one, drops the Save As box down.
                 _commandRunner.Register("save_as", command =>

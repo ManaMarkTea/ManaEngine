@@ -101,6 +101,10 @@ namespace ManaEditor.Code.UI.ManaUi
                 new MenuItem("Save Level As...", levels.RequestSaveAs)
                     .WithShortcut("Ctrl+Shift+S"),
 
+                // The scene as it is framed now, as the level's picture in the Scenes panel and the web selector.
+                new MenuItem("Save View As Preview", levels.SavePreview)
+                    .EnabledWhen(() => levels.CurrentPath != null),
+
                 new MenuItem("Reload Level", levels.Reload)
                     .EnabledWhen(() => levels.CurrentPath != null),
 

@@ -100,6 +100,7 @@ public static class ScenesChecks
 
     private sealed class LevelHost : IManaLevelHost
     {
+        public void SavePreview() { }
         public string? Opened, Saved;
         public bool IsPlaying => false;
         public bool CanPlay => true;

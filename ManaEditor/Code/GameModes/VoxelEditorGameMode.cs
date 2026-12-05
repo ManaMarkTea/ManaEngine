@@ -1049,6 +1049,7 @@ namespace Mana.Code.GameModes
             // on exactly that. This method's first call is the first frame that is genuinely past loading.
             OpenStartupLevelIfRequested();
             TickCommandFileIfRequested();
+            _previewCapture?.Update();
 #if !MANA_BROWSER
             // A phone streaming a scan: the session exists from the start, listening only once its panel is opened.
             ManaEditor.Code.LiveScan.LiveScanSession.Current ??= new ManaEditor.Code.LiveScan.LiveScanSession(Context);

@@ -23,6 +23,9 @@ namespace ManaEditor.Code.UI
         /// <summary>Saves the open level to a new file and carries on in that one, renamed to match.</summary>
         void SaveLevelAs(string path);
         void SaveScene(ManaScene scene);
+
+        /// <summary>Saves the editor view as the open level's preview picture.</summary>
+        void SavePreview();
         bool SceneHasChanges(ManaScene scene);
 
         /// <summary>Drops a Player Start where the camera is looking, or moves the existing one there.</summary>
@@ -121,6 +124,8 @@ namespace ManaEditor.Code.UI
         /// <summary>Saves to <see cref="LevelName"/>, which is also how Save As works -- rename, then save.</summary>
         public void Save() => Host?.SaveLevel(CurrentPath != null && LevelName == ManaLevelLibrary.DisplayName(CurrentPath)
             ? CurrentPath : ManaLevelLibrary.ResolvePath(LevelName));
+
+        public void SavePreview() => Host?.SavePreview();
 
         /// <summary>Saves the open level to <paramref name="path"/> (a new file) and carries on editing that copy.</summary>
         public void SaveAs(string path) => Host?.SaveLevelAs(path);

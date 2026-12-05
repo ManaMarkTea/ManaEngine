@@ -55,6 +55,9 @@ def main():
             commands.append({'type': 'sky', 'name': 'Day'})
         if name == 'Planet Showcase':
             commands += [{'type': 'sky', 'name': 'Day'}, {'type': 'wait', 'frames': 720}]
+        elif name.startswith('Planet '):
+            # Terrain, imagery and roads stream in after the level opens.
+            commands.append({'type': 'wait', 'frames': 900})
         if name in cameras:
             position, target = cameras[name]
             commands.append({'type': 'move_camera', 'position': position, 'target': target})

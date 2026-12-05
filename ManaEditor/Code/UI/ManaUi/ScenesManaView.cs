@@ -17,6 +17,15 @@ public static class ScenesManaView
 
     private static readonly ConditionalWeakTable<ManaImageAtlas, PreviewCache> Previews = new();
 
+    // Bumped when a preview is written, so tiles look for their picture again and drop the old one.
+    private static int _previewRevision;
+
+    /// <summary>A level's preview was written: tiles find their pictures afresh.</summary>
+    public static void PreviewChanged()
+    {
+        Interlocked.Increment(ref _previewRevision);
+    }
+
     // The browser decodes pictures only asynchronously: each is decoded ahead, and its tile waits until then.
     private static readonly Dictionary<string, Task> Decoding = new(StringComparer.OrdinalIgnoreCase);
 
@@ -127,6 +136,7 @@ public static class ScenesManaView
         var image = new UiImage { Fit = UiImageFit.Contain, Visibility = Visibility.Collapsed };
         var placeholder = new TextBlock().Text("NO PREVIEW").Foreground(theme.TextMuted).Center();
         var picture = PreviewPath(path);
+        var seenRevision = _previewRevision;
         var button = new Button
         {
             Width = 192, Height = 148, Padding = new Thickness(6), IgnoreThemePadding = true,
@@ -138,6 +148,15 @@ public static class ScenesManaView
         }.OnClick(() => levels.Open(path)).WithTooltip($"Open {ManaLevelLibrary.DisplayName(path)}\n{path}");
         button.BindPolled(control => control.Tag, () =>
         {
+            if (seenRevision != _previewRevision)
+            {
+                seenRevision = _previewRevision;
+                picture = PreviewPath(path);
+                if (picture != null && button.Root is { } changed)
+                {
+                    Previews.GetOrCreateValue(changed.Images).Entries.Remove(picture);
+                }
+            }
             if (picture != null && button.Root is { } root && MeshImportManaView.IsThumbnailRequestVisible(button))
             {
                 var cached = Preview(root.Images, picture);
