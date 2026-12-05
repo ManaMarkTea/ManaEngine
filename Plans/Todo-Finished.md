@@ -1,5 +1,14 @@
 # Finished
 
+[x] - Planet road intersections (2026-12-05). `PlanetRoadJunctions` finds where a detailed tile's at-grade roads cross
+    or end on one another; the paint stops across a crossing (and the tyre wear), the joined road's edge line opens
+    at a T, and the lesser road gets stop lines. Packed per piece into the road mesh's colour.w; check
+    `Tools/Automation/Checks/planet-road-junctions.json`. Follow-ups: real junction geometry (rounded corners, a filled
+    box where roads of different widths meet), crosswalks, and junctions across tile seams.
+
+[x] - Level previews from the editor (2026-12-05). Saving a level with no picture saves the view (`LevelPreviewCapture`);
+    File > Save View As Preview replaces it. The 17 levels without one have them (`update-scene-thumbnails.py`).
+
 [x] - Sprite stacking (2026-12-04). A `SpriteStack` script (`ManaSpriteStackComponent`, `ManaSpriteStackMesh`) piles a
     slice sheet's frames into flat layers a picture pixel apart, each drawn `fill` times so a slanted view shows no
     gaps; one mesh, both faces, pixel art. Samples in `Content/Sprites/Stacks/` from

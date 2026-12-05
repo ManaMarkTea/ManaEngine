@@ -10,20 +10,27 @@ namespace ManaGeoTools.Code.Planet
     /// <summary>
     /// A cell's roads of one class as ribbons drawn by planet_road.wgsl: two corners at each point of the centre line, the
     /// shader widening them along the way across the road (vertex colour) to the road's own width or its minimum on
-    /// screen, whichever is wider. uv0 is the side (-1, +1) and the metres along the road, for the lane dashes. Reads the
+    /// screen, whichever is wider. uv0 is the side (-1, +1) and the metres along the road, for the lane dashes; colour.w
+    /// is the junction a stretch is part of (<see cref="PlanetRoadJunctions.Pack"/>), so the paint stops there. Reads the
     /// point arrays it is given every rebuild, so laying them on the ground again is a rebuild.
     /// </summary>
     internal sealed class PlanetRoadMesh : ManaProceduralMesh
     {
+        // Paint past a junction's reach that still belongs to it: room for the stop line.
+        private const float Margin = 1.5f;
+
         private readonly Vector3[][] _lines;
         private readonly float _metresPerUnit;
+        private readonly IReadOnlyList<PlanetRoadJunctions.Mark>? _junctions;
 
         public override ManaPosition? RenderOrigin { get; }
 
-        public PlanetRoadMesh(ManaContext context, Vector3[][] lines, float metresPerUnit, ManaPosition? origin) : base(context)
+        public PlanetRoadMesh(ManaContext context, Vector3[][] lines, float metresPerUnit, ManaPosition? origin,
+            IReadOnlyList<PlanetRoadJunctions.Mark>? junctions = null) : base(context)
         {
             _lines = lines;
             _metresPerUnit = metresPerUnit;
+            _junctions = junctions;
             RenderOrigin = origin;
             GenerateData();
         }
@@ -39,99 +46,199 @@ namespace ManaGeoTools.Code.Planet
             return material;
         }
 
+        private readonly record struct Zone(float Start, float End, int Flags)
+        {
+            public float Centre => 0.5f * (Start + End);
+            public float Reach => 0.5f * (End - Start) - Margin;
+        }
+
         protected override void GenerateData()
         {
             base.GenerateData();
-            var vertexCount = 0;
-            var indexCount = 0;
-            foreach (var line in _lines)
+            var marksByLine = new Dictionary<int, List<PlanetRoadJunctions.Mark>>();
+            foreach (var mark in _junctions ?? [])
             {
-                if (line.Length < 2)
+                if (!marksByLine.TryGetValue(mark.Line, out var list))
                 {
-                    continue;
+                    list = [];
+                    marksByLine[mark.Line] = list;
                 }
-                vertexCount += line.Length * 2;
-                indexCount += (line.Length - 1) * 6;
+                list.Add(mark);
             }
 
-            var positions = new Vector3[vertexCount];
-            var normals = new Vector3[vertexCount];
-            var sides = new Vector4[vertexCount];
-            var uvs = new Vector2[vertexCount];
-            var indexes = new uint[indexCount];
+            var positions = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var sides = new List<Vector4>();
+            var uvs = new List<Vector2>();
+            var indexes = new List<uint>();
             var min = new Vector3(float.MaxValue);
             var max = new Vector3(float.MinValue);
-            var vertex = 0;
-            var index = 0;
-            foreach (var line in _lines)
+            var origin = RenderOrigin.GetValueOrDefault().ToVector3();
+            for (var l = 0; l < _lines.Length; l++)
             {
+                var line = _lines[l];
                 if (line.Length < 2)
                 {
                     continue;
                 }
-                var start = (uint)vertex;
-                var along = 0.0f;
-                for (var i = 0; i < line.Length; i++)
+                var along = new float[line.Length];
+                for (var i = 1; i < line.Length; i++)
                 {
-                    var point = line[i];
-                    if (i > 0)
-                    {
-                        along += Vector3.Distance(point, line[i - 1]) * _metresPerUnit;
-                    }
-                    var before = line[Math.Max(0, i - 1)];
-                    var after = line[Math.Min(line.Length - 1, i + 1)];
-                    var up = Vector3.Normalize(point + RenderOrigin.GetValueOrDefault().ToVector3());
-                    var tangent = UnitDirection(point - before) + UnitDirection(after - point);
-                    if (tangent.LengthSquared() < 1e-6f)
-                    {
-                        tangent = after - before;
-                    }
-                    var side = Vector3.Cross(tangent, up);
-                    if (side.LengthSquared() > 1e-12f)
-                    {
-                        side = Vector3.Normalize(side);
-                    }
-                    var sideColour = new Vector4(side, 0.0f);
-                    for (var s = 0; s < 2; s++)
-                    {
-                        positions[vertex] = point;
-                        normals[vertex] = up;
-                        sides[vertex] = sideColour;
-                        uvs[vertex] = new Vector2(s * 2.0f - 1.0f, along);
-                        vertex++;
-                    }
-                    min = Vector3.Min(min, point);
-                    max = Vector3.Max(max, point);
+                    along[i] = along[i - 1] + Vector3.Distance(line[i], line[i - 1]) * _metresPerUnit;
                 }
-                for (var i = 0; i + 1 < line.Length; i++)
+                List<Zone> zones = [];
+                if (marksByLine.TryGetValue(l, out var marks))
                 {
-                    var a = start + (uint)(i * 2);
-                    indexes[index++] = a;
-                    indexes[index++] = a + 1;
-                    indexes[index++] = a + 2;
-                    indexes[index++] = a + 1;
-                    indexes[index++] = a + 3;
-                    indexes[index++] = a + 2;
+                    zones = Zones(marks, line, along);
+                }
+                var points = Refine(line, along, zones);
+
+                var pieceStart = 0;
+                for (var i = 1; i < points.Count; i++)
+                {
+                    if (!points[i].Boundary && i < points.Count - 1)
+                    {
+                        continue;
+                    }
+                    var middle = 0.5f * (points[pieceStart].Along + points[i].Along);
+                    var zone = zones.FindIndex(z => middle >= z.Start && middle <= z.End);
+                    var start = (uint)positions.Count;
+                    for (var p = pieceStart; p <= i; p++)
+                    {
+                        var point = points[p].Position;
+                        var before = points[Math.Max(0, p - 1)].Position;
+                        var after = points[Math.Min(points.Count - 1, p + 1)].Position;
+                        var up = Vector3.Normalize(point + origin);
+                        var tangent = UnitDirection(point - before) + UnitDirection(after - point);
+                        if (tangent.LengthSquared() < 1e-6f)
+                        {
+                            tangent = after - before;
+                        }
+                        var side = Vector3.Cross(tangent, up);
+                        if (side.LengthSquared() > 1e-12f)
+                        {
+                            side = Vector3.Normalize(side);
+                        }
+                        var junction = 0.0f;
+                        if (zone >= 0)
+                        {
+                            var z = zones[zone];
+                            junction = PlanetRoadJunctions.Pack(z.Reach, z.Flags, points[p].Along - z.Centre);
+                        }
+                        for (var s = 0; s < 2; s++)
+                        {
+                            positions.Add(point);
+                            normals.Add(up);
+                            sides.Add(new Vector4(side, junction));
+                            uvs.Add(new Vector2(s * 2.0f - 1.0f, points[p].Along));
+                        }
+                        min = Vector3.Min(min, point);
+                        max = Vector3.Max(max, point);
+                    }
+                    for (var p = 0; p < i - pieceStart; p++)
+                    {
+                        var a = start + (uint)(p * 2);
+                        indexes.AddRange([a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+                    }
+                    pieceStart = i;
                 }
             }
 
             MinSize = Vector3.Zero;
             MaxSize = Vector3.Zero;
-            if (vertexCount > 0)
+            if (positions.Count > 0)
             {
                 MinSize = min;
                 MaxSize = max;
             }
             SetCpuData(new ManaMeshCpuData
             {
-                Indexes = indexes,
-                Positions = positions,
-                Normals = normals,
-                Colors = sides,
-                TextureCoordinates0 = uvs,
-                TextureCoordinates1 = new Vector2[vertexCount],
+                Indexes = indexes.ToArray(),
+                Positions = positions.ToArray(),
+                Normals = normals.ToArray(),
+                Colors = sides.ToArray(),
+                TextureCoordinates0 = uvs.ToArray(),
+                TextureCoordinates1 = new Vector2[positions.Count],
                 Unshared = true
             });
+        }
+
+        // A line's junction stretches in metres along it, overlapping ones run together.
+        private static List<Zone> Zones(List<PlanetRoadJunctions.Mark> marks, Vector3[] line, float[] along)
+        {
+            var zones = new List<Zone>();
+            foreach (var mark in marks)
+            {
+                if (mark.Segment < 0 || mark.Segment + 1 >= line.Length)
+                {
+                    continue;
+                }
+                var at = along[mark.Segment] + (along[mark.Segment + 1] - along[mark.Segment]) * mark.T;
+                zones.Add(new Zone(at - mark.Reach - Margin, at + mark.Reach + Margin, mark.Flags));
+            }
+            zones.Sort((a, b) => a.Start.CompareTo(b.Start));
+            var merged = new List<Zone>();
+            foreach (var zone in zones)
+            {
+                if (merged.Count > 0 && zone.Start <= merged[^1].End)
+                {
+                    var last = merged[^1];
+                    var flags = last.Flags | zone.Flags;
+                    // Gaps on both edges, or a gap meeting a crossing: clear it all.
+                    if ((flags & (PlanetRoadJunctions.GapPlus | PlanetRoadJunctions.GapMinus)) == (PlanetRoadJunctions.GapPlus | PlanetRoadJunctions.GapMinus))
+                    {
+                        flags |= PlanetRoadJunctions.ClearAll;
+                    }
+                    var end = MathF.Max(last.End, zone.End);
+                    // A packed reach is capped; a run of junctions longer than that stays one zone at most that long.
+                    end = MathF.Min(end, last.Start + 2.0f * (PlanetRoadJunctions.MaxReach + Margin));
+                    merged[^1] = new Zone(last.Start, end, flags);
+                }
+                else
+                {
+                    merged.Add(zone);
+                }
+            }
+            return merged;
+        }
+
+        private readonly record struct RoadPoint(Vector3 Position, float Along, bool Boundary);
+
+        // The line's points with one added at each zone edge, marked as where a piece ends.
+        private static List<RoadPoint> Refine(Vector3[] line, float[] along, List<Zone> zones)
+        {
+            var cuts = new List<float>();
+            foreach (var zone in zones)
+            {
+                cuts.Add(zone.Start);
+                cuts.Add(zone.End);
+            }
+            var total = along[^1];
+            var points = new List<RoadPoint>(line.Length + cuts.Count);
+            var next = 0;
+            for (var i = 0; i < line.Length; i++)
+            {
+                if (i > 0)
+                {
+                    while (next < cuts.Count && cuts[next] < along[i] - 1e-3f)
+                    {
+                        var cut = cuts[next++];
+                        if (cut > along[i - 1] + 1e-3f && cut < total)
+                        {
+                            var share = (cut - along[i - 1]) / MathF.Max(along[i] - along[i - 1], 1e-6f);
+                            points.Add(new RoadPoint(Vector3.Lerp(line[i - 1], line[i], share), cut, true));
+                        }
+                    }
+                }
+                var boundary = false;
+                while (next < cuts.Count && MathF.Abs(cuts[next] - along[i]) <= 1e-3f)
+                {
+                    boundary = true;
+                    next++;
+                }
+                points.Add(new RoadPoint(line[i], along[i], boundary));
+            }
+            return points;
         }
 
         private static Vector3 UnitDirection(Vector3 delta)

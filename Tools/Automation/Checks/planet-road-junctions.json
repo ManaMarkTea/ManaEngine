@@ -1,0 +1,11 @@
+[
+  {"type":"open_level","path":"Content/Levels/Tests/Planet Road Cleanup.manalevel"},
+  {"type":"gizmos","visible":false},
+  {"type":"sky","name":"Day"},
+  {"type":"move_camera","position":[4923630.87,3512005.53,2006526.26],"target":[4923025.23,3512091.97,2005955.54]},
+  {"type":"wait","frames":660},
+  {"type":"move_camera","position":[4923115.41,3512083.18,2006035.48],"target":[4923025.23,3512091.97,2005955.54]},
+  {"type":"wait","frames":300},
+  {"type":"screenshot","path":"@@OUT@@","clean":true},
+  {"type":"quit"}
+]

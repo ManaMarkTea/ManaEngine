@@ -4,6 +4,8 @@
 // Vertex channels (PlanetRoadMesh owns both sides):
 //   position - the road's centre line at that point, laid on the ground.
 //   color    - xyz: the unit way across the road toward this vertex's side (the shader widens along it).
+//              w: the junction this stretch belongs to (PlanetRoadJunctions.Pack): reach in metres and flags in the
+//              thousands, the signed metres from the meeting below; 0 for none.
 //   uv0      - x: -1 or +1, the side; y: metres along the road from its start (for the lane dashes).
 
 struct VertexOutput {
@@ -15,6 +17,7 @@ struct VertexOutput {
     @location(3) real : f32,
     @location(4) half_width_metres : f32,
     @location(5) distance_metres : f32,
+    @location(6) junction : f32,
 };
 
 #include "include/uniforms.wgsl"
@@ -103,6 +106,7 @@ fn vs_main(@location(0) position : vec3<f32>, @location(1) normal : vec3<f32>, @
     output.real = real;
     output.half_width_metres = half_width * custom.metresPerUnit;
     output.distance_metres = distance_to_camera * custom.metresPerUnit;
+    output.junction = color.w;
     return output;
 }
 
@@ -132,11 +136,21 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
 
     // Asphalt (dark, as the satellite ground round it is), a touch lighter where the tyres have worn it, then the paint.
     let half = input.half_width_metres;
+    // Junctions (PlanetRoadJunctions): no paint across a crossing, no edge line where a road joins, a stop line before.
+    let key = floor((input.junction + 500.0) / 1000.0);
+    let from_meeting = abs(input.junction - key * 1000.0);
+    let flags = u32(max(key, 0.0)) % 16u;
+    let reach = floor(max(key, 0.0) / 16.0);
+    let inside = select(0.0, 1.0, key > 0.5 && from_meeting < reach);
+    let clear_all = inside * select(0.0, 1.0, (flags & 1u) != 0u);
+    let gap = inside * select(0.0, 1.0, ((flags & 2u) != 0u && across > 0.0) || ((flags & 4u) != 0u && across < 0.0));
+
     var surface = vec3<f32>(0.04, 0.04, 0.043);
     let lane_width = 2.0 * half / custom.lanes;
     let in_lane = fract((across + half) / lane_width);
     let tyres = smoothstep(0.12, 0.3, abs(in_lane - 0.5)) * (1.0 - smoothstep(0.32, 0.45, abs(in_lane - 0.5)));
-    surface = surface + vec3<f32>(0.012) * tyres;
+    // Across a crossing the two roads' wear would make a lattice: plain asphalt there.
+    surface = surface + vec3<f32>(0.012) * tyres * (1.0 - clear_all);
 
     // Paint fades out as it gets thinner than a pixel, so far off the road is plain asphalt, not shimmering lines.
     let line = 0.15;
@@ -149,7 +163,11 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
         let near_edge = step(lane_width * 0.5, half - abs(across));
         lane_line = (1.0 - smoothstep(line * 0.5, line * 0.5 + pixel_across, to_line)) * dash * near_edge;
     }
-    let paint = max(edge, lane_line) * paint_seen;
+    let bar_line = 0.25;
+    let bar = select(0.0, 1.0, (flags & 8u) != 0u)
+        * (1.0 - smoothstep(bar_line, bar_line + pixel_along, abs(from_meeting - reach - bar_line)))
+        * step(abs(across), half - 0.4);
+    let paint = max(max(edge * (1.0 - max(clear_all, gap)), lane_line * (1.0 - clear_all)), bar) * paint_seen;
     surface = mix(surface, vec3<f32>(0.75, 0.75, 0.72), paint);
     var colour = surface * light;
 

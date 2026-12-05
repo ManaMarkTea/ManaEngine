@@ -1,4 +1,6 @@
+using System.Numerics;
 using ManaGeoTools.Code.Osm;
+using ManaGeoTools.Code.Planet;
 using ManaUI;
 
 namespace ManaTests;
@@ -34,5 +36,43 @@ public static class PlanetRoadChecks
         check("a junction, changed structure or parallel carriageway stays independent",
             OsmRoadCleanup.Join([west, east, ramp, parallel]).Count == 4
             && OsmRoadCleanup.Join([west, east with { Bridge = true }]).Count == 2, "");
+
+        Junctions(check);
+    }
+
+    // Classes here: 0 motorway, 2 primary, 8 a bridge; roads 7.5 m wide, laid flat in metres.
+    private static void Junctions(Action<string, bool, string> check)
+    {
+        PlanetRoadJunctions Find(params (int Class, Vector3[] Points)[] lines)
+        {
+            var points = new Vector3[12][][];
+            for (var c = 0; c < points.Length; c++)
+            {
+                points[c] = lines.Where(line => line.Class == c).Select(line => line.Points).ToArray();
+            }
+            return PlanetRoadJunctions.Find(points, c => c < 6, _ => 3.75f, c => c == 0 ? -1 : c % 3, 1.0f, Vector3.UnitY);
+        }
+        Vector3 At(float x, float z) => new(x, 0, z);
+
+        var across = (2, new[] { At(-50, 0), At(0, 0), At(50, 0) });
+        var crossing = Find(across, (2, new[] { At(0, -50), At(0, 0), At(0, 50) })).For(2);
+        check("two roads crossing at a shared node: one clear stretch each, with stop lines, reach half a road and a bit",
+            crossing.Count == 2 && crossing.All(m => m.Flags == (PlanetRoadJunctions.ClearAll | PlanetRoadJunctions.Bars) && MathF.Abs(m.Reach - 4.25f) < 1e-3f),
+            string.Join(", ", crossing));
+        var unshared = Find((2, new[] { At(-50, 0), At(50, 0) }), (2, new[] { At(0, -50), At(0, 50) })).For(2);
+        check("and found where segments cross without a shared node", unshared.Count == 2, $"{unshared.Count}");
+
+        var tee = Find(across, (2, new[] { At(0, 0), At(0, 40) })).For(2);
+        check("a road ending on another clears its end and opens only the edge it joins on",
+            tee.Count == 2 && tee.Any(m => m.Flags == (PlanetRoadJunctions.ClearAll | PlanetRoadJunctions.Bars))
+            && tee.Any(m => m.Flags == PlanetRoadJunctions.GapPlus), string.Join(", ", tee));
+        check("a ramp merging at a shallow angle is no junction", Find(across, (2, new[] { At(0, 0), At(40, 3) })).Count == 0, "");
+        check("a bridge over a road meets nothing", Find(across, (8, new[] { At(0, -50), At(0, 50) })).Count == 0, "");
+        var motorway = Find(across, (0, new[] { At(0, -50), At(0, 50) }));
+        check("where a motorway crosses, only the lesser road gets stop lines",
+            motorway.For(0) is [{ Flags: PlanetRoadJunctions.ClearAll }] && motorway.For(2) is [{ Flags: PlanetRoadJunctions.ClearAll | PlanetRoadJunctions.Bars }], "");
+        var packed = PlanetRoadJunctions.Unpack(PlanetRoadJunctions.Pack(4.25f, 9, -3.5f));
+        check("a vertex's junction packs and unpacks: reach to the whole metre, flags, and distance",
+            packed.Reach == 5 && packed.Flags == 9 && MathF.Abs(packed.Distance + 3.5f) < 0.01f, $"{packed}");
     }
 }

@@ -474,26 +474,63 @@ namespace ManaGeoTools.Code.Planet
 
             protected override ManaProceduralMesh CreateMesh(ManaContext context, PlanetDrapedLineSet geometry, int lineClass)
             {
-                return new PlanetRoadMesh(context, geometry.Points[lineClass], MetresPerUnit, geometry.RoadOrigin);
+                IReadOnlyList<PlanetRoadJunctions.Mark>? junctions = null;
+                // Paint is drawn only close up, from the detailed tiles; bridges meet nothing.
+                if (Detailed && lineClass < BridgeOffset)
+                {
+                    junctions = JunctionsOf(geometry).For(lineClass);
+                }
+                return new PlanetRoadMesh(context, geometry.Points[lineClass], MetresPerUnit, geometry.RoadOrigin, junctions);
             }
 
-            // A constant width on screen from afar; up close the road's own width, with its lanes. OpenStreetMap draws a
-            // motorway as one way per direction, so each is a three-lane carriageway; a primary road is two-way.
-            protected override void SetLook(ManaMaterial material, int lineClass)
+            // Found once per tile, for all its classes together: a crossing joins two of them.
+            private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PlanetDrapedLineSet, PlanetRoadJunctions> _junctions = new();
+
+            private PlanetRoadJunctions JunctionsOf(PlanetDrapedLineSet geometry)
             {
-                var pixels = roads.Width;
+                return _junctions.GetValue(geometry, set =>
+                {
+                    var up = Vector3.UnitY;
+                    if (set.RoadOrigin is { } origin)
+                    {
+                        up = origin.ToVector3();
+                    }
+                    return PlanetRoadJunctions.Find(set.Points, c => c < BridgeOffset, c => 0.5f * Dimensions(c).WidthMetres,
+                        Rank, MetresPerUnit, up);
+                });
+            }
+
+            // Motorway carriageways never stop; otherwise the lesser class (ramps least) gets the stop line.
+            private static int Rank(int lineClass)
+            {
+                var kind = lineClass % RoadKinds;
+                if (lineClass / RoadKinds % 2 == 1)
+                {
+                    return RoadKinds;
+                }
+                if (kind == (int)RoadClass.Motorway)
+                {
+                    return -1;
+                }
+                return kind;
+            }
+
+            // A class's true width, lanes each way, and share of the screen width setting.
+            private static (float WidthMetres, float Lanes, float Pixels) Dimensions(int lineClass)
+            {
                 var widthMetres = 11.0f;
                 var lanes = 3.0f;
+                var pixels = 1.0f;
                 var roadClass = lineClass % RoadKinds;
                 if (roadClass == (int)RoadClass.Trunk)
                 {
-                    pixels *= 0.85f;
+                    pixels = 0.85f;
                     widthMetres = 8.0f;
                     lanes = 2.0f;
                 }
                 else if (roadClass == (int)RoadClass.Primary)
                 {
-                    pixels *= 0.7f;
+                    pixels = 0.7f;
                     widthMetres = 7.5f;
                     lanes = 2.0f;
                 }
@@ -503,6 +540,16 @@ namespace ManaGeoTools.Code.Planet
                     lanes = 1.0f;
                     pixels *= 0.65f;
                 }
+                return (widthMetres, lanes, pixels);
+            }
+
+            // A constant width on screen from afar; up close the road's own width, with its lanes. OpenStreetMap draws a
+            // motorway as one way per direction, so each is a three-lane carriageway; a primary road is two-way.
+            protected override void SetLook(ManaMaterial material, int lineClass)
+            {
+                var (widthMetres, lanes, share) = Dimensions(lineClass);
+                var pixels = roads.Width * share;
+                var roadClass = lineClass % RoadKinds;
                 if (!Detailed)
                 {
                     widthMetres = 0.0f;

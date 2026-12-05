@@ -280,6 +280,12 @@ rather than opening packs. It is generated: `python Tools/Assets/catalog_assets.
 (the content checks fail on a pack it is missing); `--sheets` also draws each pack's previews into
 `Library/AssetPreviews/<pack>.png`, to see what the pieces look like.
 
+## Level previews
+
+The Scenes panel and the web selector show `<level folder>/Pictures/<level>.jpg`. Saving a level that has none saves the
+view it was saved from (clean, 16:9, 800 x 450; `LevelPreviewCapture`); File > Save View As Preview (`save_preview`)
+replaces it. `python Tools/Automation/update-scene-thumbnails.py --missing [--apply]` shoots every level without one.
+
 ## Thumbnails
 
 `EditorAssetServices` owns the browser library and thumbnail worker per editor world; the editor disposes them on close. Workspace panels and native pop-outs use that owner's services. `MeshThumbnailImages` keeps thumbnail coordinates and pixels per image atlas, shared only by roots using the same atlas.
@@ -527,7 +533,11 @@ dark when it casts shadows, which a click selects; the selected light's range as
   tags raise the road between approaches using an estimated clearance. Detailed roads sample the terrain triangles and
   use tile-local vertices. Below 1.5 km, `PlanetRoadProps` places Kenney barriers and streetlights along ordinary roads
   (`props`), leaving their ends, sharp turns, ramps, and bridge decks clear of guardrails. Replay
-  `Tools/Automation/Checks/planet-road-cleanup.json` for the Phoenix interchange. Tiles cache by zoom in
+  `Tools/Automation/Checks/planet-road-cleanup.json` for the Phoenix interchange. Where detailed roads meet on the
+  ground, `PlanetRoadJunctions` (once per tile, all classes together; bridges meet nothing, merges under ~20 degrees
+  are left alone) clears the paint across a crossing, opens the joined road's edge line at a T, and puts a stop line
+  on the lesser road (never a motorway); the mesh cuts each road into pieces at those stretches and packs them into
+  colour.w (`PlanetRoadJunctions.Pack`) for planet_road.wgsl. Check: `planet-road-junctions.json` (a west Phoenix crossroads). Tiles cache by zoom in
   `Library/PlanetRoads/Tiles/` on desktop. The zoom-9 tiles' `water` layer
   (lakes, rivers and ponds) is triangulated around islands, then refined by `PlanetWaterTessellation` to sample real
   banks more closely. `PlanetWaterMesh` gives the shader shore distance and tile-local UVs. The shader keeps one owner
