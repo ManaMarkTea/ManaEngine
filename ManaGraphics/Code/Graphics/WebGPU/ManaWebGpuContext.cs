@@ -226,38 +226,100 @@ namespace ManaGraphics.Code.Graphics
         }
 
 #if !MANA_BROWSER
-        // Before the device: the runtime names the Vulkan extensions wgpu must enable, and the device must come from the
-        // wgpu build that can hand it over.
+        // Before the device: VR is possible when the wgpu-native beside the app has the exports (Windows) and the device
+        // is Vulkan; the device is then made with the extensions headset runtimes need, so a session can start any time.
         private void StartXr(string? requestedBackend)
         {
-            if (!ManaLaunchOptions.VirtualReality || ManaWebGpuNativeHost.Current != null)
+            if (ManaLaunchOptions.VirtualReality)
+            {
+                ManaXr.Requested = true;
+            }
+            if (ManaWebGpuNativeHost.Current != null || !OperatingSystem.IsWindows())
             {
                 return;
             }
             if (!string.IsNullOrWhiteSpace(requestedBackend) && requestedBackend.Trim().ToLowerInvariant() is not ("vulkan" or "vk"))
             {
-                ManaConsole.WriteDiagnostic($"[XR] VR needs the Vulkan backend, not {requestedBackend}; running on the desktop.");
+                FailXr($"VR needs the Vulkan backend, not {requestedBackend}.");
                 return;
             }
-            try
+            _xrNative = ManaXrNative.TryLoad();
+            ManaXr.Supported = _xrNative != null;
+            if (_xrNative == null)
             {
-                var native = ManaXrNative.TryLoad();
-                if (native == null)
+                FailXr("This wgpu-native has no VR exports.");
+                return;
+            }
+            // Asked for at launch: the runtime's own extension list goes into the device as well.
+            ManaXrSession? started = null;
+            if (ManaXr.Requested)
+            {
+                started = ManaXrSession.TryStart(out var reason);
+                if (started == null)
                 {
-                    ManaConsole.WriteDiagnostic("[XR] This wgpu-native has no VR exports (only the Windows build does); running on the desktop.");
-                    return;
-                }
-                _xr = ManaXrSession.TryStart();
-                if (_xr != null)
-                {
-                    _xrNative = native;
+                    FailXr(reason);
                 }
             }
-            catch (Exception ex)
+            ManaXrSession.PrepareDeviceExtensions(started);
+            _xr = started;
+        }
+
+        /// <summary>Starts or ends the session as <see cref="ManaXr.Requested"/> says; once a frame, before drawing.</summary>
+        private void UpdateXr()
+        {
+            if (_xrNative == null || _scene == null)
             {
-                ManaConsole.WriteDiagnostic($"[XR] {ex.Message}");
-                _xr?.Dispose();
-                _xr = null;
+                return;
+            }
+            if (_xr is { Ended: true })
+            {
+                StopXr("The headset's runtime ended the session.");
+                ManaXr.Requested = false;
+            }
+            if (ManaXr.Requested && _xr == null && ManaXr.Status != ManaXrStatus.Unavailable)
+            {
+                var started = ManaXrSession.TryStart(out var reason);
+                if (started == null)
+                {
+                    FailXr(reason);
+                    return;
+                }
+                var missing = started.MissingExtensions();
+                if (missing.Count > 0)
+                {
+                    started.Dispose();
+                    FailXr($"The runtime needs Vulkan extensions this device was made without ({string.Join(", ", missing)}): start with --vr.");
+                    return;
+                }
+                _xr = started;
+                AttachXr(_native!);
+            }
+            else if (!ManaXr.Requested && _xr != null)
+            {
+                StopXr("Switched off.");
+            }
+
+            var running = _xr?.IsRunning == true;
+            if (_xr == null)
+            {
+                if (ManaXr.Status != ManaXrStatus.Unavailable)
+                {
+                    ManaXr.Status = ManaXrStatus.Off;
+                }
+            }
+            else if (running)
+            {
+                ManaXr.Status = ManaXrStatus.Running;
+            }
+            else
+            {
+                ManaXr.Status = ManaXrStatus.Waiting;
+            }
+            // The headset paces frames while it runs (xrWaitFrame); the monitor's vsync would hold them to its rate.
+            if (_windowSurface != null && _windowSurface.Unpaced != running)
+            {
+                _windowSurface.Unpaced = running;
+                _windowSurface.Configure(_window.FramebufferSize);
             }
         }
 
@@ -278,10 +340,37 @@ namespace ManaGraphics.Code.Graphics
             }
             if (!attached)
             {
-                ManaConsole.WriteDiagnostic("[XR] VR is off; drawing to the window only.");
                 _xr.Dispose();
                 _xr = null;
+                FailXr("The runtime would not take this graphics device (see the log).");
+                return;
             }
+            ManaXr.Message = _xr.RuntimeName;
+        }
+
+        private void StopXr(string why)
+        {
+            if (_xr == null)
+            {
+                return;
+            }
+            // The runtime destroys its images at once: let the GPU finish with them first.
+            _api.DevicePoll(_native!.Device, true, null);
+            _xr.Dispose();
+            _xr = null;
+            ManaConsole.WriteDiagnostic($"[XR] Session closed: {why}");
+            if (_windowSurface != null)
+            {
+                FitSceneTo(_windowSurface.Size);
+            }
+        }
+
+        private static void FailXr(string why)
+        {
+            ManaConsole.WriteDiagnostic($"[XR] VR is off: {why}");
+            ManaXr.Requested = false;
+            ManaXr.Status = ManaXrStatus.Unavailable;
+            ManaXr.Message = why;
         }
 #endif
 
@@ -575,6 +664,9 @@ namespace ManaGraphics.Code.Graphics
 
             // Before the early return, so deferred work progresses while minimized; before this frame's submit, so it never races it.
             _renderThread.Drain();
+#if !MANA_BROWSER
+            UpdateXr();
+#endif
 
             if (_windowSurface is not { IsConfigured: true } surface)
             {
@@ -791,16 +883,7 @@ namespace ManaGraphics.Code.Graphics
             _ui?.Dispose();
 
 #if !MANA_BROWSER
-            if (_xr != null)
-            {
-                // The runtime destroys its images at once: let the GPU finish with them first.
-                if (_native != null)
-                {
-                    _api.DevicePoll(_native.Device, true, null);
-                }
-                _xr.Dispose();
-                _xr = null;
-            }
+            StopXr("The app is closing.");
 #endif
             ReleaseScenePipelines();
             // After every mesh and thumbnail has returned its references.

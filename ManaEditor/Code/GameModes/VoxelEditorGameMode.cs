@@ -548,6 +548,36 @@ namespace Mana.Code.GameModes
 
         public const float TimestepDuration = 1 / 60f;
 
+#if !MANA_BROWSER
+        private ManaCore.Graphics.ManaXrStatus _reportedXrStatus;
+
+        // The VR headset's state on the status line when it changes: running, waiting for the headset, or why it could not.
+        private void ReportXrStatus()
+        {
+            var status = ManaCore.Graphics.ManaXr.Status;
+            if (status == _reportedXrStatus)
+            {
+                return;
+            }
+            _reportedXrStatus = status;
+            switch (status)
+            {
+                case ManaCore.Graphics.ManaXrStatus.Waiting:
+                    _viewModel.Levels.SetStatus("VR: waiting for the headset (put it on, with Link or Air Link on).");
+                    break;
+                case ManaCore.Graphics.ManaXrStatus.Running:
+                    _viewModel.Levels.SetStatus($"VR: running on {ManaCore.Graphics.ManaXr.Message}.");
+                    break;
+                case ManaCore.Graphics.ManaXrStatus.Unavailable:
+                    _viewModel.Levels.SetStatus($"VR unavailable: {ManaCore.Graphics.ManaXr.Message}");
+                    break;
+                default:
+                    _viewModel.Levels.SetStatus("VR: off.");
+                    break;
+            }
+        }
+#endif
+
         public override void Update(double deltaTime)
         {
             if (GraphicsBackend != ManaGraphicsBackendKind.WebGpu)
@@ -569,6 +599,7 @@ namespace Mana.Code.GameModes
             gameModePreviews.Sync(Context, !IsMatchRunning && !IsLoading && !_openingLevel);
 #if !MANA_BROWSER
             PollImport();
+            ReportXrStatus();
 #endif
             PumpMeshThumbnails();
             SyncLightningBallVisibility();

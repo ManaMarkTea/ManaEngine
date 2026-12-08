@@ -17,9 +17,9 @@ namespace ManaGraphics.Code.Graphics.Xr
 
     /// <summary>
     /// A PC VR headset through OpenXR (a Quest over Link or Air Link, or anything SteamVR drives) on wgpu's own Vulkan
-    /// device (XR_KHR_vulkan_enable). Made in two steps around the device: <see cref="TryStart"/> before it, to learn the
-    /// Vulkan extensions the runtime needs (wgpu-hal is patched to enable them), then <see cref="Attach"/> with the
-    /// device for the session and a swapchain per eye. Frames: <see cref="RenderFrame"/>, once a window frame.
+    /// device (XR_KHR_vulkan_enable): <see cref="TryStart"/> finds the runtime and headset, <see cref="Attach"/> makes the
+    /// session on the device and a swapchain per eye. The device must have the Vulkan extensions the runtime needs
+    /// (<see cref="PrepareDeviceExtensions"/>, before it is made). Frames: <see cref="RenderFrame"/>, once a window frame.
     /// </summary>
     internal sealed unsafe class ManaXrSession : IDisposable
     {
@@ -51,12 +51,57 @@ namespace ManaGraphics.Code.Graphics.Xr
 
         public string RuntimeName { get; private set; } = "";
 
+        // What headset runtimes ask a Vulkan device for (Meta's and SteamVR's lists): sharing images, semaphores and
+        // fences with the compositor's process. Every Windows device is made with them, so VR can start at any time.
+        private const string CommonInstanceExtensions =
+            "VK_KHR_external_memory_capabilities VK_KHR_external_semaphore_capabilities VK_KHR_external_fence_capabilities " +
+            "VK_KHR_get_physical_device_properties2";
+        private const string CommonDeviceExtensions =
+            "VK_KHR_external_memory VK_KHR_external_memory_win32 VK_KHR_external_semaphore VK_KHR_external_semaphore_win32 " +
+            "VK_KHR_external_fence VK_KHR_external_fence_win32 VK_KHR_get_memory_requirements2 VK_KHR_dedicated_allocation";
+
+        private static readonly HashSet<string> PreparedExtensions = new(StringComparer.Ordinal);
+
         /// <summary>
-        /// The runtime and headset, before the graphics device exists; null (said why in the log) when either is missing.
-        /// Leaves the Vulkan extensions the runtime asks for where the patched wgpu-hal reads them.
+        /// Names the Vulkan extensions the next device is made with (the patched wgpu-hal reads them): the common ones, and
+        /// the runtime's own when a session was started before the device (<c>--vr</c>).
         /// </summary>
-        public static ManaXrSession? TryStart()
+        public static void PrepareDeviceExtensions(ManaXrSession? started)
         {
+            var instance = CommonInstanceExtensions;
+            var device = CommonDeviceExtensions;
+            if (started != null)
+            {
+                instance += " " + started.RuntimeInstanceExtensions;
+                device += " " + started.RuntimeDeviceExtensions;
+            }
+            Environment.SetEnvironmentVariable("WGPU_MANA_VK_INSTANCE_EXTENSIONS", instance);
+            Environment.SetEnvironmentVariable("WGPU_MANA_VK_DEVICE_EXTENSIONS", device);
+            PreparedExtensions.Clear();
+            PreparedExtensions.UnionWith(instance.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            PreparedExtensions.UnionWith(device.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        public string RuntimeInstanceExtensions { get; private set; } = "";
+
+        public string RuntimeDeviceExtensions { get; private set; } = "";
+
+        /// <summary>The runtime ended the session (it quit, or the headset went away): this one is done.</summary>
+        public bool Ended => _ended;
+
+        /// <summary>What the runtime asks for that the device was not made with: VR then needs a restart with --vr.</summary>
+        public IReadOnlyList<string> MissingExtensions()
+        {
+            return (RuntimeInstanceExtensions + " " + RuntimeDeviceExtensions)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(name => !PreparedExtensions.Contains(name))
+                .ToList();
+        }
+
+        /// <summary>The runtime and headset; null, with <paramref name="reason"/>, when either is missing.</summary>
+        public static ManaXrSession? TryStart(out string reason)
+        {
+            reason = "";
             XR xr;
             try
             {
@@ -64,7 +109,8 @@ namespace ManaGraphics.Code.Graphics.Xr
             }
             catch (Exception ex)
             {
-                ManaConsole.WriteDiagnostic($"[XR] OpenXR loader unavailable: {ex.Message}");
+                reason = $"OpenXR loader unavailable: {ex.Message}";
+                ManaConsole.WriteDiagnostic($"[XR] {reason}");
                 return null;
             }
 
@@ -85,7 +131,8 @@ namespace ManaGraphics.Code.Graphics.Xr
                 var created = xr.CreateInstance(&createInfo, &instance);
                 if (created != Result.Success)
                 {
-                    ManaConsole.WriteDiagnostic($"[XR] xrCreateInstance failed ({created}): is a runtime active (Meta Horizon Link, SteamVR) and does it offer {VulkanExtension}?");
+                    reason = $"No OpenXR runtime ({created}): start Meta Horizon Link or SteamVR.";
+                    ManaConsole.WriteDiagnostic($"[XR] xrCreateInstance failed ({created}): is a runtime active and does it offer {VulkanExtension}?");
                     return null;
                 }
             }
@@ -99,18 +146,17 @@ namespace ManaGraphics.Code.Graphics.Xr
             var system = xr.GetSystem(instance, &getInfo, &systemId);
             if (system != Result.Success)
             {
-                ManaConsole.WriteDiagnostic($"[XR] No headset ({system}): connect it (Link or Air Link) and start again. Running on the desktop.");
+                reason = $"No headset ({system}): connect it with Link or Air Link.";
+                ManaConsole.WriteDiagnostic($"[XR] {reason}");
                 xr.DestroyInstance(instance);
                 return null;
             }
 
             var session = new ManaXrSession(xr, instance, systemId);
             session.RuntimeName = session.DescribeRuntime();
-            var instanceExtensions = session.ReadExtensionList("xrGetVulkanInstanceExtensionsKHR");
-            var deviceExtensions = session.ReadExtensionList("xrGetVulkanDeviceExtensionsKHR");
-            Environment.SetEnvironmentVariable("WGPU_MANA_VK_INSTANCE_EXTENSIONS", instanceExtensions);
-            Environment.SetEnvironmentVariable("WGPU_MANA_VK_DEVICE_EXTENSIONS", deviceExtensions);
-            ManaConsole.WriteDiagnostic($"[XR] {session.RuntimeName}; Vulkan instance extensions: {instanceExtensions}; device: {deviceExtensions}");
+            session.RuntimeInstanceExtensions = session.ReadExtensionList("xrGetVulkanInstanceExtensionsKHR");
+            session.RuntimeDeviceExtensions = session.ReadExtensionList("xrGetVulkanDeviceExtensionsKHR");
+            ManaConsole.WriteDiagnostic($"[XR] {session.RuntimeName}; Vulkan instance extensions: {session.RuntimeInstanceExtensions}; device: {session.RuntimeDeviceExtensions}");
             return session;
         }
 

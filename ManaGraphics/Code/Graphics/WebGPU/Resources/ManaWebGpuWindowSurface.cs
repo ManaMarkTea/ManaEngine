@@ -21,6 +21,9 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         public bool IsConfigured { get; private set; }
 
+        /// <summary>Present without waiting for the monitor (Immediate): something else paces the frames (a VR headset).</summary>
+        public bool Unpaced { get; set; }
+
         /// <summary>The size the surface was configured at, which is the frame's: mid-resize the window reports its new
         /// size a frame before the surface catches up.</summary>
         public Vector2D<int> Size { get; private set; }
@@ -44,8 +47,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
 
             var presentMode = PresentMode.Fifo;
-            // In VR the headset paces frames (xrWaitFrame): the monitor's vsync would hold every frame to its rate too.
-            if (ManaWebGpuDevice.Uncapped || ManaCore.Graphics.ManaLaunchOptions.VirtualReality)
+            if (ManaWebGpuDevice.Uncapped || Unpaced)
             {
                 presentMode = PresentMode.Immediate;
             }

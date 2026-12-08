@@ -438,6 +438,17 @@ namespace Mana.Code.Automation
                 Mana.Code.UI.ManaEditorGizmos.PostEffects = command.Visible ?? !Mana.Code.UI.ManaEditorGizmos.PostEffects;
             });
 
+            // PC VR: on, off (visible), or toggled; name "status" logs where it stands.
+            Register("vr", command =>
+            {
+                if (command.Name == "status")
+                {
+                    ManaLog.WriteDiagnostic($"Command file: vr {ManaCore.Graphics.ManaXr.Status} supported={ManaCore.Graphics.ManaXr.Supported} {ManaCore.Graphics.ManaXr.Message}");
+                    return;
+                }
+                ManaCore.Graphics.ManaXr.Requested = command.Visible ?? !ManaCore.Graphics.ManaXr.Requested;
+            });
+
             Register("gizmos", command =>
             {
                 Mana.Code.UI.ManaEditorGizmos.Visible = command.Visible ?? !Mana.Code.UI.ManaEditorGizmos.Visible;

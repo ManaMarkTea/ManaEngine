@@ -93,12 +93,6 @@ namespace ManaGraphics.Code.Graphics
                 options.UpdatesPerSecond = 0;
                 ManaConsole.WriteDiagnostic("MANA_UNCAPPED: frame limiter and vsync off.");
             }
-            if (ManaLaunchOptions.VirtualReality)
-            {
-                // The headset paces the frames (xrWaitFrame); the window's limiter would only hold them back.
-                options.FramesPerSecond = 0;
-                options.UpdatesPerSecond = 0;
-            }
 
             _window = Window.Create(options);
             _window.Load += Load;
@@ -251,7 +245,37 @@ namespace ManaGraphics.Code.Graphics
             };
 
             _webGpu?.ClearFrame(clearColor);
+#if !MANA_BROWSER
+            PaceForHeadset();
+#endif
         }
+
+#if !MANA_BROWSER
+        private bool _headsetPaced;
+        private double _limitedFramesPerSecond;
+        private double _limitedUpdatesPerSecond;
+
+        // While a VR headset runs it paces the frames (xrWaitFrame); the window's limiter would only make it miss them.
+        private void PaceForHeadset()
+        {
+            var running = _webGpu?.XrRunning == true;
+            if (running == _headsetPaced || ManaWebGpuNativeHost.Current != null)
+            {
+                return;
+            }
+            _headsetPaced = running;
+            if (running)
+            {
+                _limitedFramesPerSecond = _window.FramesPerSecond;
+                _limitedUpdatesPerSecond = _window.UpdatesPerSecond;
+                _window.FramesPerSecond = 0;
+                _window.UpdatesPerSecond = 0;
+                return;
+            }
+            _window.FramesPerSecond = _limitedFramesPerSecond;
+            _window.UpdatesPerSecond = _limitedUpdatesPerSecond;
+        }
+#endif
 
         private void Resize(Vector2D<int> size)
         {

@@ -254,6 +254,10 @@ namespace ManaEditor.Code.UI.ManaUi
                     Toggle("Vertex normals", () => editor.ShowVertexNormals, () => editor.ShowVertexNormals = !editor.ShowVertexNormals),
                     Toggle("Shade by normal", () => editor.ShowNormals, () => editor.ShowNormals = !editor.ShowNormals),
                     Toggle("Post FX", () => ManaEditorGizmos.PostEffects, () => ManaEditorGizmos.PostEffects = !ManaEditorGizmos.PostEffects),
+                    // PC VR over Link or SteamVR; Windows only (its wgpu-native has the exports OpenXR needs).
+                    Toggle("VR headset", () => ManaCore.Graphics.ManaXr.Requested,
+                            () => ManaCore.Graphics.ManaXr.Requested = !ManaCore.Graphics.ManaXr.Requested)
+                        .EnabledWhen(() => ManaCore.Graphics.ManaXr.Supported),
                     MenuItem.Separator(),
                     Toggle("Gizmos", () => ManaEditorGizmos.Visible, () => ManaEditorGizmos.Visible = !ManaEditorGizmos.Visible),
                     Toggle("Room walls", () => ManaEditorGizmos.ShowRoom, () => ManaEditorGizmos.ShowRoom = !ManaEditorGizmos.ShowRoom),
