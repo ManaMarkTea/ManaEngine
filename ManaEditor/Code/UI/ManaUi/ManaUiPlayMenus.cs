@@ -194,10 +194,22 @@ namespace ManaEditor.Code.UI.ManaUi
             var controls = new StackPanel().Vertical(6.0f);
             controls.Children.Add(toggle.Right());
             controls.Children.Add(status);
+            // Under the Inspect button, and like it nearly invisible over the game -- games keep HUDs in that corner --
+            // until the pointer comes near or VR has something to say.
             var panel = new Border().Fill(new Vector4(0.05f, 0.06f, 0.09f, 0.85f)).Rounded(8.0f).PaddingOf(6.0f)
-                .Content(controls).Right().Top().Margin(0.0f, 14.0f, 14.0f, 0.0f);
+                .Content(controls).Right().Top().Margin(0.0f, 190.0f, 8.0f, 0.0f);
             panel.BindPolled(el => el.Visibility, () => playing() ? Visibility.Visible : Visibility.Collapsed);
+            panel.BindPolled(el => el.Opacity, () => VrControlOpacity(toggle));
             return panel;
+        }
+
+        private static float VrControlOpacity(Button toggle)
+        {
+            if (toggle.IsPointerOver || ManaXr.Status != ManaXrStatus.Off)
+            {
+                return 1.0f;
+            }
+            return 0.12f;
         }
 #endif
 
