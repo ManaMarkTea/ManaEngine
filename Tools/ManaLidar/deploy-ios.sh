@@ -41,12 +41,12 @@ dotnet build-server shutdown >/dev/null 2>&1 || true
 # The iOS SDK's incremental AOT can keep stale code, and Mono aborts at launch on the mismatch: a changed assembly
 # changes what the trimmer keeps of .NET itself, so even the framework's cached code goes stale. Compiled fresh
 # each build until the cache can be kept safely.
-rm -rf "Artifacts/Obj/$app_project/$config/net10.0-ios/ios-arm64/nativelibraries"
+rm -rf "Artifacts/Obj/$app_project/$config/net11.0-ios/ios-arm64/nativelibraries"
 # A fresh bundle: the build adds files to an existing .app but never takes away one no longer in it (old section
 # prefabs lingered on the phone and the runner laid them).
-rm -rf "Artifacts/Bin/$app_project/$config/net10.0-ios/ios-arm64/"*.app
+rm -rf "Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app
 dotnet build "$app_project" -c "$config" --nologo -v:q -nodeReuse:false
-app="$(ls -d "Artifacts/Bin/$app_project/$config/net10.0-ios/ios-arm64/"*.app | head -1)"
+app="$(ls -d "Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app | head -1)"
 xcrun devicectl device install app --device "$device" "$app"
 if [ -n "${CONSOLE:-}" ]; then
   # The app's own output (Console.WriteLine, crashes) for CONSOLE seconds, then the app is left running.

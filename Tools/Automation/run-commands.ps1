@@ -36,7 +36,7 @@ param(
 $repo = Resolve-Path (Join-Path $PSScriptRoot "../..")
 if (-not $Out) { $Out = Join-Path $repo "Artifacts/Automation" }
 if (-not $Exe) {
-    $Exe = @("Artifacts/AutomationBin/ManaEditor.exe", "Artifacts/Bin/ManaEditor/Debug/net10.0/ManaEditor.exe") |
+    $Exe = @("Artifacts/AutomationBin/ManaEditor.exe", "Artifacts/Bin/ManaEditor/Debug/net11.0/ManaEditor.exe") |
         ForEach-Object { Join-Path $repo $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Exe -or -not (Test-Path $Exe)) { throw "No ManaEditor.exe found; build it first (dotnet build ManaEditor -o Artifacts/AutomationBin)." }

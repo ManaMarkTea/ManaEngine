@@ -1,6 +1,6 @@
 # ManaEngine
 
-C# .NET 10 renderer / game engine using Silk.NET. Target platforms are **macOS (arm64)** and **Windows**. **WebGPU** (wgpu via Silk.NET) is the graphics backend on every platform. The legacy OpenGL backend has been removed.
+C# .NET 11 renderer / game engine using Silk.NET. Target platforms are **macOS (arm64)** and **Windows**. **WebGPU** (wgpu via Silk.NET) is the graphics backend on every platform. The legacy OpenGL backend has been removed.
 
 ## Projects
 
@@ -16,7 +16,7 @@ C# .NET 10 renderer / game engine using Silk.NET. Target platforms are **macOS (
 | `Samples/TargetPractice` | The sample game -- a level game mode in a project of its own, its content data (`README.md` there): prefabs in `Content/Prefabs/Target Practice/`, HUD `Content/UI/Target Practice HUD.manaui` bound to its view model, sounds on cues; `ManaEditor` references it and lists the mode in `ManaLevelGameModes`; level `Content/Levels/Target Practice.manalevel`, check `Tools/Automation/Checks/target-practice.json` (`target_shoot`, `target_log`, `target_look`) |
 | *Games* | Live in their own repo, **ManaGames** (`github.com/ManaMarkTea/ManaGames`; Contour, Foundry, Runner, Train Yard Wars, Yacht Jousting, Code Screensaver). It adds this repo as a submodule, has its own app that wraps `ManaEditor` (`ManaEditor.Program.Main`) and registers the games' level game modes, scripts and loaders -- `ManaContentMounts.GameFolders` mounts each game's `Games/<Name>/Content`, `ManaProjectFolder.RootOverride` points Content/Assets/Library at this checkout, and ManaEditor's internals are visible to its `ManaGames` assembly. The engine has no game in it |
 | `ManaEditor.iOS` | The game natively on iPhone/iPad: `VoxelPlayGameMode` on wgpu-native's Metal backend (`Tools/Mobile/build-wgpu-ios.sh` builds the library Silk.NET does not ship), a platform window and touch controls through `IManaWebGpuNativeHost`, and `Game/` in the bundle (`Tools/Mobile/game_assets.py`). Deploy with `-App ManaEditor.iOS`; `Documents/commands.json` on the phone runs as `--command-file` (`@@DOCUMENTS@@` for paths) |
-| `ManaLidar` / `ManaLidar.Core` | iPhone LiDAR room scanner (`net10.0-ios`, built on the Mac; `ManaLidar/README.md`) and its Apple-free half -- ARKit mesh (or fused ARCore depth) plus keyframe photos to a simplified, textured, unlit GLB that Mana opens |
+| `ManaLidar` / `ManaLidar.Core` | iPhone LiDAR room scanner (`net11.0-ios`, built on the Mac; `ManaLidar/README.md`) and its Apple-free half -- ARKit mesh (or fused ARCore depth) plus keyframe photos to a simplified, textured, unlit GLB that Mana opens |
 
 **Runnable entry point:** `ManaEditor`
 

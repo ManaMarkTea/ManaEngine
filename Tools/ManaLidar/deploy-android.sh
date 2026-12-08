@@ -19,6 +19,6 @@ echo "Device: $device"
 # shortcut and the camera permission every deploy.
 dotnet build ManaLidar.Android -c "$config" -t:SignAndroidPackage --nologo -v:q -p:EmbedAssembliesIntoApk=true \
   -p:AndroidSdkDirectory="$sdk" -p:JavaSdkDirectory="$JAVA_HOME"
-apk="$(ls -t Artifacts/Bin/ManaLidar.Android/"$config"/net10.0-android/android-arm64/*-Signed.apk | head -1)"
+apk="$(ls -t Artifacts/Bin/ManaLidar.Android/"$config"/net11.0-android/android-arm64/*-Signed.apk | head -1)"
 "$adb" -s "$device" install -r "$apk"
 "$adb" -s "$device" shell monkey -p com.manarenderer.manalidar -c android.intent.category.LAUNCHER 1 >/dev/null

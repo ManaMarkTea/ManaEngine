@@ -3,7 +3,7 @@
   <!-- Mana on iPhone and iPad, natively: the engine's WebGPU renderer on Metal through wgpu-native. Builds on a Mac
        with Xcode (Tools/ManaLidar/deploy-ios-from-windows.ps1 -App ManaEditor.iOS from Windows). -->
   <PropertyGroup>
-    <TargetFramework>net10.0-ios</TargetFramework>
+    <TargetFramework>net11.0-ios</TargetFramework>
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>true</ImplicitUsings>

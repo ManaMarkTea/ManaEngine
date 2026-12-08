@@ -4,7 +4,7 @@ An iPhone/iPad LiDAR room scanner. It uses ARKit's scene reconstruction to build
 around, keeps camera photos with LiDAR depth as it goes, and exports one textured, unlit `.glb` (metres, Y up,
 floor at y = 0, room centred on the origin). Mana opens the GLB as it is.
 
-- `ManaLidar/`: the iOS app (`net10.0-ios`): camera with a live wireframe, Start/Pause, New, Export, and a
+- `ManaLidar/`: the iOS app (`net11.0-ios`): camera with a live wireframe, Start/Pause, New, Export, and a
   Scans list.
 - `ManaLidar.Core/`: plain .NET with no Apple code. It merges the mesh and simplifies it (flat areas become a
   few large triangles), lays it out on one texture and paints that from the photos (skipping a photo wherever the

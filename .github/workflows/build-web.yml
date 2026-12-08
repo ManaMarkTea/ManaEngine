@@ -91,7 +91,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
-      APP_BUNDLE: Artifacts/Bin/ManaEditor.Web/Release/net10.0/browser-wasm/AppBundle
+      APP_BUNDLE: Artifacts/Bin/ManaEditor.Web/Release/net11.0/browser-wasm/AppBundle
 
     steps:
       - name: Checkout
@@ -104,7 +104,7 @@ jobs:
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: |
             **/*.csproj

@@ -23,7 +23,7 @@ import sys
 DEFAULT_PORT = 8000
 APP_BUNDLE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "Artifacts", "Bin", "ManaEditor.Web", "Release", "net10.0", "browser-wasm", "AppBundle",
+    "Artifacts", "Bin", "ManaEditor.Web", "Release", "net11.0", "browser-wasm", "AppBundle",
 )
 
 

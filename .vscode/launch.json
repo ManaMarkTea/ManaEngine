@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build: ManaEditor (Debug)",
-      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net10.0/ManaEditor.dll",
+      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net11.0/ManaEditor.dll",
       "args": [
         "--graphics",
         "webgpu"
@@ -24,7 +24,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build: ManaEditor (Debug)",
-      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net10.0/ManaEditor.dll",
+      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net11.0/ManaEditor.dll",
       "args": [
         "--graphics",
         "webgpu",
@@ -44,7 +44,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build: ManaEditor (Debug)",
-      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net10.0/ManaEditor.dll",
+      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net11.0/ManaEditor.dll",
       "args": [
         "--graphics",
         "webgpu",
@@ -64,7 +64,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build: ManaEditor (Debug)",
-      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net10.0/ManaEditor.dll",
+      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net11.0/ManaEditor.dll",
       "args": [
         "--graphics",
         "webgpu",
@@ -84,7 +84,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build: ManaEditor (Debug)",
-      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net10.0/ManaEditor.dll",
+      "program": "${workspaceFolder}/Artifacts/Bin/ManaEditor/Debug/net11.0/ManaEditor.dll",
       "args": [
         "--graphics",
         "webgpu",
@@ -104,7 +104,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build: ManaTests (Debug)",
-      "program": "${workspaceFolder}/Artifacts/Bin/ManaTests/Debug/net10.0/ManaTests.dll",
+      "program": "${workspaceFolder}/Artifacts/Bin/ManaTests/Debug/net11.0/ManaTests.dll",
       "args": [],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -119,7 +119,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Build: ManaTests (Debug)",
-      "program": "${workspaceFolder}/Artifacts/Bin/ManaTests/Debug/net10.0/ManaTests.dll",
+      "program": "${workspaceFolder}/Artifacts/Bin/ManaTests/Debug/net11.0/ManaTests.dll",
       "args": [
         "-gui"
       ],

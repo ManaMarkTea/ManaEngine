@@ -3,7 +3,7 @@
   <!-- Target Practice: the engine's sample game, a level game mode in a project of its own. It needs only the engine
        (Mana); the editor and the browser host register it. Copy this folder to start a game of your own. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RuntimeIdentifiers>browser-wasm</RuntimeIdentifiers>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -28,7 +28,7 @@
 
   <ItemGroup>
     <!-- The browser build needs Mana built for browser-wasm too; the desktop one does not. -->
-    <ProjectReference Include="..\..\Mana\Mana.csproj" SetTargetFramework="TargetFramework=net10.0;RuntimeIdentifier=$(RuntimeIdentifier)" Condition="'$(RuntimeIdentifier)' == 'browser-wasm'" />
+    <ProjectReference Include="..\..\Mana\Mana.csproj" SetTargetFramework="TargetFramework=net11.0;RuntimeIdentifier=$(RuntimeIdentifier)" Condition="'$(RuntimeIdentifier)' == 'browser-wasm'" />
     <ProjectReference Include="..\..\Mana\Mana.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
   </ItemGroup>
 
