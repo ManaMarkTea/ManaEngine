@@ -1,7 +1,7 @@
 using ManaCore.Imaging;
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 using ManaGraphics.Code.Graphics.Resources;
 
 namespace ManaGraphics.Code.Graphics.Renderers
@@ -113,17 +113,17 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     throw new InvalidOperationException("Failed to create WebGPU screenshot staging buffer.");
                 }
 
-                var copySource = new ImageCopyTexture
+                var copySource = new TexelCopyTextureInfo
                 {
                     Texture = frame,
                     MipLevel = 0,
                     Origin = new Origin3D(),
                     Aspect = TextureAspect.All
                 };
-                var copyDestination = new ImageCopyBuffer
+                var copyDestination = new TexelCopyBufferInfo
                 {
                     Buffer = outputBuffer,
-                    Layout = new TextureDataLayout
+                    Layout = new TexelCopyBufferLayout
                     {
                         Offset = 0,
                         BytesPerRow = paddedRowBytes,
@@ -167,11 +167,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
             };
             var buffer = Api.DeviceCreateBuffer(Device, &descriptor);
 
-            var source = new ImageCopyTexture { Texture = resource.Texture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
-            var destination = new ImageCopyBuffer
+            var source = new TexelCopyTextureInfo { Texture = resource.Texture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
+            var destination = new TexelCopyBufferInfo
             {
                 Buffer = buffer,
-                Layout = new TextureDataLayout { Offset = 0, BytesPerRow = paddedRow, RowsPerImage = size }
+                Layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = paddedRow, RowsPerImage = size }
             };
             var extent = new Extent3D { Width = size, Height = size, DepthOrArrayLayers = 6 };
             Api.CommandEncoderCopyTextureToBuffer(encoder, &source, &destination, &extent);

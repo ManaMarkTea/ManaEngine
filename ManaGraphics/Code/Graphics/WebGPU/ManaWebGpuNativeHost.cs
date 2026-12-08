@@ -1,6 +1,6 @@
 #if !MANA_BROWSER
 using Silk.NET.Input;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Windowing;
 
 namespace ManaGraphics.Code.Graphics
@@ -16,7 +16,7 @@ namespace ManaGraphics.Code.Graphics
 
         IInputContext Input { get; }
 
-        /// <summary>The WebGPU API over the platform's own copy of wgpu-native.</summary>
+        /// <summary>The WebGPU API over the platform's own copy of wgpu-native (<c>WgpuNative.UseLibrary</c>, then <c>WebGPU.GetApi</c>).</summary>
         WebGPU CreateApi();
 
         /// <summary>A surface on the platform's view (a CAMetalLayer on iOS, an ANativeWindow on Android).</summary>

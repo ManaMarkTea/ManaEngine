@@ -1,7 +1,7 @@
 using System.Numerics;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -72,7 +72,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding,
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = Resolution, Height = Resolution, DepthOrArrayLayers = LayerCount },
-                Format = TextureFormat.Depth32float,
+                Format = TextureFormat.Depth32Float,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -84,7 +84,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             var arrayDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Depth32float,
+                Format = TextureFormat.Depth32Float,
                 Dimension = TextureViewDimension.Dimension2DArray,
                 BaseArrayLayer = 0,
                 ArrayLayerCount = LayerCount,
@@ -101,7 +101,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             {
                 var layerDescriptor = new TextureViewDescriptor
                 {
-                    Format = TextureFormat.Depth32float,
+                    Format = TextureFormat.Depth32Float,
                     Dimension = TextureViewDimension.Dimension2D,
                     BaseArrayLayer = (uint)layer,
                     ArrayLayerCount = 1,

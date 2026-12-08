@@ -1,8 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {
@@ -108,7 +108,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = ManaRenderTargetPreview.Width, Height = ManaRenderTargetPreview.Height, DepthOrArrayLayers = 1 },
                 // The UI's own atlas format, so the UI samples it exactly as it does its pictures.
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -128,9 +128,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
             var fragmentEntry = Marshal.StringToCoTaskMemUTF8("fs_main");
             try
             {
-                var wgsl = new ShaderModuleWGSLDescriptor
+                var wgsl = new ShaderSourceWGSL
                 {
-                    Chain = new ChainedStruct { SType = SType.ShaderModuleWgslDescriptor },
+                    Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL },
                     Code = (byte*)code
                 };
                 var shaderDescriptor = new ShaderModuleDescriptor { NextInChain = &wgsl.Chain };
@@ -171,7 +171,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 var pipelineLayoutDescriptor = new PipelineLayoutDescriptor { BindGroupLayoutCount = 1, BindGroupLayouts = &layout };
                 _pipelineLayout = Api.DeviceCreatePipelineLayout(Device, &pipelineLayoutDescriptor);
 
-                var target = new ColorTargetState { Format = TextureFormat.Rgba8UnormSrgb, WriteMask = ColorWriteMask.All };
+                var target = new ColorTargetState { Format = TextureFormat.RGBA8UnormSrgb, WriteMask = ColorWriteMask.All };
                 var fragment = new FragmentState { Module = _shader, EntryPoint = (byte*)fragmentEntry, TargetCount = 1, Targets = &target };
                 var pipelineDescriptor = new RenderPipelineDescriptor
                 {

@@ -1,7 +1,7 @@
 using ManaCore.Graphics;
 using ManaCore.Loading;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaGraphics.Code.Graphics.Renderers;
 
 namespace ManaGraphics.Code.Graphics.Resources

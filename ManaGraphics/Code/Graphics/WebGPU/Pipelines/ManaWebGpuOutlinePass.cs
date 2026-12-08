@@ -1,5 +1,5 @@
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaGraphics.Code.Graphics.Resources;
 
 namespace ManaGraphics.Code.Graphics.Pipelines
@@ -114,7 +114,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             _pipeline = ManaWebGpuMeshPipeline.Create(
                 Gpu,
                 _shaderModule,
-                TextureFormat.Rgba8Unorm,
+                TextureFormat.RGBA8Unorm,
                 _bindings.MeshLayout,
                 "OutlineMask",
                 disableDepthWrite: true,

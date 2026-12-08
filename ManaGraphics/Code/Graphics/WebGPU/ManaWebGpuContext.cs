@@ -6,13 +6,12 @@ using ManaGraphics.Code.Diagnostics;
 using ManaCore.Graphics;
 using Silk.NET.Maths;
 using ManaGraphics.Code.Graphics.Pipelines.Overlays;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 #if !MANA_BROWSER
-using Silk.NET.WebGPU.Extensions.WGPU;
 #endif
 using Silk.NET.Windowing;
 using Silk.NET.Input;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 using ManaCore.Diagnostics;
 using ManaGraphics.Code.Graphics.Pipelines;
 using ManaGraphics.Code.Graphics.Renderers;
@@ -110,7 +109,7 @@ namespace ManaGraphics.Code.Graphics
             _api = new WebGPU(new ManaBrowserWebGpuNativeContext());
 #else
             StartXr(requestedBackend);
-            _api = ManaWebGpuNativeHost.Current?.CreateApi() ?? _xrNative?.CreateApi() ?? WebGPU.GetApi();
+            _api = ManaWebGpuNativeHost.Current?.CreateApi() ?? WebGPU.GetApi();
 #endif
 
             try
@@ -143,10 +142,7 @@ namespace ManaGraphics.Code.Graphics
             ManaConsole.WriteDiagnostic("Configuring WebGPU queue and surface.");
             var native = _native!;
 #if !MANA_BROWSER
-            if (native.NativeExtension != null)
-            {
-                _resourceReport = new ManaWebGpuResourceReport(native);
-            }
+            _resourceReport = new ManaWebGpuResourceReport(native);
 #endif
             _diagnostics = new ManaWebGpuDiagnostics(_api, native);
             _surfaceFormat = native.PreferredSurfaceFormat();
@@ -245,7 +241,12 @@ namespace ManaGraphics.Code.Graphics
             }
             try
             {
-                var native = ManaXrNative.Load();
+                var native = ManaXrNative.TryLoad();
+                if (native == null)
+                {
+                    ManaConsole.WriteDiagnostic("[XR] This wgpu-native has no VR exports (only the Windows build does); running on the desktop.");
+                    return;
+                }
                 _xr = ManaXrSession.TryStart();
                 if (_xr != null)
                 {
@@ -793,9 +794,9 @@ namespace ManaGraphics.Code.Graphics
             if (_xr != null)
             {
                 // The runtime destroys its images at once: let the GPU finish with them first.
-                if (_native?.NativeExtension is { } extension)
+                if (_native != null)
                 {
-                    extension.DevicePoll(_native.Device, true, null);
+                    _api.DevicePoll(_native.Device, true, null);
                 }
                 _xr.Dispose();
                 _xr = null;

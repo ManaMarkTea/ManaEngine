@@ -1,7 +1,7 @@
 using ManaGraphics.Code.Diagnostics;
 using ManaUI;
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {

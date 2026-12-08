@@ -4,7 +4,7 @@ using ManaCore.Graphics;
 using ManaGraphics.Code.Graphics;
 using Silk.NET.Core.Contexts;
 using Silk.NET.Input;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Windowing;
 
 namespace ManaEditor.iOS;
@@ -204,9 +204,9 @@ public sealed unsafe class IosWebGpuHost : IManaWebGpuNativeHost
 
     public Surface* CreateSurface(WebGPU api, Instance* instance)
     {
-        var metal = new SurfaceDescriptorFromMetalLayer
+        var metal = new SurfaceSourceMetalLayer
         {
-            Chain = new ChainedStruct { SType = SType.SurfaceDescriptorFromMetalLayer },
+            Chain = new ChainedStruct { SType = SType.SurfaceSourceMetalLayer },
             Layer = (void*)_layer.Handle,
         };
         var descriptor = new SurfaceDescriptor { NextInChain = &metal.Chain };

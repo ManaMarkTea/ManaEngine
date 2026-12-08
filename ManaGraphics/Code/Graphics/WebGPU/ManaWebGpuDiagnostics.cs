@@ -7,7 +7,7 @@ using ManaGraphics.Code.Graphics.Renderers;
 using ManaGraphics.Code.Graphics.Resources;
 using Silk.NET.Input;
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics
 {
@@ -57,14 +57,14 @@ namespace ManaGraphics.Code.Graphics
         {
             try
             {
-                var properties = new AdapterProperties();
-                _api.AdapterGetProperties(_native.Adapter, &properties);
+                var properties = new AdapterInfo();
+                _api.AdapterGetInfo(_native.Adapter, &properties);
 
                 var adapterLimits = CreateSupportedLimitsQuery();
-                var hasAdapterLimits = _api.AdapterGetLimits(_native.Adapter, &adapterLimits);
+                var hasAdapterLimits = _api.AdapterGetLimits(_native.Adapter, &adapterLimits) == Status.Success;
                 var deviceLimits = CreateSupportedLimitsQuery();
-                var hasDeviceLimits = _api.DeviceGetLimits(_native.Device, &deviceLimits);
-                var effectiveLimits = deviceLimits.Limits;
+                var hasDeviceLimits = _api.DeviceGetLimits(_native.Device, &deviceLimits) == Status.Success;
+                var effectiveLimits = deviceLimits;
                 var unavailable = ManaGraphicsDiagnosticsCommonSections.NotExposed;
                 var sections = new List<ManaGraphicsDiagnosticSection>
                 {
@@ -74,11 +74,11 @@ namespace ManaGraphics.Code.Graphics
 #if MANA_BROWSER
                         renderer: Browser.ManaBrowserInterop.GpuAdapter(),
 #else
-                        renderer: ReadDiagnosticString(properties.Name),
+                        renderer: ReadDiagnosticString(properties.Device),
 #endif
-                        vendor: $"{ReadDiagnosticString(properties.VendorName)} (0x{properties.VendorID:X4})",
+                        vendor: $"{ReadDiagnosticString(properties.Vendor)} (0x{properties.VendorID:X4})",
                         deviceId: $"0x{properties.DeviceID:X4}",
-                        driver: ReadDiagnosticString(properties.DriverDescription),
+                        driver: ReadDiagnosticString(properties.Description),
 #if MANA_BROWSER
                         apiVersion: "Browser WebGPU via Emscripten",
 #else
@@ -107,12 +107,14 @@ namespace ManaGraphics.Code.Graphics
                         sampleCount: "1 (current renderer)",
                         computeWorkgroup: hasDeviceLimits ? $"{FormatLimit(effectiveLimits.MaxComputeWorkgroupSizeX)} x {FormatLimit(effectiveLimits.MaxComputeWorkgroupSizeY)} x {FormatLimit(effectiveLimits.MaxComputeWorkgroupSizeZ)}; {FormatLimit(effectiveLimits.MaxComputeInvocationsPerWorkgroup)} invocations" : unavailable)
                 };
+                // The adapter's strings are the API's until freed; everything after reads only its numbers.
+                _api.AdapterInfoFreeMembers(properties);
 
                 sections.Add(CreateLimitsComparisonSection(
                     hasDeviceLimits,
-                    deviceLimits.Limits,
+                    deviceLimits,
                     hasAdapterLimits,
-                    adapterLimits.Limits));
+                    adapterLimits));
 
                 var environmentSource = ManaWebGpuEnvironment.EffectiveSource(
                     state.EnvironmentReflectionSource);
@@ -213,7 +215,6 @@ namespace ManaGraphics.Code.Graphics
                 new ManaGraphicsDiagnosticEntry("Vertex buffers", DeviceValue(device.MaxVertexBuffers), ManaGraphicsDiagnosticScope.WebGpu, AdapterValue(adapter.MaxVertexBuffers)),
                 new ManaGraphicsDiagnosticEntry("Vertex attributes", DeviceValue(device.MaxVertexAttributes), ManaGraphicsDiagnosticScope.WebGpu, AdapterValue(adapter.MaxVertexAttributes)),
                 new ManaGraphicsDiagnosticEntry("Vertex buffer stride", DeviceValue(device.MaxVertexBufferArrayStride), ManaGraphicsDiagnosticScope.WebGpu, AdapterValue(adapter.MaxVertexBufferArrayStride)),
-                new ManaGraphicsDiagnosticEntry("Inter-stage shader components", DeviceValue(device.MaxInterStageShaderComponents), ManaGraphicsDiagnosticScope.WebGpu, AdapterValue(adapter.MaxInterStageShaderComponents)),
                 new ManaGraphicsDiagnosticEntry("Inter-stage shader variables", DeviceValue(device.MaxInterStageShaderVariables), ManaGraphicsDiagnosticScope.WebGpu, AdapterValue(adapter.MaxInterStageShaderVariables)),
                 new ManaGraphicsDiagnosticEntry("Maximum simultaneous color attachments", DeviceValue(device.MaxColorAttachments), ManaGraphicsDiagnosticScope.WebGpu, AdapterValue(adapter.MaxColorAttachments)),
                 new ManaGraphicsDiagnosticEntry("Color attachment bytes / sample", DeviceValue(device.MaxColorAttachmentBytesPerSample), ManaGraphicsDiagnosticScope.WebGpu, AdapterValue(adapter.MaxColorAttachmentBytesPerSample)),
@@ -255,8 +256,8 @@ namespace ManaGraphics.Code.Graphics
         {
             try
             {
-                var properties = new AdapterProperties();
-                _api.AdapterGetProperties(_native.Adapter, &properties);
+                var properties = new AdapterInfo();
+                _api.AdapterGetInfo(_native.Adapter, &properties);
 
                 var requestedBackendName = string.IsNullOrWhiteSpace(state.RequestedBackend)
                     ? "automatic"
@@ -271,15 +272,18 @@ namespace ManaGraphics.Code.Graphics
                     $"OS={RuntimeInformation.OSDescription}; process={RuntimeInformation.ProcessArchitecture}; " +
                     $"OS architecture={RuntimeInformation.OSArchitecture}.");
                 ManaConsole.WriteDiagnostic(
+                    $"[WebGPU Diagnostics] wgpu-native {WgpuNative.VersionText()} from {WgpuNative.LibraryPath ?? "the Alimer.WebGPU.Native package"}.");
+                ManaConsole.WriteDiagnostic(
                     $"[WebGPU Diagnostics] Backend: requested={requestedBackendName}; instance={instanceBackend}; " +
                     $"adapter={properties.BackendType}; powerPreference={PowerPreference.HighPerformance}.");
                 ManaConsole.WriteDiagnostic(
-                    $"[WebGPU Diagnostics] Adapter: name='{ReadDiagnosticString(properties.Name)}'; " +
+                    $"[WebGPU Diagnostics] Adapter: name='{ReadDiagnosticString(properties.Device)}'; " +
                     $"type={properties.AdapterType}; architecture='{ReadDiagnosticString(properties.Architecture)}'.");
                 ManaConsole.WriteDiagnostic(
-                    $"[WebGPU Diagnostics] Adapter IDs: vendor='{ReadDiagnosticString(properties.VendorName)}' " +
+                    $"[WebGPU Diagnostics] Adapter IDs: vendor='{ReadDiagnosticString(properties.Vendor)}' " +
                     $"(0x{properties.VendorID:X4}); device=0x{properties.DeviceID:X4}; " +
-                    $"driver='{ReadDiagnosticString(properties.DriverDescription)}'.");
+                    $"driver='{ReadDiagnosticString(properties.Description)}'.");
+                _api.AdapterInfoFreeMembers(properties);
                 ManaConsole.WriteDiagnostic(
                     $"[WebGPU Diagnostics] Adapter features ({GetAdapterFeatureCount()}): {GetAdapterFeatureSummary()}.");
                 ManaConsole.WriteDiagnostic(
@@ -319,10 +323,10 @@ namespace ManaGraphics.Code.Graphics
 
         private void LogAdapterLimits()
         {
-            var supportedLimits = new SupportedLimits();
-            if (_api.AdapterGetLimits(_native.Adapter, &supportedLimits))
+            var supportedLimits = new Limits();
+            if (_api.AdapterGetLimits(_native.Adapter, &supportedLimits) == Status.Success)
             {
-                LogLimits("Adapter limits", supportedLimits.Limits);
+                LogLimits("Adapter limits", supportedLimits);
             }
             else
             {
@@ -332,10 +336,10 @@ namespace ManaGraphics.Code.Graphics
 
         private void LogDeviceLimits()
         {
-            var supportedLimits = new SupportedLimits();
-            if (_api.DeviceGetLimits(_native.Device, &supportedLimits))
+            var supportedLimits = new Limits();
+            if (_api.DeviceGetLimits(_native.Device, &supportedLimits) == Status.Success)
             {
-                LogLimits("Device limits", supportedLimits.Limits);
+                LogLimits("Device limits", supportedLimits);
             }
             else
             {
@@ -367,7 +371,7 @@ namespace ManaGraphics.Code.Graphics
             ManaConsole.WriteDiagnostic(
                 $"[WebGPU Diagnostics] {label} / vertex and render: vertexBuffers={limits.MaxVertexBuffers:N0}; " +
                 $"attributes={limits.MaxVertexAttributes:N0}; stride={limits.MaxVertexBufferArrayStride:N0}; " +
-                $"interStageComponents={limits.MaxInterStageShaderComponents:N0}; interStageVariables={limits.MaxInterStageShaderVariables:N0}; " +
+                $"interStageComponents={limits.MaxInterStageShaderVariables:N0}; interStageVariables={limits.MaxInterStageShaderVariables:N0}; " +
                 $"colorAttachments={limits.MaxColorAttachments:N0}; colorBytesPerSample={limits.MaxColorAttachmentBytesPerSample:N0}.");
             ManaConsole.WriteDiagnostic(
                 $"[WebGPU Diagnostics] {label} / compute: workgroupStorage={FormatBytes(limits.MaxComputeWorkgroupStorageSize)}; " +
@@ -378,53 +382,61 @@ namespace ManaGraphics.Code.Graphics
 
         private int GetAdapterFeatureCount()
         {
-            return GetFeatureCount(_api.AdapterEnumerateFeatures(_native.Adapter, (FeatureName*)null));
+            return ReadFeatures(adapter: true).Length;
         }
 
         private int GetDeviceFeatureCount()
         {
-            return GetFeatureCount(_api.DeviceEnumerateFeatures(_native.Device, (FeatureName*)null));
+            return ReadFeatures(adapter: false).Length;
         }
 
         private string GetAdapterFeatureSummary()
         {
-            var featureCount = GetAdapterFeatureCount();
-            if (featureCount == 0)
-            {
-                return "none";
-            }
-
-            if (featureCount > MaxReportedFeatureCount)
-            {
-                return $"not enumerated (unexpected feature count {featureCount})";
-            }
-
-            var features = stackalloc FeatureName[featureCount];
-            var written = GetFeatureCount(_api.AdapterEnumerateFeatures(_native.Adapter, features));
-            return FormatFeatures(features, Math.Min(featureCount, written));
+            return FormatFeatures(ReadFeatures(adapter: true));
         }
 
         private string GetDeviceFeatureSummary()
         {
-            var featureCount = GetDeviceFeatureCount();
-            if (featureCount == 0)
+            return FormatFeatures(ReadFeatures(adapter: false));
+        }
+
+        private FeatureName[] ReadFeatures(bool adapter)
+        {
+            var supported = new SupportedFeatures();
+            if (adapter)
+            {
+                _api.AdapterGetFeatures(_native.Adapter, &supported);
+            }
+            else
+            {
+                _api.DeviceGetFeatures(_native.Device, &supported);
+            }
+            try
+            {
+                var count = (int)Math.Min(supported.FeatureCount, (nuint)MaxReportedFeatureCount);
+                var features = new FeatureName[count];
+                for (var i = 0; i < count; i++)
+                {
+                    features[i] = supported.Features[i];
+                }
+                return features;
+            }
+            finally
+            {
+                _api.SupportedFeaturesFreeMembers(supported);
+            }
+        }
+
+        private static string FormatFeatures(FeatureName[] features)
+        {
+            if (features.Length == 0)
             {
                 return "none";
             }
-
-            if (featureCount > MaxReportedFeatureCount)
+            fixed (FeatureName* list = features)
             {
-                return $"not enumerated (unexpected feature count {featureCount})";
+                return FormatFeatures(list, features.Length);
             }
-
-            var features = stackalloc FeatureName[featureCount];
-            var written = GetFeatureCount(_api.DeviceEnumerateFeatures(_native.Device, features));
-            return FormatFeatures(features, Math.Min(featureCount, written));
-        }
-
-        private static int GetFeatureCount(nuint featureCount)
-        {
-            return featureCount > int.MaxValue ? int.MaxValue : (int)featureCount;
         }
 
         private static string FormatFeatures(FeatureName* features, int featureCount)
@@ -451,9 +463,9 @@ namespace ManaGraphics.Code.Graphics
             return FormatBytes(value);
         }
 
-        private static SupportedLimits CreateSupportedLimitsQuery()
+        private static Limits CreateSupportedLimitsQuery()
         {
-            return new SupportedLimits();
+            return new Limits();
         }
     }
 }

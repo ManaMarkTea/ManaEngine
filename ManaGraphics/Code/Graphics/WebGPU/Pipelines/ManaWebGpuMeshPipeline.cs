@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaGraphics.Code.Graphics.Resources;
 
 namespace ManaGraphics.Code.Graphics.Pipelines
@@ -128,7 +128,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 var depthStencilState = new DepthStencilState
                 {
                     Format = gpu.DepthFormat,
-                    DepthWriteEnabled = !disableDepthWrite,
+                    DepthWriteEnabled = OptionalBools.From(!disableDepthWrite),
                     DepthCompare = depthCompare,
                     StencilFront = new StencilFaceState
                     {
@@ -161,7 +161,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                     {
                         Topology = primitiveTopology,
                         StripIndexFormat = IndexFormat.Undefined,
-                        FrontFace = FrontFace.Ccw,
+                        FrontFace = FrontFace.CCW,
                         // Both faces by default: procedural meshes have no fixed winding. Blended materials cull back faces,
                         // since one draw cannot sort a glass mesh's own front and back.
                         CullMode = cullBackFaces ? CullMode.Back : CullMode.None

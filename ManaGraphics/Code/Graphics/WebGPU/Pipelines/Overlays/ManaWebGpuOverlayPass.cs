@@ -1,6 +1,6 @@
 using ManaCore.Graphics;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaGraphics.Code.Graphics.Resources;
 
 namespace ManaGraphics.Code.Graphics.Pipelines.Overlays

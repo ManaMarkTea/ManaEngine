@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -142,7 +142,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var depth = new DepthStencilState
                 {
                     Format = _depthFormat,
-                    DepthWriteEnabled = true,
+                    DepthWriteEnabled = OptionalBool.True,
                     DepthCompare = CompareFunction.Always,
                     StencilFront = stencil,
                     StencilBack = stencil,
@@ -153,7 +153,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 {
                     Layout = _pipelineLayout,
                     Vertex = new VertexState { Module = shader, EntryPoint = (byte*)vertexEntry },
-                    Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.Ccw, CullMode = CullMode.None },
+                    Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = CullMode.None },
                     Multisample = new MultisampleState { Count = 1, Mask = uint.MaxValue },
                     DepthStencil = &depth,
                     Fragment = &fragment

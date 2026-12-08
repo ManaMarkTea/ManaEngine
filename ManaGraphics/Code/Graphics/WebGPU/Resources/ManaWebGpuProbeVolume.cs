@@ -2,8 +2,8 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -194,13 +194,13 @@ namespace ManaGraphics.Code.Graphics.Resources
             if (sizeChanged)
             {
                 ReleaseTextures();
-                _albedo = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.Rgba8Unorm, TextureUsage.TextureBinding | TextureUsage.CopyDst);
-                _normal = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.Rgba8Unorm, TextureUsage.TextureBinding | TextureUsage.CopyDst);
-                _emission = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.Rgba16float, TextureUsage.TextureBinding | TextureUsage.CopyDst);
-                _radiance = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.Rgba16float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
-                Red = Create3D(px, py, pz, TextureFormat.Rgba16float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
-                Green = Create3D(px, py, pz, TextureFormat.Rgba16float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
-                Blue = Create3D(px, py, pz, TextureFormat.Rgba16float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
+                _albedo = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.RGBA8Unorm, TextureUsage.TextureBinding | TextureUsage.CopyDst);
+                _normal = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.RGBA8Unorm, TextureUsage.TextureBinding | TextureUsage.CopyDst);
+                _emission = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.RGBA16Float, TextureUsage.TextureBinding | TextureUsage.CopyDst);
+                _radiance = Create3D(voxels.X, voxels.Y, voxels.Z, TextureFormat.RGBA16Float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
+                Red = Create3D(px, py, pz, TextureFormat.RGBA16Float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
+                Green = Create3D(px, py, pz, TextureFormat.RGBA16Float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
+                Blue = Create3D(px, py, pz, TextureFormat.RGBA16Float, TextureUsage.TextureBinding | TextureUsage.StorageBinding);
                 if (_probes != null)
                 {
                     Api.BufferRelease(_probes);
@@ -431,7 +431,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             StorageTexture = new StorageTextureBindingLayout
             {
                 Access = StorageTextureAccess.WriteOnly,
-                Format = TextureFormat.Rgba16float,
+                Format = TextureFormat.RGBA16Float,
                 ViewDimension = TextureViewDimension.Dimension3D
             }
         };
@@ -496,9 +496,9 @@ namespace ManaGraphics.Code.Graphics.Resources
             var entryPoint = Marshal.StringToCoTaskMemUTF8("cs_main");
             try
             {
-                var wgsl = new ShaderModuleWGSLDescriptor
+                var wgsl = new ShaderSourceWGSL
                 {
-                    Chain = new ChainedStruct { SType = SType.ShaderModuleWgslDescriptor },
+                    Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL },
                     Code = (byte*)code
                 };
                 var shaderDescriptor = new ShaderModuleDescriptor { NextInChain = &wgsl.Chain };
@@ -519,7 +519,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var pipelineDescriptor = new ComputePipelineDescriptor
                 {
                     Layout = step.PipelineLayout,
-                    Compute = new ProgrammableStageDescriptor { Module = step.Shader, EntryPoint = (byte*)entryPoint }
+                    Compute = new ComputeState { Module = step.Shader, EntryPoint = (byte*)entryPoint }
                 };
                 step.Pipeline = Api.DeviceCreateComputePipeline(Device, &pipelineDescriptor);
                 if (step.Pipeline == null)
@@ -566,8 +566,8 @@ namespace ManaGraphics.Code.Graphics.Resources
         private void WriteVoxels(TextureView* view, void* data, ManaProbeVoxels voxels, int bytesPerVoxel)
         {
             var texture = (Texture*)_textures.First(entry => entry.View == (nint)view).Texture;
-            var destination = new ImageCopyTexture { Texture = texture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
-            var layout = new TextureDataLayout { Offset = 0, BytesPerRow = (uint)(voxels.X * bytesPerVoxel), RowsPerImage = (uint)voxels.Y };
+            var destination = new TexelCopyTextureInfo { Texture = texture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
+            var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = (uint)(voxels.X * bytesPerVoxel), RowsPerImage = (uint)voxels.Y };
             var size = new Extent3D { Width = (uint)voxels.X, Height = (uint)voxels.Y, DepthOrArrayLayers = (uint)voxels.Z };
             Api.QueueWriteTexture(Queue, &destination, data, (nuint)((long)voxels.X * voxels.Y * voxels.Z * bytesPerVoxel), &layout, &size);
         }

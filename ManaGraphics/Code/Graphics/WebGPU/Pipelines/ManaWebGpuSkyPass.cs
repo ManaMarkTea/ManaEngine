@@ -1,6 +1,6 @@
 using System.Numerics;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaGraphics.Code.Graphics.Renderers;
 
 namespace ManaGraphics.Code.Graphics.Pipelines

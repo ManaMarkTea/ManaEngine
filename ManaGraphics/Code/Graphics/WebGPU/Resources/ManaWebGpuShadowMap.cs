@@ -1,6 +1,6 @@
 using System.Numerics;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -74,7 +74,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                     Height = Resolution,
                     DepthOrArrayLayers = CascadeCount
                 },
-                Format = TextureFormat.Depth32float,
+                Format = TextureFormat.Depth32Float,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -87,7 +87,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             var arrayViewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Depth32float,
+                Format = TextureFormat.Depth32Float,
                 Dimension = TextureViewDimension.Dimension2DArray,
                 BaseArrayLayer = 0,
                 ArrayLayerCount = CascadeCount,
@@ -104,7 +104,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             {
                 var layerViewDescriptor = new TextureViewDescriptor
                 {
-                    Format = TextureFormat.Depth32float,
+                    Format = TextureFormat.Depth32Float,
                     Dimension = TextureViewDimension.Dimension2D,
                     BaseArrayLayer = (uint)cascade,
                     ArrayLayerCount = 1,

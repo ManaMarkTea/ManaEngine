@@ -1,5 +1,5 @@
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -82,7 +82,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             var surfaceTexture = new SurfaceTexture();
             Api.SurfaceGetCurrentTexture(_surface, &surfaceTexture);
             texture = surfaceTexture.Texture;
-            if (surfaceTexture.Status != SurfaceGetCurrentTextureStatus.Success || texture == null)
+            if (surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal || texture == null)
             {
                 if (texture != null)
                 {

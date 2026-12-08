@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaCore.Loading;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaCore.Imaging;
 
 namespace ManaGraphics.Code.Graphics.Resources
@@ -62,9 +62,9 @@ namespace ManaGraphics.Code.Graphics.Resources
                 0 => CreateCubeResource(api, device, "DummyEnvironmentMap", 16, 1),
                 1 => CreateCubeResource(api, device, "DummyIrradianceMap", 16, 1),
                 2 => CreateCubeResource(api, device, "DummyPrefilteredReflectionMap", 16, 1,
-                    TextureFormat.Rgba8Unorm,
+                    TextureFormat.RGBA8Unorm,
                     TextureUsage.TextureBinding | TextureUsage.CopyDst | TextureUsage.RenderAttachment | TextureUsage.StorageBinding, true),
-                _ => Create2DResource(api, device, "DummyBrdfLut", 16, 16, TextureFormat.RG16float)
+                _ => Create2DResource(api, device, "DummyBrdfLut", 16, 16, TextureFormat.RG16Float)
             }, resource => resource.Dispose());
             return new ManaWebGpuEnvironmentReflectionMap(gpu, source.Clone(), resources[0], resources[1], resources[2], resources[3]);
         }
@@ -113,12 +113,12 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var brdfSize = ClampTextureSize(source.BrdfLutSize, 16, 2048);
                 var environmentMap = Own(CreateCubeResource(api, device, "EnvironmentMap", environmentSize, 1));
                 var irradianceMap = Own(CreateCubeResource(api, device, "IrradianceMap", irradianceSize, 1,
-                    TextureFormat.Rgba8Unorm,
+                    TextureFormat.RGBA8Unorm,
                     TextureUsage.TextureBinding | TextureUsage.CopyDst | TextureUsage.StorageBinding, true));
                 var prefilteredReflectionMap = Own(CreateCubeResource(api, device, "PrefilteredReflectionMap",
-                    prefilterSize, CalculateMipCount(prefilterSize), TextureFormat.Rgba8Unorm,
+                    prefilterSize, CalculateMipCount(prefilterSize), TextureFormat.RGBA8Unorm,
                     TextureUsage.TextureBinding | TextureUsage.CopyDst | TextureUsage.RenderAttachment | TextureUsage.StorageBinding, true));
-                var brdfLut = Own(Create2DResource(api, device, "BrdfLut", brdfSize, brdfSize, TextureFormat.RG16float));
+                var brdfLut = Own(Create2DResource(api, device, "BrdfLut", brdfSize, brdfSize, TextureFormat.RG16Float));
                 if (data.Photo != null)
                 {
                     Upload(api, queue, environmentMap.Texture, data.Photo);
@@ -148,8 +148,8 @@ namespace ManaGraphics.Code.Graphics.Resources
         {
             fixed (byte* pixels = data.Pixels)
             {
-                var destination = new ImageCopyTexture { Texture = texture, Aspect = TextureAspect.All };
-                var layout = new TextureDataLayout { BytesPerRow = data.BytesPerRow, RowsPerImage = (uint)data.Height };
+                var destination = new TexelCopyTextureInfo { Texture = texture, Aspect = TextureAspect.All };
+                var layout = new TexelCopyBufferLayout { BytesPerRow = data.BytesPerRow, RowsPerImage = (uint)data.Height };
                 var extent = new Extent3D { Width = (uint)data.Width, Height = (uint)data.Height, DepthOrArrayLayers = (uint)data.Layers };
                 api.QueueWriteTexture(queue, &destination, pixels, (nuint)data.Pixels.Length, &layout, &extent);
             }
@@ -169,7 +169,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             string name,
             int size,
             int mipCount,
-            TextureFormat format = TextureFormat.Rgba8UnormSrgb,
+            TextureFormat format = TextureFormat.RGBA8UnormSrgb,
             TextureUsage usage = TextureUsage.TextureBinding | TextureUsage.CopyDst | TextureUsage.CopySrc | TextureUsage.RenderAttachment,
             bool createStorageViews = false)
         {
@@ -300,7 +300,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             string name,
             int width,
             int height,
-            TextureFormat format = TextureFormat.Rgba8Unorm)
+            TextureFormat format = TextureFormat.RGBA8Unorm)
         {
             var descriptor = new TextureDescriptor
             {

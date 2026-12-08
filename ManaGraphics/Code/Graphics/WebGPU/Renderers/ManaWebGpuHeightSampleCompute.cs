@@ -2,8 +2,8 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaCore.Diagnostics;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 using ManaGraphics.Code.Graphics.Resources;
 
 namespace ManaGraphics.Code.Graphics.Renderers
@@ -372,9 +372,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
             nint sourcePointer = Marshal.StringToCoTaskMemUTF8(source);
             try
             {
-                var wgslDescriptor = new ShaderModuleWGSLDescriptor
+                var wgslDescriptor = new ShaderSourceWGSL
                 {
-                    Chain = new ChainedStruct { SType = SType.ShaderModuleWgslDescriptor },
+                    Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL },
                     Code = (byte*)sourcePointer
                 };
                 var shaderDescriptor = new ShaderModuleDescriptor { NextInChain = &wgslDescriptor.Chain };
@@ -432,7 +432,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 var descriptor = new ComputePipelineDescriptor
                 {
                     Layout = _pipelineLayout,
-                    Compute = new ProgrammableStageDescriptor { Module = _shaderModule, EntryPoint = (byte*)entryPoint }
+                    Compute = new ComputeState { Module = _shaderModule, EntryPoint = (byte*)entryPoint }
                 };
                 var pipeline = Api.DeviceCreateComputePipeline(Device, &descriptor);
                 if (pipeline == null)

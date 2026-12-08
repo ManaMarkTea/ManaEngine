@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 using ManaGraphics.Code.Graphics.Resources;
 
 namespace ManaGraphics.Code.Graphics.Renderers
@@ -286,11 +286,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             try
             {
-                var wgslDescriptor = new ShaderModuleWGSLDescriptor
+                var wgslDescriptor = new ShaderSourceWGSL
                 {
                     Chain = new ChainedStruct
                     {
-                        SType = SType.ShaderModuleWgslDescriptor
+                        SType = SType.ShaderSourceWGSL
                     },
                     Code = (byte*)sourcePointer
                 };
@@ -345,7 +345,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 StorageTexture = new StorageTextureBindingLayout
                 {
                     Access = StorageTextureAccess.WriteOnly,
-                    Format = TextureFormat.Rgba8Unorm,
+                    Format = TextureFormat.RGBA8Unorm,
                     ViewDimension = TextureViewDimension.Dimension2DArray
                 }
             };
@@ -407,7 +407,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 var descriptor = new ComputePipelineDescriptor
                 {
                     Layout = _pipelineLayout,
-                    Compute = new ProgrammableStageDescriptor
+                    Compute = new ComputeState
                     {
                         Module = _shaderModule,
                         EntryPoint = (byte*)entryPoint

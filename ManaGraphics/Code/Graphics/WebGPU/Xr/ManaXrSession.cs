@@ -7,7 +7,7 @@ using Silk.NET.Core;
 using Silk.NET.Core.Native;
 using Silk.NET.Maths;
 using Silk.NET.OpenXR;
-using Gpu = Silk.NET.WebGPU;
+using Gpu = ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Xr
 {
@@ -378,13 +378,13 @@ namespace ManaGraphics.Code.Graphics.Xr
         {
             switch (format)
             {
-                case Gpu.TextureFormat.Bgra8UnormSrgb:
+                case Gpu.TextureFormat.BGRA8UnormSrgb:
                     return 50;
-                case Gpu.TextureFormat.Rgba8UnormSrgb:
+                case Gpu.TextureFormat.RGBA8UnormSrgb:
                     return 43;
-                case Gpu.TextureFormat.Bgra8Unorm:
+                case Gpu.TextureFormat.BGRA8Unorm:
                     return 44;
-                case Gpu.TextureFormat.Rgba8Unorm:
+                case Gpu.TextureFormat.RGBA8Unorm:
                     return 37;
                 default:
                     return 0;

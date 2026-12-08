@@ -1,6 +1,6 @@
 #if !MANA_BROWSER
 using ManaCore.Graphics;
-using Silk.NET.WebGPU.Extensions.WGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics
 {
@@ -33,17 +33,17 @@ namespace ManaGraphics.Code.Graphics
 
         private IReadOnlyDictionary<string, long>? ReadResourceCounts()
         {
-            if (_retracted || _native.NativeExtension is not { } extension || _native.Instance == null)
+            if (_retracted || _native.Instance == null)
             {
                 return null;
             }
 
             var report = new GlobalReport();
-            extension.GenerateReport(_native.Instance, &report);
+            WgpuNative.GenerateReport(_native.Instance, &report);
 
             var counts = new Dictionary<string, long>();
-            // Only the backend actually in use has anything in it; summing them all keeps that from mattering.
-            foreach (var hub in new[] { report.Vulkan, report.Metal, report.Dx12, report.Gl })
+            // One hub for every backend since wgpu 0.20.
+            var hub = report.Hub;
             {
                 Add(counts, "adapters", hub.Adapters);
                 Add(counts, "devices", hub.Devices);

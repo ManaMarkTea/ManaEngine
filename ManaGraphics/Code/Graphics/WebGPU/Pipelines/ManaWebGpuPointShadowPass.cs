@@ -2,7 +2,7 @@ using System.Numerics;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Graphics.Renderers;
 using ManaGraphics.Code.Graphics.Resources;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Pipelines
 {
@@ -23,7 +23,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             : base(gpu)
         {
             _map = map;
-            _drawer = new ManaWebGpuDepthOnlyDrawer(gpu, bindings, ManaWebGpuPointShadowMap.LayerCount, TextureFormat.Depth32float, bias: true, "point shadow");
+            _drawer = new ManaWebGpuDepthOnlyDrawer(gpu, bindings, ManaWebGpuPointShadowMap.LayerCount, TextureFormat.Depth32Float, bias: true, "point shadow");
         }
 
         public override string ProfileName => "GPU: Point Shadows";

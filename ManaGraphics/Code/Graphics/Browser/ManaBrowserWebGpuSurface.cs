@@ -1,15 +1,15 @@
 #if MANA_BROWSER
 using System.Text;
 using ManaGraphics.Code.Graphics.Browser;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Windowing;
 
 namespace ManaGraphics.Code.Graphics.Browser
 {
-    // Desktop's WebGPUSurface.CreateWebGPUSurface (Silk.NET.WebGPU.Extensions.WGPU) pulls a
+    // Desktop's WebGPUSurface.CreateWebGPUSurface (ManaGraphics.Code.Graphics.Bindings.Extensions.WGPU) pulls a
     // native platform window handle (HWND/NSWindow/X11) that doesn't exist for a browser canvas.
     // This is the browser equivalent -- a WGPUSurfaceDescriptorFromCanvasHtmlSelector chained
-    // struct passed to wgpuInstanceCreateSurface -- exercised through Silk.NET.WebGPU in the
+    // struct passed to wgpuInstanceCreateSurface -- exercised through ManaGraphics.Code.Graphics.Bindings in the
     // live browser renderer.
     public static unsafe class ManaBrowserWebGpuSurface
     {

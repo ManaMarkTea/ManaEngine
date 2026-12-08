@@ -1,8 +1,7 @@
 #if !MANA_BROWSER
 using ManaUI;
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
-using Silk.NET.WebGPU.Extensions.WGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Windowing;
 
 namespace ManaGraphics.Code.Graphics.Renderers
@@ -31,12 +30,12 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _closed = closed;
             try
             {
-                _surface = WebGPUSurface.CreateWebGPUSurface(window, api, instance);
+                _surface = ManaWebGpuSurfaceSource.Create(window, api, instance);
                 if (_surface == null)
                 {
                     throw new InvalidOperationException("Unable to create the panel surface.");
                 }
-                _format = api.SurfaceGetPreferredFormat(_surface, adapter);
+                _format = ManaWebGpuSurfaceSource.PreferredFormat(api, _surface, adapter);
                 SurfaceCapabilities capabilities = default;
                 api.SurfaceGetCapabilities(_surface, adapter, &capabilities);
                 try
@@ -100,7 +99,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 Api.SurfaceGetCurrentTexture(_surface, &texture);
             }
-            if (texture.Status != SurfaceGetCurrentTextureStatus.Success || texture.Texture == null)
+            if (texture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal || texture.Texture == null)
             {
                 if (texture.Texture != null)
                 {

@@ -1,13 +1,13 @@
 #if !MANA_BROWSER
 using System.Runtime.InteropServices;
-using Silk.NET.Core.Contexts;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Xr
 {
     /// <summary>
-    /// wgpu-native with ManaRenderer's OpenXR exports (<c>Tools/Native/build-wgpu-xr.ps1</c>): the raw Vulkan handles a
-    /// session is made with, and textures over the runtime's swapchain images. Loaded in place of Silk's copy only for VR.
+    /// ManaRenderer's own exports in the Windows wgpu-native (<c>Tools/Native/WgpuXr/mana_xr.rs</c>): the raw Vulkan
+    /// handles an OpenXR session is made with, and textures over the runtime's swapchain images. Absent (null) where the
+    /// app runs on wgpu-native's stock build -- macOS, Linux, phones -- and there is no PC VR.
     /// </summary>
     internal sealed unsafe class ManaXrNative
     {
@@ -25,45 +25,26 @@ namespace ManaGraphics.Code.Graphics.Xr
         private readonly delegate* unmanaged[Cdecl]<Device*, VulkanHandles*, uint> _getVulkanHandles;
         private readonly delegate* unmanaged[Cdecl]<Device*, ulong, TextureDescriptor*, Texture*> _textureFromImage;
 
-        private ManaXrNative(string path, nint library)
+        private ManaXrNative(nint getVulkanHandles, nint textureFromImage)
         {
-            Path = path;
-            _getVulkanHandles = (delegate* unmanaged[Cdecl]<Device*, VulkanHandles*, uint>)NativeLibrary.GetExport(library, "wgpuManaDeviceGetVulkanHandles");
-            _textureFromImage = (delegate* unmanaged[Cdecl]<Device*, ulong, TextureDescriptor*, Texture*>)NativeLibrary.GetExport(library, "wgpuManaDeviceCreateTextureFromVulkanImage");
+            _getVulkanHandles = (delegate* unmanaged[Cdecl]<Device*, VulkanHandles*, uint>)getVulkanHandles;
+            _textureFromImage = (delegate* unmanaged[Cdecl]<Device*, ulong, TextureDescriptor*, Texture*>)textureFromImage;
         }
 
-        public string Path { get; }
-
-        /// <summary>MANA_WGPU_XR_DLL, else where the build script leaves it.</summary>
-        public static string DefaultPath
+        /// <summary>The exports, or null when the wgpu-native beside the app does not have them.</summary>
+        public static ManaXrNative? TryLoad()
         {
-            get
+            var path = Path.Combine(AppContext.BaseDirectory, WebGPU.ManaLibraryName);
+            if (!File.Exists(path) || !NativeLibrary.TryLoad(path, out var library))
             {
-                var overridePath = Environment.GetEnvironmentVariable("MANA_WGPU_XR_DLL");
-                if (!string.IsNullOrWhiteSpace(overridePath))
-                {
-                    return overridePath;
-                }
-                return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "ManaRenderer", "wgpu-native-xr-33133da4", "wgpu_native.dll");
+                return null;
             }
-        }
-
-        public static ManaXrNative Load()
-        {
-            var path = DefaultPath;
-            if (!File.Exists(path))
+            if (!NativeLibrary.TryGetExport(library, "wgpuManaDeviceGetVulkanHandles", out var getVulkanHandles) ||
+                !NativeLibrary.TryGetExport(library, "wgpuManaDeviceCreateTextureFromVulkanImage", out var textureFromImage))
             {
-                throw new FileNotFoundException(
-                    $"VR needs wgpu-native built with the OpenXR exports, which is not at {path}. Build it once with ./Tools/Native/build-wgpu-xr.ps1.", path);
+                return null;
             }
-            return new ManaXrNative(path, NativeLibrary.Load(path));
-        }
-
-        /// <summary>The WebGPU API over this copy, so the device is one these exports can see into.</summary>
-        public WebGPU CreateApi()
-        {
-            return new WebGPU(new DefaultNativeContext(Path));
+            return new ManaXrNative(getVulkanHandles, textureFromImage);
         }
 
         public bool TryGetVulkanHandles(Device* device, out VulkanHandles handles)

@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {
@@ -127,7 +127,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             Table("Smaa.SearchTex.bin", 64, 16, TextureFormat.R8Unorm, 1, out _search, out _searchView);
 
             _edgesPipeline = Pipeline("fs_edges", TextureFormat.RG8Unorm);
-            _weightsPipeline = Pipeline("fs_weights", TextureFormat.Rgba8Unorm);
+            _weightsPipeline = Pipeline("fs_weights", TextureFormat.RGBA8Unorm);
             _presentPipeline = Pipeline("fs_present", _surfaceFormat);
             if (_sampler == null || _params == null || _edgesPipeline == null || _weightsPipeline == null || _presentPipeline == null)
             {
@@ -156,8 +156,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 throw new InvalidOperationException($"Failed to create the SMAA table '{resource}'.");
             }
-            var destination = new ImageCopyTexture { Texture = texture, MipLevel = 0, Aspect = TextureAspect.All };
-            var layout = new TextureDataLayout { Offset = 0, BytesPerRow = width * bytesPerPixel, RowsPerImage = height };
+            var destination = new TexelCopyTextureInfo { Texture = texture, MipLevel = 0, Aspect = TextureAspect.All };
+            var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = width * bytesPerPixel, RowsPerImage = height };
             var extent = new Extent3D { Width = width, Height = height, DepthOrArrayLayers = 1 };
             fixed (byte* data = bytes)
             {
@@ -180,7 +180,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 {
                     Layout = null,
                     Vertex = new VertexState { Module = _shader, EntryPoint = (byte*)vertex },
-                    Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.Ccw, CullMode = CullMode.None },
+                    Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = CullMode.None },
                     Multisample = new MultisampleState { Count = 1, Mask = uint.MaxValue },
                     Fragment = &fragment
                 };
@@ -201,7 +201,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _outlineMask = outlineMask;
             Target(_surfaceFormat, out _color, out _colorView);
             Target(TextureFormat.RG8Unorm, out _edges, out _edgesView);
-            Target(TextureFormat.Rgba8Unorm, out _blend, out _blendView);
+            Target(TextureFormat.RGBA8Unorm, out _blend, out _blendView);
 
             _edgesGroup = Group(_edgesPipeline, [(2, (nint)_colorView)]);
             _weightsGroup = Group(_weightsPipeline, [(3, (nint)_edgesView), (4, (nint)_areaView), (5, (nint)_searchView)]);

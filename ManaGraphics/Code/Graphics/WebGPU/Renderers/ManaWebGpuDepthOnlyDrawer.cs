@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Graphics.Pipelines;
 using ManaGraphics.Code.Graphics.Resources;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {
@@ -173,7 +173,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 var depthStencilState = new DepthStencilState
                 {
                     Format = _format,
-                    DepthWriteEnabled = true,
+                    DepthWriteEnabled = OptionalBool.True,
                     DepthCompare = CompareFunction.Less,
                     StencilFront = keep,
                     StencilBack = keep,
@@ -195,7 +195,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     {
                         Topology = PrimitiveTopology.TriangleList,
                         StripIndexFormat = IndexFormat.Undefined,
-                        FrontFace = FrontFace.Ccw,
+                        FrontFace = FrontFace.CCW,
                         CullMode = CullMode.None
                     },
                     Multisample = new MultisampleState { Count = 1, Mask = uint.MaxValue },

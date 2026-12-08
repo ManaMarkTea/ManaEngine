@@ -5,7 +5,7 @@ using ManaGraphics.Code.Graphics.Pipelines;
 using ManaGraphics.Code.Graphics.Pipelines.Overlays;
 using ManaGraphics.Code.Graphics.Resources;
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {

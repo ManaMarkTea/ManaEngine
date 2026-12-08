@@ -47,7 +47,7 @@ public static class DesktopWindowSmoke
             main.DoEvents();
             main.DoUpdate();
             host.Render(1.0 / 60);
-            gpu.ClearFrame(new Silk.NET.WebGPU.Color { R = 0.05, G = 0.06, B = 0.07, A = 1 });
+            gpu.ClearFrame(new ManaGraphics.Code.Graphics.Bindings.Color { R = 0.05, G = 0.06, B = 0.07, A = 1 });
         }
         void Require(bool ok, string description)
         {

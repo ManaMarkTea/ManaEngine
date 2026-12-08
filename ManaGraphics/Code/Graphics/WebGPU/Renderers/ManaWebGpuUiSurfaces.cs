@@ -1,5 +1,5 @@
 using ManaUI;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {
@@ -20,7 +20,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         }
 
         // sRGB like the image atlas, so the PNG-style bytes a host hands over are decoded once, not twice.
-        private const TextureFormat SurfaceFormat = TextureFormat.Rgba8UnormSrgb;
+        private const TextureFormat SurfaceFormat = TextureFormat.RGBA8UnormSrgb;
 
         private readonly ManaWebGpuUiCompositor _ui;
         private readonly Dictionary<int, Entry> _entries = new();
@@ -115,14 +115,14 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
         private void Upload(Entry entry, ManaUiSurface surface)
         {
-            var destination = new ImageCopyTexture
+            var destination = new TexelCopyTextureInfo
             {
                 Texture = entry.Texture,
                 MipLevel = 0,
                 Origin = new Origin3D { X = 0, Y = 0, Z = 0 },
                 Aspect = TextureAspect.All
             };
-            var layout = new TextureDataLayout
+            var layout = new TexelCopyBufferLayout
             {
                 Offset = 0,
                 BytesPerRow = (uint)(surface.Width * 4),

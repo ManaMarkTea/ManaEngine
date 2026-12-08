@@ -2,9 +2,8 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 #if !MANA_BROWSER
-using Silk.NET.WebGPU.Extensions.WGPU;
 #endif
 
 namespace ManaGraphics.Code.Graphics.Renderers
@@ -12,7 +11,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
     internal unsafe sealed class ManaWebGpuHdrPostProcessor : ManaWebGpuDeviceObject
     {
         private readonly TextureFormat _surfaceFormat;
-        private readonly TextureFormat _sceneFormat = TextureFormat.Rgba16float;
+        private readonly TextureFormat _sceneFormat = TextureFormat.RGBA16Float;
         private readonly ShaderModule* _shaderModule;
         private readonly Sampler* _sampler;
 
@@ -261,7 +260,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
 
             var outlineMaskDescriptor = textureDescriptor;
-            outlineMaskDescriptor.Format = TextureFormat.Rgba8Unorm;
+            outlineMaskDescriptor.Format = TextureFormat.RGBA8Unorm;
             _outlineMaskTexture = Api.DeviceCreateTexture(Device, &outlineMaskDescriptor);
             if (_outlineMaskTexture == null)
             {
@@ -269,7 +268,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
 
             var outlineMaskViewDescriptor = viewDescriptor;
-            outlineMaskViewDescriptor.Format = TextureFormat.Rgba8Unorm;
+            outlineMaskViewDescriptor.Format = TextureFormat.RGBA8Unorm;
             _outlineMaskView = Api.TextureCreateView(_outlineMaskTexture, &outlineMaskViewDescriptor);
             if (_outlineMaskView == null)
             {
@@ -483,11 +482,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             try
             {
-                var wgslDescriptor = new ShaderModuleWGSLDescriptor
+                var wgslDescriptor = new ShaderSourceWGSL
                 {
                     Chain = new ChainedStruct
                     {
-                        SType = SType.ShaderModuleWgslDescriptor
+                        SType = SType.ShaderSourceWGSL
                     },
                     Code = (byte*)sourcePointer
                 };
@@ -567,7 +566,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     {
                         Topology = PrimitiveTopology.TriangleList,
                         StripIndexFormat = IndexFormat.Undefined,
-                        FrontFace = FrontFace.Ccw,
+                        FrontFace = FrontFace.CCW,
                         CullMode = CullMode.None
                     },
                     Multisample = new MultisampleState

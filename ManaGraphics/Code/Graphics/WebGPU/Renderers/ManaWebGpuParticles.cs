@@ -1,8 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
-using GpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using GpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Renderers;
 
@@ -132,7 +132,7 @@ internal unsafe sealed class ManaWebGpuParticles : ManaWebGpuDeviceObject
         ShaderModule* shader = null;
         try
         {
-            var wgsl = new ShaderModuleWGSLDescriptor { Chain = new ChainedStruct { SType = SType.ShaderModuleWgslDescriptor }, Code = (byte*)source };
+            var wgsl = new ShaderSourceWGSL { Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL }, Code = (byte*)source };
             var shaderDescriptor = new ShaderModuleDescriptor { NextInChain = &wgsl.Chain };
             shader = Api.DeviceCreateShaderModule(Device, &shaderDescriptor);
             if (shader == null) throw new InvalidOperationException("Cannot create GPU particle shader.");
@@ -144,13 +144,13 @@ internal unsafe sealed class ManaWebGpuParticles : ManaWebGpuDeviceObject
             var target = new ColorTargetState { Format = colorFormat, Blend = &blend, WriteMask = ColorWriteMask.All };
             var fragment = new FragmentState { Module = shader, EntryPoint = (byte*)fragmentEntry, TargetCount = 1, Targets = &target };
             var stencil = new StencilFaceState { Compare = CompareFunction.Always, FailOp = StencilOperation.Keep, DepthFailOp = StencilOperation.Keep, PassOp = StencilOperation.Keep };
-            var depth = new DepthStencilState { Format = depthFormat, DepthWriteEnabled = false, DepthCompare = CompareFunction.LessEqual, StencilFront = stencil, StencilBack = stencil };
+            var depth = new DepthStencilState { Format = depthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.LessEqual, StencilFront = stencil, StencilBack = stencil };
             var descriptor = new RenderPipelineDescriptor
             {
                 Layout = _pipelineLayout,
                 Vertex = new VertexState { Module = shader, EntryPoint = (byte*)vertexEntry },
                 Fragment = &fragment, DepthStencil = &depth,
-                Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.Ccw, CullMode = CullMode.None },
+                Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = CullMode.None },
                 Multisample = new MultisampleState { Count = SampleCount, Mask = uint.MaxValue }
             };
             _pipeline = Api.DeviceCreateRenderPipeline(Device, &descriptor);

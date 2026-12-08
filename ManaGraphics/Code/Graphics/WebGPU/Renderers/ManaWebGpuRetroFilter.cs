@@ -1,8 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaCore.Graphics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {
@@ -118,7 +118,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 {
                     Layout = null,
                     Vertex = new VertexState { Module = _shader, EntryPoint = (byte*)vertex },
-                    Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.Ccw, CullMode = CullMode.None },
+                    Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = CullMode.None },
                     Multisample = new MultisampleState { Count = 1, Mask = uint.MaxValue },
                     Fragment = &fragment
                 };

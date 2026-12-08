@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Graphics.Renderers;
 using ManaGraphics.Code.Graphics.Resources;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Pipelines
 {
@@ -72,7 +72,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             : base(gpu)
         {
             _bindings = bindings;
-            _drawer = new ManaWebGpuDepthOnlyDrawer(gpu, bindings, 1, TextureFormat.Depth32float, bias: false, "ao depth");
+            _drawer = new ManaWebGpuDepthOnlyDrawer(gpu, bindings, 1, TextureFormat.Depth32Float, bias: false, "ao depth");
             try
             {
                 var descriptor = new BufferDescriptor { Usage = BufferUsage.Uniform | BufferUsage.CopyDst, Size = (ulong)sizeof(Params) };
@@ -155,8 +155,8 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             Dispatch(frame.Encoder, _temporalPipeline, _temporalGroup, halfWidth, halfHeight);
 
             // This frame becomes the next one's history.
-            var source = new ImageCopyTexture { Texture = _final, MipLevel = 0, Aspect = TextureAspect.All };
-            var target = new ImageCopyTexture { Texture = _history, MipLevel = 0, Aspect = TextureAspect.All };
+            var source = new TexelCopyTextureInfo { Texture = _final, MipLevel = 0, Aspect = TextureAspect.All };
+            var target = new TexelCopyTextureInfo { Texture = _history, MipLevel = 0, Aspect = TextureAspect.All };
             var extent = new Extent3D { Width = halfWidth, Height = halfHeight, DepthOrArrayLayers = 1 };
             Api.CommandEncoderCopyTextureToTexture(frame.Encoder, &source, &target, &extent);
             _previousViewProjection = _view[0];
@@ -188,12 +188,12 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             _height = height;
             var halfWidth = (width + 1) / 2;
             var halfHeight = (height + 1) / 2;
-            Create(width, height, TextureFormat.Depth32float, TextureUsage.RenderAttachment | TextureUsage.TextureBinding, TextureAspect.DepthOnly, out _depth, out _depthView);
-            Create(halfWidth, halfHeight, TextureFormat.Rgba8Unorm, TextureUsage.StorageBinding | TextureUsage.TextureBinding, TextureAspect.All, out _raw, out _rawView);
-            Create(halfWidth, halfHeight, TextureFormat.Rgba8Unorm, TextureUsage.StorageBinding | TextureUsage.TextureBinding, TextureAspect.All, out _blurred, out _blurredView);
+            Create(width, height, TextureFormat.Depth32Float, TextureUsage.RenderAttachment | TextureUsage.TextureBinding, TextureAspect.DepthOnly, out _depth, out _depthView);
+            Create(halfWidth, halfHeight, TextureFormat.RGBA8Unorm, TextureUsage.StorageBinding | TextureUsage.TextureBinding, TextureAspect.All, out _raw, out _rawView);
+            Create(halfWidth, halfHeight, TextureFormat.RGBA8Unorm, TextureUsage.StorageBinding | TextureUsage.TextureBinding, TextureAspect.All, out _blurred, out _blurredView);
             // Half floats: g carries each pixel's distance from the camera, for the next frame's same-surface test.
-            Create(halfWidth, halfHeight, TextureFormat.Rgba16float, TextureUsage.StorageBinding | TextureUsage.TextureBinding | TextureUsage.CopySrc, TextureAspect.All, out _final, out _finalView);
-            Create(halfWidth, halfHeight, TextureFormat.Rgba16float, TextureUsage.TextureBinding | TextureUsage.CopyDst, TextureAspect.All, out _history, out _historyView);
+            Create(halfWidth, halfHeight, TextureFormat.RGBA16Float, TextureUsage.StorageBinding | TextureUsage.TextureBinding | TextureUsage.CopySrc, TextureAspect.All, out _final, out _finalView);
+            Create(halfWidth, halfHeight, TextureFormat.RGBA16Float, TextureUsage.TextureBinding | TextureUsage.CopyDst, TextureAspect.All, out _history, out _historyView);
             _historyValid = false;
 
             var ao = stackalloc BindGroupEntry[3];
@@ -288,7 +288,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             var ao = stackalloc BindGroupLayoutEntry[3];
             ao[0] = uniform;
             ao[1] = depth;
-            ao[2] = Storage(2, TextureFormat.Rgba8Unorm);
+            ao[2] = Storage(2, TextureFormat.RGBA8Unorm);
             var aoDescriptor = new BindGroupLayoutDescriptor { EntryCount = 3, Entries = ao };
             _aoLayout = Api.DeviceCreateBindGroupLayout(Device, &aoDescriptor);
 
@@ -301,7 +301,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 Visibility = ShaderStage.Compute,
                 Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.Dimension2D }
             };
-            blur[3] = Storage(3, TextureFormat.Rgba8Unorm);
+            blur[3] = Storage(3, TextureFormat.RGBA8Unorm);
             var blurDescriptor = new BindGroupLayoutDescriptor { EntryCount = 4, Entries = blur };
             _blurLayout = Api.DeviceCreateBindGroupLayout(Device, &blurDescriptor);
 
@@ -316,7 +316,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 Visibility = ShaderStage.Compute,
                 Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering }
             };
-            temporal[5] = Storage(5, TextureFormat.Rgba16float);
+            temporal[5] = Storage(5, TextureFormat.RGBA16Float);
             var temporalDescriptor = new BindGroupLayoutDescriptor { EntryCount = 6, Entries = temporal };
             _temporalLayout = Api.DeviceCreateBindGroupLayout(Device, &temporalDescriptor);
 
@@ -349,7 +349,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 var descriptor = new ComputePipelineDescriptor
                 {
                     Layout = pipelineLayout,
-                    Compute = new ProgrammableStageDescriptor { Module = module, EntryPoint = (byte*)entryPoint }
+                    Compute = new ComputeState { Module = module, EntryPoint = (byte*)entryPoint }
                 };
                 pipeline = Api.DeviceCreateComputePipeline(Device, &descriptor);
                 if (pipeline == null)

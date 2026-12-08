@@ -7,7 +7,7 @@ using Silk.NET.Core.Contexts;
 namespace ManaGraphics.Code.Graphics.Browser
 {
     // Maps Silk.NET's wgpu* names to the mana_wgpu* shims in mana_webgpu.c, since browser-wasm has no native
-    // library to load. Keep the map in sync with Silk.NET.WebGPU.
+    // library to load. Keep the map in sync with ManaGraphics.Code.Graphics.Bindings.
     public sealed partial class ManaBrowserWebGpuNativeContext : INativeContext
     {
         private static readonly Dictionary<string, string> ShimNames = new()

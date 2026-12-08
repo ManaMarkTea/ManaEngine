@@ -1,7 +1,7 @@
 using System.Numerics;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaGraphics.Code.Graphics.Renderers;
 using ManaGraphics.Code.Graphics.Resources;
 
@@ -124,7 +124,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             try
             {
                 _skybox!.Draw(
-                    renderPass, TextureFormat.Rgba8UnormSrgb, frame.Bindings.ClampSampler, unusedView, camera, camera.Projection,
+                    renderPass, TextureFormat.RGBA8UnormSrgb, frame.Bindings.ClampSampler, unusedView, camera, camera.Projection,
                     sky.TowardSun, sky, ManaSky.Seconds, face);
                 Api.RenderPassEncoderEnd(renderPass);
             }
@@ -309,7 +309,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             }
 
             _captureShader = Gpu.CreateShaderModule("scene_capture.wgsl");
-            _capturePipeline = ManaWebGpuMeshPipeline.Create(Gpu, _captureShader, TextureFormat.Rgba8UnormSrgb, bindings.SceneCaptureLayout, "SceneCapture");
+            _capturePipeline = ManaWebGpuMeshPipeline.Create(Gpu, _captureShader, TextureFormat.RGBA8UnormSrgb, bindings.SceneCaptureLayout, "SceneCapture");
             ManaConsole.WriteDiagnostic("WebGPU scene capture pipeline created successfully.");
             return _capturePipeline;
         }

@@ -4,8 +4,8 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaGraphics.Code.Diagnostics;
 using ManaUI;
-using Silk.NET.WebGPU;
-using Buffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using Buffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Renderers
 {
@@ -217,7 +217,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = (uint)width, Height = (uint)height, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -226,7 +226,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             var viewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 Dimension = TextureViewDimension.Dimension2D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,
@@ -267,7 +267,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 return;
             }
 
-            var destination = new ImageCopyTexture
+            var destination = new TexelCopyTextureInfo
             {
                 Texture = _imageTexture,
                 MipLevel = 0,
@@ -275,7 +275,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Aspect = TextureAspect.All
             };
 
-            var layout = new TextureDataLayout
+            var layout = new TexelCopyBufferLayout
             {
                 Offset = 0,
                 BytesPerRow = (uint)(atlas.Width * 4),
@@ -313,7 +313,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 return;
             }
 
-            var destination = new ImageCopyTexture
+            var destination = new TexelCopyTextureInfo
             {
                 Texture = _glyphTexture,
                 MipLevel = 0,
@@ -321,7 +321,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Aspect = TextureAspect.All
             };
 
-            var layout = new TextureDataLayout
+            var layout = new TexelCopyBufferLayout
             {
                 Offset = 0,
                 BytesPerRow = (uint)atlas.Width,
@@ -403,9 +403,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             try
             {
-                var wgslDescriptor = new ShaderModuleWGSLDescriptor
+                var wgslDescriptor = new ShaderSourceWGSL
                 {
-                    Chain = new ChainedStruct { SType = SType.ShaderModuleWgslDescriptor },
+                    Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL },
                     Code = (byte*)sourcePointer
                 };
 
@@ -634,7 +634,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     {
                         Topology = PrimitiveTopology.TriangleStrip,
                         StripIndexFormat = IndexFormat.Undefined,
-                        FrontFace = FrontFace.Ccw,
+                        FrontFace = FrontFace.CCW,
                         CullMode = CullMode.None
                     },
                     Multisample = new MultisampleState
@@ -698,7 +698,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = 1, Height = 1, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -707,7 +707,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             var viewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 Dimension = TextureViewDimension.Dimension2D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,
@@ -717,14 +717,14 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _imageTextureView = Api.TextureCreateView(_imageTexture, &viewDescriptor);
 
             var white = stackalloc byte[4] { 255, 255, 255, 255 };
-            var destination = new ImageCopyTexture
+            var destination = new TexelCopyTextureInfo
             {
                 Texture = _imageTexture,
                 MipLevel = 0,
                 Origin = new Origin3D(),
                 Aspect = TextureAspect.All
             };
-            var layout = new TextureDataLayout { Offset = 0, BytesPerRow = 4, RowsPerImage = 1 };
+            var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = 4, RowsPerImage = 1 };
             var extent = new Extent3D { Width = 1, Height = 1, DepthOrArrayLayers = 1 };
 
             Api.QueueWriteTexture(Queue, &destination, white, 4, &layout, &extent);

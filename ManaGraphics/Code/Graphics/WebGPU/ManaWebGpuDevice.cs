@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 #if MANA_BROWSER
 using ManaGraphics.Code.Graphics.Browser;
 #endif
@@ -94,11 +94,11 @@ namespace ManaGraphics.Code.Graphics
 
             try
             {
-                var wgslDescriptor = new ShaderModuleWGSLDescriptor
+                var wgslDescriptor = new ShaderSourceWGSL
                 {
                     Chain = new ChainedStruct
                     {
-                        SType = SType.ShaderModuleWgslDescriptor
+                        SType = SType.ShaderSourceWGSL
                     },
                     Code = (byte*)sourcePointer
                 };

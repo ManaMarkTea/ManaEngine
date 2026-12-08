@@ -2,8 +2,8 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 using ManaCore.Imaging;
 
 namespace ManaGraphics.Code.Graphics.Renderers
@@ -291,7 +291,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 var depthStencilState = new DepthStencilState
                 {
                     Format = _depthFormat ?? TextureFormat.Depth24Plus,
-                    DepthWriteEnabled = false,
+                    DepthWriteEnabled = OptionalBool.False,
                     // At the far plane: drawn after opaque geometry, it shades only the pixels nothing covers.
                     DepthCompare = CompareFunction.LessEqual,
                     StencilFront = new StencilFaceState
@@ -325,7 +325,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     {
                         Topology = PrimitiveTopology.TriangleList,
                         StripIndexFormat = IndexFormat.Undefined,
-                        FrontFace = FrontFace.Ccw,
+                        FrontFace = FrontFace.CCW,
                         CullMode = CullMode.None
                     },
                     Multisample = new MultisampleState { Count = sampleCount, Mask = uint.MaxValue },
@@ -421,7 +421,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = width, Height = height, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -433,15 +433,15 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             fixed (byte* pixelPointer = pixels)
             {
-                var destination = new ImageCopyTexture { Texture = _moonTexture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
-                var dataLayout = new TextureDataLayout { Offset = 0, BytesPerRow = width * 4, RowsPerImage = height };
+                var destination = new TexelCopyTextureInfo { Texture = _moonTexture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
+                var dataLayout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = width * 4, RowsPerImage = height };
                 var writeSize = new Extent3D { Width = width, Height = height, DepthOrArrayLayers = 1 };
                 Api.QueueWriteTexture(Queue, &destination, pixelPointer, (nuint)pixels.Length, &dataLayout, &writeSize);
             }
 
             var viewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 Dimension = TextureViewDimension.Dimension2D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,
@@ -461,11 +461,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             try
             {
-                var wgslDescriptor = new ShaderModuleWGSLDescriptor
+                var wgslDescriptor = new ShaderSourceWGSL
                 {
                     Chain = new ChainedStruct
                     {
-                        SType = SType.ShaderModuleWgslDescriptor
+                        SType = SType.ShaderSourceWGSL
                     },
                     Code = (byte*)sourcePointer
                 };

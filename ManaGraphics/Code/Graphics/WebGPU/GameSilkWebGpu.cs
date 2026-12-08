@@ -1,5 +1,5 @@
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Input;
 using Silk.NET.Windowing;
 using ManaGraphics.Code.Diagnostics;

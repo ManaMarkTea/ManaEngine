@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -7,7 +7,7 @@ namespace ManaGraphics.Code.Graphics.Resources
     internal sealed class ManaWebGpuReadbackRegistry
     {
         private sealed record Request(ManaWebGpuReadbackRegistry Owner,
-            Action<BufferMapAsyncStatus> Complete, Action<Exception?> Abort);
+            Action<MapAsyncStatus, string> Complete, Action<Exception?> Abort);
 
         private static long _nextId;
         private static readonly ConcurrentDictionary<nint, Request> Requests = new();
@@ -27,7 +27,7 @@ namespace ManaGraphics.Code.Graphics.Resources
         }
 
         // Admission, dispatch, callback cleanup and shutdown share a gate: none can outlive device teardown.
-        internal void Register(Action<nint> dispatch, Action<BufferMapAsyncStatus> complete, Action<Exception?> abort)
+        internal void Register(Action<nint> dispatch, Action<MapAsyncStatus, string> complete, Action<Exception?> abort)
         {
             lock (_gate)
             {
@@ -60,7 +60,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
         }
 
-        internal static void Complete(nint id, BufferMapAsyncStatus status)
+        internal static void Complete(nint id, MapAsyncStatus status, string message)
         {
             if (!Requests.TryGetValue(id, out var request))
             {
@@ -70,7 +70,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             {
                 if (request.Owner.Remove(id))
                 {
-                    request.Complete(status);
+                    request.Complete(status, message);
                 }
             }
         }

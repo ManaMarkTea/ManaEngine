@@ -1,9 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 #if !MANA_BROWSER
-using Silk.NET.WebGPU.Extensions.WGPU;
 #else
 using ManaGraphics.Code.Graphics.Browser;
 #endif
@@ -38,7 +37,7 @@ namespace ManaGraphics.Code.Graphics
                 InstanceBackend = ParseInstanceBackend(requestedBackend);
                 var instanceExtras = new InstanceExtras
                 {
-                    Chain = new ChainedStruct { SType = (SType)NativeSType.STypeInstanceExtras },
+                    Chain = new ChainedStruct { SType = (SType)NativeSType.InstanceExtras },
                     Backends = InstanceBackend
                 };
                 var instanceDescriptor = new InstanceDescriptor { NextInChain = &instanceExtras.Chain };
@@ -55,7 +54,7 @@ namespace ManaGraphics.Code.Graphics
 #else
                 Surface = ManaWebGpuNativeHost.Current is { } host
                     ? host.CreateSurface(api, Instance)
-                    : WebGPUSurface.CreateWebGPUSurface(window, api, Instance);
+                    : ManaWebGpuSurfaceSource.Create(window, api, Instance);
 #endif
                 if (Surface == null)
                 {
@@ -93,62 +92,41 @@ namespace ManaGraphics.Code.Graphics
 
 #if !MANA_BROWSER
         public InstanceBackend InstanceBackend { get; }
-
-        /// <summary>wgpu-native's own extension (device poll, resource reports); null when this build lacks it.</summary>
-        public Wgpu? NativeExtension { get; private set; }
 #endif
 
         /// <summary>The window surface's preferred format, as the sRGB variant everything renders through.</summary>
         public unsafe TextureFormat PreferredSurfaceFormat()
         {
-            var format = _api.SurfaceGetPreferredFormat(Surface, Adapter);
+            var format = ManaWebGpuSurfaceSource.PreferredFormat(_api, Surface, Adapter);
 #if MANA_BROWSER
             // The canvas is configured with the sRGB view format, matching desktop's sRGB surface.
             format = format switch
             {
-                TextureFormat.Bgra8Unorm => TextureFormat.Bgra8UnormSrgb,
-                TextureFormat.Rgba8Unorm => TextureFormat.Rgba8UnormSrgb,
+                TextureFormat.BGRA8Unorm => TextureFormat.BGRA8UnormSrgb,
+                TextureFormat.RGBA8Unorm => TextureFormat.RGBA8UnormSrgb,
                 _ => format
             };
 #endif
             return format;
         }
 
-        /// <summary>Runs pending GPU callbacks (readbacks); wgpu-native's own poll when this build has it.</summary>
+        /// <summary>Runs pending GPU callbacks (readbacks, which fire only from here) after letting the device poll.</summary>
         public unsafe void PumpCallbacks()
         {
 #if !MANA_BROWSER
-            if (NativeExtension != null)
-            {
-                NativeExtension.DevicePoll(Device, false, null);
-                return;
-            }
+            _api.DevicePoll(Device, false, null);
 #endif
             _api.InstanceProcessEvents(Instance);
         }
 
-        // The queue, and on desktop the native extension and the uncaptured-error log.
         private unsafe void CompleteDevice()
         {
             Queue = _api.DeviceGetQueue(Device);
-#if !MANA_BROWSER
-            if (_api.TryGetDeviceExtension(Device, out Wgpu? extension))
-            {
-                NativeExtension = extension;
-            }
-            else
-            {
-                ManaConsole.WriteDiagnostic("WGPU native extension unavailable; falling back to InstanceProcessEvents for async GPU callback pumping.");
-            }
-            _api.DeviceSetUncapturedErrorCallback(Device, new PfnErrorCallback(&OnError), null);
-#endif
-            // Not in the browser: the error callback goes through the dynCall path that fails there, and the browser
-            // prints validation errors to the console anyway.
         }
 
 #if !MANA_BROWSER
         // Native callbacks are static [UnmanagedCallersOnly] methods, never delegates: iOS's ahead-of-time code cannot make
-        // a native entry point for a delegate. wgpu-native answers before the request returns, so the handle is freed after.
+        // a native entry point for a delegate. The handle is freed once the callback has run (events pumped until it has).
         private unsafe void RequestAdapter()
         {
             var options = new RequestAdapterOptions
@@ -160,7 +138,15 @@ namespace ManaGraphics.Code.Graphics
             var self = GCHandle.Alloc(this);
             try
             {
-                _api.InstanceRequestAdapter(Instance, &options, new PfnRequestAdapterCallback(&OnRequestAdapter), (void*)GCHandle.ToIntPtr(self));
+                var callback = new RequestAdapterCallbackInfo
+                {
+                    Mode = CallbackMode.AllowProcessEvents,
+                    Callback = &OnRequestAdapter,
+                    Userdata1 = (void*)GCHandle.ToIntPtr(self)
+                };
+                _requestDone = false;
+                _api.InstanceRequestAdapter(Instance, &options, callback);
+                WaitForRequest();
             }
             finally
             {
@@ -184,18 +170,27 @@ namespace ManaGraphics.Code.Graphics
             }
             // The PBR shader binds the default limit's 16 textures already; ask for what the adapter has when it is more.
 #if !MANA_BROWSER
-            var required = new RequiredLimits();
-            var supported = new SupportedLimits();
-            if (_api.AdapterGetLimits(Adapter, &supported) && supported.Limits.MaxSampledTexturesPerShaderStage >= 17)
+            var required = new Limits();
+            var supported = new Limits();
+            if (_api.AdapterGetLimits(Adapter, &supported) == Status.Success && supported.MaxSampledTexturesPerShaderStage >= 17)
             {
-                required.Limits = supported.Limits;
+                required = supported;
                 descriptor.RequiredLimits = &required;
             }
 #endif
+            descriptor.UncapturedErrorCallbackInfo = new UncapturedErrorCallbackInfo { Callback = &OnError };
             var self = GCHandle.Alloc(this);
             try
             {
-                _api.AdapterRequestDevice(Adapter, &descriptor, new PfnRequestDeviceCallback(&OnRequestDevice), (void*)GCHandle.ToIntPtr(self));
+                var callback = new RequestDeviceCallbackInfo
+                {
+                    Mode = CallbackMode.AllowProcessEvents,
+                    Callback = &OnRequestDevice,
+                    Userdata1 = (void*)GCHandle.ToIntPtr(self)
+                };
+                _requestDone = false;
+                _api.AdapterRequestDevice(Adapter, &descriptor, callback);
+                WaitForRequest();
             }
             finally
             {
@@ -209,18 +204,38 @@ namespace ManaGraphics.Code.Graphics
             SupportsPointShadows = descriptor.RequiredLimits != null;
         }
 
+        private bool _requestDone;
+
+        private unsafe void WaitForRequest()
+        {
+            // wgpu-native answers at once; the events only have to be pumped for the callback to run.
+            for (var attempt = 0; !_requestDone && attempt < 1000; attempt++)
+            {
+                _api.InstanceProcessEvents(Instance);
+                if (!_requestDone)
+                {
+                    Thread.Sleep(1);
+                }
+            }
+        }
+
 #if !MANA_BROWSER
         // The GPU in words, for the editor's status bar: its name, the API it is driven through, and what kind it is.
         private unsafe void DescribeAdapter()
         {
-            var properties = new AdapterProperties();
-            _api.AdapterGetProperties(Adapter, &properties);
-            var name = Marshal.PtrToStringUTF8((nint)properties.Name) ?? "unknown GPU";
+            var properties = new AdapterInfo();
+            _api.AdapterGetInfo(Adapter, &properties);
+            var name = properties.Device.ToString();
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = "unknown GPU";
+            }
+            _api.AdapterInfoFreeMembers(properties);
             var kind = properties.AdapterType switch
             {
-                AdapterType.DiscreteGpu => "discrete",
-                AdapterType.IntegratedGpu => "integrated",
-                AdapterType.Cpu => "software, drawn on the CPU",
+                AdapterType.DiscreteGPU => "discrete",
+                AdapterType.IntegratedGPU => "integrated",
+                AdapterType.CPU => "software, drawn on the CPU",
                 _ => "unknown kind"
             };
             ManaCore.Diagnostics.ManaGpuInfo.Description = $"{name.Trim()} ({properties.BackendType}, {kind})";
@@ -228,38 +243,35 @@ namespace ManaGraphics.Code.Graphics
 #endif
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-        private static unsafe void OnRequestAdapter(RequestAdapterStatus status, Adapter* adapter, byte* message, void* userdata)
+        private static unsafe void OnRequestAdapter(RequestAdapterStatus status, Adapter* adapter, StringView message, void* userdata, void* unused)
         {
             var self = (ManaWebGpuNativeDevice)GCHandle.FromIntPtr((nint)userdata).Target!;
+            self._requestDone = true;
             if (status == RequestAdapterStatus.Success)
             {
                 self.Adapter = adapter;
                 return;
             }
-            self._requestFailure = $"{status} {ReadMessage(message)}";
+            self._requestFailure = $"{status} {message}";
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-        private static unsafe void OnRequestDevice(RequestDeviceStatus status, Device* device, byte* message, void* userdata)
+        private static unsafe void OnRequestDevice(RequestDeviceStatus status, Device* device, StringView message, void* userdata, void* unused)
         {
             var self = (ManaWebGpuNativeDevice)GCHandle.FromIntPtr((nint)userdata).Target!;
+            self._requestDone = true;
             if (status == RequestDeviceStatus.Success)
             {
                 self.Device = device;
                 return;
             }
-            self._requestFailure = $"{status} {ReadMessage(message)}";
+            self._requestFailure = $"{status} {message}";
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-        private static unsafe void OnError(ErrorType type, byte* message, void* userdata)
+        private static unsafe void OnError(Device** device, ErrorType type, StringView message, void* userdata, void* unused)
         {
-            ManaConsole.WriteDiagnostic($"[WebGPU] {type}: {ReadMessage(message)}");
-        }
-
-        private static unsafe string ReadMessage(byte* message)
-        {
-            return message == null ? string.Empty : Marshal.PtrToStringUTF8((nint)message) ?? string.Empty;
+            ManaConsole.WriteDiagnostic($"[WebGPU] {type}: {message}");
         }
 
         private static InstanceBackend ParseInstanceBackend(string? requestedBackend)
@@ -269,7 +281,6 @@ namespace ManaGraphics.Code.Graphics
                 return requestedBackend.Trim().ToLowerInvariant() switch
                 {
                     "d3d12" or "dx12" => InstanceBackend.DX12,
-                    "d3d11" or "dx11" => InstanceBackend.DX11,
                     "metal" => InstanceBackend.Metal,
                     "vulkan" or "vk" => InstanceBackend.Vulkan,
                     "opengl" or "gl" => throw new ArgumentException("OpenGL support has been removed. Choose Vulkan, Metal or Direct3D."),
@@ -412,10 +423,6 @@ namespace ManaGraphics.Code.Graphics
                 _api.DeviceRelease(Device);
                 Device = null;
             }
-#if !MANA_BROWSER
-            // A view over the API's library for the released device, not a separate owner.
-            NativeExtension = null;
-#endif
 
             if (Adapter != null)
             {

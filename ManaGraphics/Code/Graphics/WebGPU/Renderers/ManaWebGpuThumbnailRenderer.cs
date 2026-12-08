@@ -1,8 +1,8 @@
 using System.Numerics;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 using ManaGraphics.Code.Graphics.Pipelines;
 using ManaGraphics.Code.Graphics.Resources;
 
@@ -195,17 +195,17 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     throw new InvalidOperationException("Failed to create WebGPU thumbnail readback buffer.");
                 }
 
-                var copySource = new ImageCopyTexture
+                var copySource = new TexelCopyTextureInfo
                 {
                     Texture = _colorTexture,
                     MipLevel = 0,
                     Origin = new Origin3D(),
                     Aspect = TextureAspect.All
                 };
-                var copyDestination = new ImageCopyBuffer
+                var copyDestination = new TexelCopyBufferInfo
                 {
                     Buffer = outputBuffer,
-                    Layout = new TextureDataLayout
+                    Layout = new TexelCopyBufferLayout
                     {
                         Offset = 0,
                         BytesPerRow = paddedRowBytes,
@@ -479,7 +479,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 _shaderModule = Gpu.CreateShaderModule("mesh_thumbnail.wgsl");
             }
-            _pipeline = ManaWebGpuMeshPipeline.Create(Gpu, _shaderModule, TextureFormat.Rgba8UnormSrgb, bindings.SceneCaptureLayout, "MeshThumbnail");
+            _pipeline = ManaWebGpuMeshPipeline.Create(Gpu, _shaderModule, TextureFormat.RGBA8UnormSrgb, bindings.SceneCaptureLayout, "MeshThumbnail");
             ManaConsole.WriteDiagnostic("WebGPU mesh thumbnail pipeline created successfully.");
             return _pipeline;
         }
@@ -503,7 +503,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Usage = TextureUsage.RenderAttachment | TextureUsage.CopySrc,
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = thumbnailSize, Height = thumbnailSize, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -515,7 +515,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             var colorViewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 Dimension = TextureViewDimension.Dimension2D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,

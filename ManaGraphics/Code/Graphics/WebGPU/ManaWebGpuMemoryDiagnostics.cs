@@ -1,14 +1,14 @@
 using ManaCore.Graphics;
 using System.Runtime.InteropServices;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics
 {
     // OS memory telemetry does not own or mutate renderer resources.
     internal static unsafe class ManaWebGpuMemoryDiagnostics
     {
-        internal static ManaGraphicsDiagnosticSection CreateVideoMemorySection(AdapterProperties properties)
+        internal static ManaGraphicsDiagnosticSection CreateVideoMemorySection(AdapterInfo properties)
         {
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -73,6 +73,12 @@ namespace ManaGraphics.Code.Graphics
                 additionalEntries.ToArray());
         }
 
+        internal static string ReadDiagnosticString(StringView value)
+        {
+            var text = value.ToString().Replace('\r', ' ').Replace('\n', ' ').Trim();
+            return string.IsNullOrWhiteSpace(text) ? "unknown" : text;
+        }
+
         internal static string ReadDiagnosticString(byte* value)
         {
             var text = (value == null ? string.Empty : Marshal.PtrToStringUTF8((nint)value) ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
@@ -99,7 +105,7 @@ namespace ManaGraphics.Code.Graphics
             };
         }
 
-        internal static void LogVideoMemoryDiagnostics(AdapterProperties properties)
+        internal static void LogVideoMemoryDiagnostics(AdapterInfo properties)
         {
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -139,7 +145,7 @@ namespace ManaGraphics.Code.Graphics
         }
 
         private static bool TryGetDxgiMemorySnapshot(
-            AdapterProperties properties,
+            AdapterInfo properties,
             out DxgiMemorySnapshot snapshot)
         {
             snapshot = default;
@@ -238,7 +244,7 @@ namespace ManaGraphics.Code.Graphics
         }
 
         private static bool IsMatchingDxgiAdapter(
-            AdapterProperties properties,
+            AdapterInfo properties,
             DxgiAdapterDescription description,
             string dxgiName)
         {
@@ -248,7 +254,7 @@ namespace ManaGraphics.Code.Graphics
                     description.DeviceID == properties.DeviceID;
             }
 
-            var webGpuName = ReadDiagnosticString(properties.Name);
+            var webGpuName = ReadDiagnosticString(properties.Device);
             return dxgiName.Contains(webGpuName, StringComparison.OrdinalIgnoreCase) ||
                 webGpuName.Contains(dxgiName, StringComparison.OrdinalIgnoreCase);
         }

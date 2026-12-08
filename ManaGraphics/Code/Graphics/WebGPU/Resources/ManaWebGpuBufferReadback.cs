@@ -1,21 +1,15 @@
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
     // Staging ownership transfers here; callbacks and shutdown release it before completing the task.
     internal static unsafe class ManaWebGpuBufferReadback
     {
-        // Browser delegates stay rooted; native/iOS use an ahead-of-time-compatible static entry point.
-#if MANA_BROWSER
-        private static readonly BufferMapCallback OnBufferMappedThunk = OnBufferMapped;
-#else
         // A static native entry point rather than a delegate: iOS's ahead-of-time code cannot call back into one.
-        private static readonly PfnBufferMapCallback OnBufferMappedThunk = new(&OnBufferMappedNative);
-
         [System.Runtime.InteropServices.UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
-        private static void OnBufferMappedNative(BufferMapAsyncStatus status, void* userdata) => OnBufferMapped(status, userdata);
-#endif
+        private static void OnBufferMapped(MapAsyncStatus status, StringView message, void* userdata1, void* userdata2) =>
+            ManaWebGpuReadbackRegistry.Complete((nint)userdata1, status, message.ToString());
 
         // Encodes the copy into the caller's open encoder, so it rides the same submit as the work that fills the buffer.
         public static WebGpuBuffer* EncodeCopyToStaging(
@@ -51,18 +45,27 @@ namespace ManaGraphics.Code.Graphics.Resources
             var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
             var buffer = (nint)stagingBuffer;
             registry.Register(
-                id => api.BufferMapAsync((WebGpuBuffer*)buffer, MapMode.Read, 0, (nuint)byteSize,
-                    OnBufferMappedThunk, (void*)id),
-                status =>
+                id =>
+                {
+                    // Fired from InstanceProcessEvents (ManaWebGpuNativeDevice.PumpCallbacks), never inside another call.
+                    var callback = new BufferMapCallbackInfo
+                    {
+                        Mode = CallbackMode.AllowProcessEvents,
+                        Callback = &OnBufferMapped,
+                        Userdata1 = (void*)id
+                    };
+                    api.BufferMapAsync((WebGpuBuffer*)buffer, MapMode.Read, 0, (nuint)byteSize, callback);
+                },
+                (status, message) =>
                 {
                     try
                     {
                         byte[] bytes;
                         try
                         {
-                            if (status != BufferMapAsyncStatus.Success)
+                            if (status != MapAsyncStatus.Success)
                             {
-                                throw new InvalidOperationException($"WebGPU buffer map failed: {status}");
+                                throw new InvalidOperationException($"WebGPU buffer map failed: {status} {message}");
                             }
                             var mapped = api.BufferGetMappedRange((WebGpuBuffer*)buffer, 0, (nuint)byteSize);
                             if (mapped == null)
@@ -74,7 +77,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                         }
                         finally
                         {
-                            Release(status == BufferMapAsyncStatus.Success);
+                            Release(status == MapAsyncStatus.Success);
                         }
                         tcs.TrySetResult(bytes);
                     }
@@ -126,8 +129,5 @@ namespace ManaGraphics.Code.Graphics.Resources
                 }
             }
         }
-
-        private static void OnBufferMapped(BufferMapAsyncStatus status, void* userdata) =>
-            ManaWebGpuReadbackRegistry.Complete((nint)userdata, status);
     }
 }

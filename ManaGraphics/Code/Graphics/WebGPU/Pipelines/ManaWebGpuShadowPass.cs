@@ -1,5 +1,5 @@
 using System.Numerics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using ManaGraphics.Code.Graphics.Renderers;
 using ManaGraphics.Code.Graphics.Resources;
 
@@ -15,7 +15,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             : base(gpu)
         {
             _map = map;
-            _drawer = new ManaWebGpuDepthOnlyDrawer(gpu, bindings, ManaWebGpuShadowMap.CascadeCount, TextureFormat.Depth32float, bias: true, "shadow");
+            _drawer = new ManaWebGpuDepthOnlyDrawer(gpu, bindings, ManaWebGpuShadowMap.CascadeCount, TextureFormat.Depth32Float, bias: true, "shadow");
         }
 
         private readonly Matrix4x4[] _cull = new Matrix4x4[ManaWebGpuShadowMap.CascadeCount];

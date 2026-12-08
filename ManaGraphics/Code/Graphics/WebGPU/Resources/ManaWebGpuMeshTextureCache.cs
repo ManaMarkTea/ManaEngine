@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using ManaCore.Graphics;
 using ManaCore.Imaging;
 using ManaGraphics.Code.Diagnostics;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -49,7 +49,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = width, Height = height, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -60,7 +60,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
             var viewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Rgba8UnormSrgb,
+                Format = TextureFormat.RGBA8UnormSrgb,
                 Dimension = TextureViewDimension.Dimension2D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,
@@ -84,8 +84,8 @@ namespace ManaGraphics.Code.Graphics.Resources
             {
                 fixed (byte* pixels = source.Pixels)
                 {
-                    var destination = new ImageCopyTexture { Texture = texture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
-                    var layout = new TextureDataLayout { Offset = 0, BytesPerRow = (uint)source.Width * 4, RowsPerImage = (uint)source.Height };
+                    var destination = new TexelCopyTextureInfo { Texture = texture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
+                    var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = (uint)source.Width * 4, RowsPerImage = (uint)source.Height };
                     var size = new Extent3D { Width = (uint)source.Width, Height = (uint)source.Height, DepthOrArrayLayers = 1 };
                     Api.QueueWriteTexture(Queue, &destination, pixels, (nuint)source.Pixels.Length, &layout, &size);
                 }
@@ -205,7 +205,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             if (hasFile && ManaCore.Imaging.ManaTexturePrefetch.TryTake(cpuData.AlbedoTexturePath!, out var prepared))
             {
                 CreateRgba8Texture(prepared.Image.Pixels, (uint)prepared.Image.Width, (uint)prepared.Image.Height, "mesh",
-                    TextureFormat.Rgba8UnormSrgb, out meshTexture, out meshTextureView, prepared.Mips);
+                    TextureFormat.RGBA8UnormSrgb, out meshTexture, out meshTextureView, prepared.Mips);
                 ManaConsole.WriteDiagnostic($"WebGPU mesh texture uploaded from a prefetch: {cpuData.AlbedoTexturePath}");
                 return;
             }
@@ -247,7 +247,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         private void CreateRgba8SrgbTexture(byte[] pixels, uint width, uint height, string diagnosticName, out Texture* texture, out TextureView* textureView)
         {
-            CreateRgba8Texture(pixels, width, height, diagnosticName, TextureFormat.Rgba8UnormSrgb, out texture, out textureView);
+            CreateRgba8Texture(pixels, width, height, diagnosticName, TextureFormat.RGBA8UnormSrgb, out texture, out textureView);
         }
 
         /// <summary>
@@ -261,8 +261,8 @@ namespace ManaGraphics.Code.Graphics.Resources
             out TextureView* textureView)
         {
             var format = kind == ManaMaterialMapKind.Colour
-                ? TextureFormat.Rgba8UnormSrgb
-                : TextureFormat.Rgba8Unorm;
+                ? TextureFormat.RGBA8UnormSrgb
+                : TextureFormat.RGBA8Unorm;
 
             if (!string.IsNullOrWhiteSpace(path) && File.Exists(path)
                 && TryCreateDdsTexture(() => File.ReadAllBytes(path), kind == ManaMaterialMapKind.Colour, kind.ToString(), out texture, out textureView))
@@ -327,24 +327,24 @@ namespace ManaGraphics.Code.Graphics.Resources
             switch (dds.Format)
             {
                 case ManaDdsFormat.Bc1:
-                    format = TextureFormat.BC1RgbaUnorm;
+                    format = TextureFormat.BC1RGBAUnorm;
                     if (srgb)
                     {
-                        format = TextureFormat.BC1RgbaUnormSrgb;
+                        format = TextureFormat.BC1RGBAUnormSrgb;
                     }
                     break;
                 case ManaDdsFormat.Bc2:
-                    format = TextureFormat.BC2RgbaUnorm;
+                    format = TextureFormat.BC2RGBAUnorm;
                     if (srgb)
                     {
-                        format = TextureFormat.BC2RgbaUnormSrgb;
+                        format = TextureFormat.BC2RGBAUnormSrgb;
                     }
                     break;
                 case ManaDdsFormat.Bc3:
-                    format = TextureFormat.BC3RgbaUnorm;
+                    format = TextureFormat.BC3RGBAUnorm;
                     if (srgb)
                     {
-                        format = TextureFormat.BC3RgbaUnormSrgb;
+                        format = TextureFormat.BC3RGBAUnormSrgb;
                     }
                     break;
                 case ManaDdsFormat.Bc4 when !srgb:
@@ -354,10 +354,10 @@ namespace ManaGraphics.Code.Graphics.Resources
                     format = TextureFormat.BC5RGUnorm;
                     break;
                 case ManaDdsFormat.Rgba8:
-                    format = TextureFormat.Rgba8Unorm;
+                    format = TextureFormat.RGBA8Unorm;
                     if (srgb)
                     {
-                        format = TextureFormat.Rgba8UnormSrgb;
+                        format = TextureFormat.RGBA8UnormSrgb;
                     }
                     break;
                 default:
@@ -402,14 +402,14 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var rows = (uint)dds.LevelRows(level);
                 fixed (byte* levelPointer = data)
                 {
-                    var destination = new ImageCopyTexture
+                    var destination = new TexelCopyTextureInfo
                     {
                         Texture = texture,
                         MipLevel = (uint)level,
                         Origin = new Origin3D(),
                         Aspect = TextureAspect.All
                     };
-                    var dataLayout = new TextureDataLayout
+                    var dataLayout = new TexelCopyBufferLayout
                     {
                         Offset = 0,
                         BytesPerRow = columns * (uint)dds.BlockBytes,
@@ -452,7 +452,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             List<(byte[] Pixels, int Width, int Height)>? prebuiltMips = null)
         {
             // Every level down to 1 x 1: without them a texture tiled into the distance (ground, brick) shimmers.
-            var mips = prebuiltMips ?? ManaCore.Imaging.ManaMipChain.Build(pixels, (int)width, (int)height, format == TextureFormat.Rgba8UnormSrgb);
+            var mips = prebuiltMips ?? ManaCore.Imaging.ManaMipChain.Build(pixels, (int)width, (int)height, format == TextureFormat.RGBA8UnormSrgb);
             var levelCount = (uint)(mips.Count + 1);
             var textureDescriptor = new TextureDescriptor
             {
@@ -471,14 +471,14 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             fixed (byte* pixelPointer = pixels)
             {
-                var destination = new ImageCopyTexture
+                var destination = new TexelCopyTextureInfo
                 {
                     Texture = texture,
                     MipLevel = 0,
                     Origin = new Origin3D(),
                     Aspect = TextureAspect.All
                 };
-                var dataLayout = new TextureDataLayout
+                var dataLayout = new TexelCopyBufferLayout
                 {
                     Offset = 0,
                     BytesPerRow = width * 4,
@@ -492,8 +492,8 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var (mipPixels, mipWidth, mipHeight) = mips[level];
                 fixed (byte* mipPointer = mipPixels)
                 {
-                    var destination = new ImageCopyTexture { Texture = texture, MipLevel = (uint)(level + 1), Origin = new Origin3D(), Aspect = TextureAspect.All };
-                    var dataLayout = new TextureDataLayout { Offset = 0, BytesPerRow = (uint)mipWidth * 4, RowsPerImage = (uint)mipHeight };
+                    var destination = new TexelCopyTextureInfo { Texture = texture, MipLevel = (uint)(level + 1), Origin = new Origin3D(), Aspect = TextureAspect.All };
+                    var dataLayout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = (uint)mipWidth * 4, RowsPerImage = (uint)mipHeight };
                     var writeSize = new Extent3D { Width = (uint)mipWidth, Height = (uint)mipHeight, DepthOrArrayLayers = 1 };
                     Api.QueueWriteTexture(Queue, &destination, mipPointer, (nuint)mipPixels.Length, &dataLayout, &writeSize);
                 }

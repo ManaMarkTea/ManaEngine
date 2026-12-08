@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using Silk.NET.WebGPU;
-using WebGpuBuffer = Silk.NET.WebGPU.Buffer;
+using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 
 namespace ManaGraphics.Code.Graphics.Resources
 {
@@ -597,7 +597,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
                 Dimension = TextureDimension.Dimension3D,
                 Size = new Extent3D { Width = 1, Height = 1, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.Rgba16float,
+                Format = TextureFormat.RGBA16Float,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -608,7 +608,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
             var viewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Rgba16float,
+                Format = TextureFormat.RGBA16Float,
                 Dimension = TextureViewDimension.Dimension3D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,
@@ -625,7 +625,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = 1, Height = 1, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.Rgba8Unorm,
+                Format = TextureFormat.RGBA8Unorm,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -635,13 +635,13 @@ namespace ManaGraphics.Code.Graphics.Resources
                 throw new InvalidOperationException("Failed to create the open occlusion texture.");
             }
             var white = stackalloc byte[4] { 255, 255, 255, 255 };
-            var destination = new ImageCopyTexture { Texture = _openOcclusionTexture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
-            var layout = new TextureDataLayout { Offset = 0, BytesPerRow = 4, RowsPerImage = 1 };
+            var destination = new TexelCopyTextureInfo { Texture = _openOcclusionTexture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };
+            var layout = new TexelCopyBufferLayout { Offset = 0, BytesPerRow = 4, RowsPerImage = 1 };
             var size = new Extent3D { Width = 1, Height = 1, DepthOrArrayLayers = 1 };
             api.QueueWriteTexture(api.DeviceGetQueue(device), &destination, white, 4, &layout, &size);
             var viewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.Rgba8Unorm,
+                Format = TextureFormat.RGBA8Unorm,
                 Dimension = TextureViewDimension.Dimension2D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,

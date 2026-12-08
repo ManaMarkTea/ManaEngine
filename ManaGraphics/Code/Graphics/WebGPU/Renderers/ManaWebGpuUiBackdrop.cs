@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Silk.NET.Core;
 using Silk.NET.Maths;
-using Silk.NET.WebGPU;
+using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Core.Native;
 
 namespace ManaGraphics.Code.Graphics.Renderers
@@ -59,7 +59,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 return;
             }
 
-            var source = new ImageCopyTexture
+            var source = new TexelCopyTextureInfo
             {
                 Texture = frame,
                 MipLevel = 0,
@@ -67,7 +67,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 Aspect = TextureAspect.All
             };
 
-            var destination = new ImageCopyTexture
+            var destination = new TexelCopyTextureInfo
             {
                 Texture = _texture,
                 MipLevel = 0,
@@ -317,9 +317,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             try
             {
-                var wgslDescriptor = new ShaderModuleWGSLDescriptor
+                var wgslDescriptor = new ShaderSourceWGSL
                 {
-                    Chain = new ChainedStruct { SType = SType.ShaderModuleWgslDescriptor },
+                    Chain = new ChainedStruct { SType = SType.ShaderSourceWGSL },
                     Code = (byte*)sourcePointer
                 };
 
