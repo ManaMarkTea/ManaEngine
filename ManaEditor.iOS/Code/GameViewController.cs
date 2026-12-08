@@ -2,7 +2,6 @@ using CoreAnimation;
 using Mana.Code.GameModes;
 using ManaCore.Graphics;
 using ManaGraphics.Code.Graphics;
-using Silk.NET.Core.Contexts;
 using Silk.NET.Input;
 using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Windowing;
@@ -198,9 +197,12 @@ public sealed unsafe class IosWebGpuHost : IManaWebGpuNativeHost
     public IWindow Window { get; }
     public IInputContext Input { get; }
 
-    // The framework is embedded and linked, so it is already loaded; its full path names it for Silk.NET.
-    public WebGPU CreateApi() => new(new DefaultNativeContext(
-        Path.Combine(NSBundle.MainBundle.PrivateFrameworksPath!, "wgpu_native.framework", "wgpu_native")));
+    // The framework is embedded and linked, so it is already loaded; the bindings' imports are routed to it by path.
+    public WebGPU CreateApi()
+    {
+        WgpuNative.UseLibrary(Path.Combine(NSBundle.MainBundle.PrivateFrameworksPath!, "wgpu_native.framework", "wgpu_native"));
+        return WebGPU.GetApi();
+    }
 
     public Surface* CreateSurface(WebGPU api, Instance* instance)
     {
