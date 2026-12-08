@@ -179,8 +179,7 @@ namespace Mana.Code.GameModes
         }
 
         /// <summary>
-        /// The whole UI: a controls hint. There is no menu bar and no dock host, so nothing on screen can
-        /// take the pointer away from the game.
+        /// Builds the standalone HUD and the controls available on the current platform.
         /// </summary>
         protected override void BuildManaUi(ManaUiHost host)
         {
@@ -232,6 +231,12 @@ namespace Mana.Code.GameModes
                 layer.Children.Add(ManaUiPlayMenus.ControlsBar(host.Root.Theme, () => ControlsBarHeight));
             }
             layer.Children.Add(hud);
+#if !MANA_BROWSER
+            if (OperatingSystem.IsWindows())
+            {
+                hud.Children.Add(ManaUiPlayMenus.VrControl(() => _levelPath != null && _pendingLevel == null && !_levelSelectOpen && !IsLoading));
+            }
+#endif
             if (OffersLevelSelect)
             {
                 var theme = host.Root.Theme;

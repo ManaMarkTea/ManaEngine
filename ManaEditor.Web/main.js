@@ -15,7 +15,8 @@ import { installTouchControls } from './touch-controls.js';
 // reference at module load (confirmed in the shipped dotnet.js), so replacing it here -- before
 // dotnet.create() -- is enough to see every resource request.
 function installDownloadProgress() {
-    const originalFetch = globalThis.fetch.bind(globalThis);
+    const fetchBeforeProgress = globalThis.fetch;
+    const originalFetch = fetchBeforeProgress.bind(globalThis);
 
     let received = 0;
 
@@ -53,13 +54,9 @@ function installDownloadProgress() {
         const response = await originalFetch(input, init);
 
         try {
-            const url = typeof input === 'string' ? input : (input && input.url) || '';
-            // _framework covers everything: the bundled VFS assets (environment map, asset zips)
-            // are deployed to _framework/supportFiles, not beside it.
-            const isAppResource = url.includes('_framework/');
             const length = Number(response.headers.get('content-length'));
 
-            if (!isAppResource || !response.ok || !response.body || !length) {
+            if (!response.ok || !response.body || !length) {
                 return response;
             }
 
@@ -99,6 +96,8 @@ function installDownloadProgress() {
             return response;
         }
     };
+
+    return () => { globalThis.fetch = fetchBeforeProgress; };
 }
 
 // --- Settings ----------------------------------------------------------------------------------------
@@ -265,9 +264,9 @@ if (editorMode) {
 if (!editorMode && !chosenLevel) {
     await showLevelSelector();
 } else try {
-    installDownloadProgress();
-
-    const runtime = await dotnet.withApplicationArguments(...(editorMode ? ["--editor"] : [chosenLevel])).create();
+    const restoreFetch = installDownloadProgress();
+    const runtime = await dotnet.withApplicationArguments(...(editorMode ? ["--editor"] : [chosenLevel]))
+        .create().finally(restoreFetch);
     const { runMain } = runtime;
 
     // Downloads are done; from here the engine's own load owns the bar, reported from C# through
@@ -275,13 +274,7 @@ if (!editorMode && !chosenLevel) {
     // the gap before the first C# report.
     globalThis.ManaLoading.engine('Starting engine', 0);
 
-    // mana_webgpu.c's EM_JS blocks and mana_interop.js both call back into C# through
-    // globalThis.ManaExports (JS scopes totally separate from this module -- EM_JS is injected
-    // directly into dotnet.native.js's own scope, and mana_interop.js is a JSHost.ImportAsync
-    // module -- so a global is the only thing all three sides can reach). Without this, those
-    // call sites' `if (globalThis.ManaExports)` guards silently no-op instead of throwing, which
-    // is why the adapter/device request stalled with no visible error at all. getAssemblyExports
-    // lives on the runtime instance dotnet.create() returns, not as a named export of dotnet.js.
+    // The JSHost-imported browser module uses these exports for input and surface callbacks.
     globalThis.ManaExports = await runtime.getAssemblyExports('ManaGraphics');
     if (!editorMode) {
         // The host's own assembly: ManaEditor.Web here, the games repo's host (which links the same code) elsewhere.

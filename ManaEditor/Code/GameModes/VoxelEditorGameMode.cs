@@ -207,6 +207,12 @@ namespace Mana.Code.GameModes
             playLayer.Children.Add(_gameModes.HudLayer);
             // Hidden in the top-right corner until the pointer comes near: step out of the match to inspect it.
             playLayer.Children.Add(ManaUiPlayOverlay.EjectButton(host.Root.Theme, ToggleEject));
+#if !MANA_BROWSER
+            if (OperatingSystem.IsWindows())
+            {
+                playLayer.Children.Add(ManaUiPlayMenus.VrControl(() => !IsLoading));
+            }
+#endif
             host.Root.Content = new ManaUiPlayOverlay(workspace, playLayer, () => IsPlaying,
                 ManaUiPlayOverlay.EjectedBanner(host.Root.Theme, () => IsEjected, ToggleEject, () => _playMode?.Stop()));
         }

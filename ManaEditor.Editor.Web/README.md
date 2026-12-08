@@ -20,10 +20,10 @@ Publish requires Python 3.11+ (`python` on PATH; override with `-p:ManaPython=py
 - `asset-catalog.json`: file sizes, hashes, model/ZIP entries, and glTF sidecar dependencies.
 - `AssetLibrary/`: individual content-hashed files, downloaded only as needed.
 
-For local serving, upload or serve the **entire AppBundle directory** as one unit:
+For local serving, upload or serve the **entire published wwwroot directory** as one unit:
 
 ```text
-Artifacts/Bin/ManaEditor.Web/Release/net11.0/browser-wasm/AppBundle/
+Artifacts/Bin/ManaEditor.Web/Release/net11.0/publish/wwwroot/
 ```
 
 itch.io is different: it caps a browser-embedded ("played in the browser") build's *extracted*
@@ -32,7 +32,7 @@ size at 500MB, and the asset library alone is already well past that. The CI wor
 separate `pages-site/` tree and rewrites the itch-bound copy of `asset-catalog.json` so its file
 URLs are absolute, pointing at GitHub Pages instead of the (now locally missing) `AssetLibrary/`.
 `pages-site/` is deployed to GitHub Pages via `actions/deploy-pages`; the now-much-smaller
-remainder of `AppBundle/` (runtime, HTML, the rewritten catalog) goes to itch.io's Butler
+remainder of `publish/wwwroot/` (runtime, HTML, the rewritten catalog) goes to itch.io's Butler
 uploader as before. Neither `asset-downloads.js` nor `ManaAssetCatalog` needed to change for
 this: a blob URL is resolved (`new URL(url, import.meta.url)`) and validated
 (`ManaAssetCatalog.ValidateUrl`) the same way whether it is relative or absolute -- the catalog

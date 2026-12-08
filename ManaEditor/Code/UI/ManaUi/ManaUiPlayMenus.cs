@@ -1,3 +1,6 @@
+#if !MANA_BROWSER
+using ManaCore.Graphics;
+#endif
 using ManaCore.Imaging;
 using ManaUI;
 using ManaEditor.Code.Levels;
@@ -168,6 +171,35 @@ namespace ManaEditor.Code.UI.ManaUi
             layer.Children.Add(panel);
             return layer;
         }
+
+#if !MANA_BROWSER
+        public static UiElement VrControl(Func<bool> playing)
+        {
+            var toggle = new Button().Label("Start VR")
+                .WithTooltip("Toggle the PC VR headset. Requires the Vulkan backend.")
+                .OnClick(() => ManaXr.Requested = !ManaXr.Requested);
+            toggle.BindPolled(el => el.Text, () => ManaXr.Requested ? "Stop VR" : "Start VR");
+            toggle.BindPolled(el => el.IsEnabled, () => ManaXr.Supported);
+
+            var status = new TextBlock().Right();
+            status.BindPolled(el => el.Text, () => ManaXr.Status switch
+            {
+                ManaXrStatus.Waiting => "VR is waiting for the headset.",
+                ManaXrStatus.Running => $"VR is running on {ManaXr.Message}.",
+                ManaXrStatus.Unavailable => ManaXr.Message,
+                _ => "",
+            });
+            status.BindPolled(el => el.Visibility, () => ManaXr.Status == ManaXrStatus.Off ? Visibility.Collapsed : Visibility.Visible);
+
+            var controls = new StackPanel().Vertical(6.0f);
+            controls.Children.Add(toggle.Right());
+            controls.Children.Add(status);
+            var panel = new Border().Fill(new Vector4(0.05f, 0.06f, 0.09f, 0.85f)).Rounded(8.0f).PaddingOf(6.0f)
+                .Content(controls).Right().Top().Margin(0.0f, 14.0f, 14.0f, 0.0f);
+            panel.BindPolled(el => el.Visibility, () => playing() ? Visibility.Visible : Visibility.Collapsed);
+            return panel;
+        }
+#endif
 
         /// <summary>
         /// The strip along the bottom a phone's on-screen controls sit on (the platform draws the stick and buttons

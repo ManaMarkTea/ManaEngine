@@ -99,7 +99,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 Api.SurfaceGetCurrentTexture(_surface, &texture);
             }
-            if (texture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal || texture.Texture == null)
+            if ((texture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal && texture.Status != SurfaceGetCurrentTextureStatus.SuccessSuboptimal) || texture.Texture == null)
             {
                 if (texture.Texture != null)
                 {

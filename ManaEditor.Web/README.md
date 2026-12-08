@@ -48,7 +48,7 @@ models and their dependencies are downloaded from `AssetLibrary/` as needed. The
 level's dependencies are prepared before play starts. A loading screen covers startup.
 
 Publish requires Python 3.11+ (`python` on PATH; override with `-p:ManaPython=python3`).
-Deploy the entire `AppBundle/` directory, including `asset-catalog.json` and `AssetLibrary/`.
+Deploy the entire `publish/wwwroot/` directory, including `asset-catalog.json` and `AssetLibrary/`.
 There is no monolithic asset archive to commit or upload. See the editor README's
 "Deployment and assets" section for caching, retries, and deployment details.
 

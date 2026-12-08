@@ -82,6 +82,49 @@ namespace ManaGraphics.Code.Graphics
 
         /// <summary>Compiles a WGSL file under Assets/Shaders/WebGpu (includes resolved). The caller owns the module.</summary>
         /// <param name="defines">Names #if blocks in the shader test for, to build a variant of it (MANA_INSTANCED).</param>
+#if MANA_BROWSER
+        // Which file a compilation report is about: the callback gets an ID, not managed state.
+        private static class ShaderNames
+        {
+            private static int _next;
+            private static readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> Pending = new();
+
+            public static nint Add(string name)
+            {
+                var id = (nint)Interlocked.Increment(ref _next);
+                Pending[id] = name;
+                return id;
+            }
+
+            public static string Take(nint id)
+            {
+                if (Pending.TryRemove(id, out var name))
+                {
+                    return name;
+                }
+                return "shader";
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+        private static void OnCompilationInfo(CompilationInfoRequestStatus status, CompilationInfo* info, void* userdata, void* unused)
+        {
+            var name = ShaderNames.Take((nint)userdata);
+            if (status != CompilationInfoRequestStatus.Success || info == null)
+            {
+                return;
+            }
+            for (nuint i = 0; i < info->MessageCount; i++)
+            {
+                var message = info->Messages[i];
+                if (message.Type != CompilationMessageType.Info)
+                {
+                    Console.WriteLine($"[WGSL] {name}:{message.LineNum}:{message.LinePos} {message.Type}: {message.Message}");
+                }
+            }
+        }
+#endif
+
         public ShaderModule* CreateShaderModule(string fileName, params string[] defines)
         {
             var path = ResolveAssetPath(ShaderPath(fileName));
@@ -115,9 +158,14 @@ namespace ManaGraphics.Code.Graphics
                 }
 
 #if MANA_BROWSER
-                // Kept as a standing diagnostic: logs any WGSL compilation warnings/errors straight
-                // to the browser console. See mana_webgpu.c's mana_log_shader_compilation_info_impl.
-                ManaBrowserWebGpuCallbackBridge.LogShaderCompilationInfo((int)(nint)shaderModule);
+                // A standing diagnostic: the browser's WGSL warnings and errors, in the console with the file named.
+                var compilation = new CompilationInfoCallbackInfo
+                {
+                    Mode = CallbackMode.AllowSpontaneous,
+                    Callback = &OnCompilationInfo,
+                    Userdata1 = (void*)ShaderNames.Add(fileName)
+                };
+                Api.ShaderModuleGetCompilationInfo(shaderModule, compilation);
 #endif
 
                 return shaderModule;

@@ -1,6 +1,6 @@
 # ManaEngine
 
-C# .NET 11 renderer / game engine using Silk.NET. Target platforms are **macOS (arm64)** and **Windows**. **WebGPU** (wgpu via Silk.NET) is the graphics backend on every platform. The legacy OpenGL backend has been removed.
+C# .NET 11 renderer / game engine using Silk.NET for windows, input, audio and OpenXR. Target platforms are **macOS (arm64)** and **Windows**. **WebGPU** is the graphics backend on every platform: wgpu-native 29 on desktop and phone, Dawn's emdawnwebgpu in the browser, through our own generated bindings (see "WebGPU bindings and libraries"). The legacy OpenGL backend has been removed.
 
 ## Projects
 
@@ -15,7 +15,7 @@ C# .NET 11 renderer / game engine using Silk.NET. Target platforms are **macOS (
 | `ManaEditor` | Voxel editor app (the main runnable executable) |
 | `Samples/TargetPractice` | The sample game -- a level game mode in a project of its own, its content data (`README.md` there): prefabs in `Content/Prefabs/Target Practice/`, HUD `Content/UI/Target Practice HUD.manaui` bound to its view model, sounds on cues; `ManaEditor` references it and lists the mode in `ManaLevelGameModes`; level `Content/Levels/Target Practice.manalevel`, check `Tools/Automation/Checks/target-practice.json` (`target_shoot`, `target_log`, `target_look`) |
 | *Games* | Live in their own repo, **ManaGames** (`github.com/ManaMarkTea/ManaGames`; Contour, Foundry, Runner, Train Yard Wars, Yacht Jousting, Code Screensaver). It adds this repo as a submodule, has its own app that wraps `ManaEditor` (`ManaEditor.Program.Main`) and registers the games' level game modes, scripts and loaders -- `ManaContentMounts.GameFolders` mounts each game's `Games/<Name>/Content`, `ManaProjectFolder.RootOverride` points Content/Assets/Library at this checkout, and ManaEditor's internals are visible to its `ManaGames` assembly. The engine has no game in it |
-| `ManaEditor.iOS` | The game natively on iPhone/iPad: `VoxelPlayGameMode` on wgpu-native's Metal backend (`Tools/Mobile/build-wgpu-ios.sh` builds the library Silk.NET does not ship), a platform window and touch controls through `IManaWebGpuNativeHost`, and `Game/` in the bundle (`Tools/Mobile/game_assets.py`). Deploy with `-App ManaEditor.iOS`; `Documents/commands.json` on the phone runs as `--command-file` (`@@DOCUMENTS@@` for paths) |
+| `ManaEditor.iOS` | The game natively on iPhone/iPad: `VoxelPlayGameMode` on wgpu-native's Metal backend (`Tools/Mobile/build-wgpu-ios.sh` makes wgpu-native's iOS release into a framework), a platform window and touch controls through `IManaWebGpuNativeHost`, and `Game/` in the bundle (`Tools/Mobile/game_assets.py`). Deploy with `-App ManaEditor.iOS`; `Documents/commands.json` on the phone runs as `--command-file` (`@@DOCUMENTS@@` for paths) |
 | `ManaLidar` / `ManaLidar.Core` | iPhone LiDAR room scanner (`net11.0-ios`, built on the Mac; `ManaLidar/README.md`) and its Apple-free half -- ARKit mesh (or fused ARCore depth) plus keyframe photos to a simplified, textured, unlit GLB that Mana opens |
 
 **Runnable entry point:** `ManaEditor`
@@ -42,17 +42,30 @@ dotnet run --project ManaTests -- ManaUI
 dotnet run --project ManaTests -- -gui
 ```
 
-**PC VR (Quest over Link / Air Link, or SteamVR):** `--vr` (or `MANA_VR=1`) on the editor or `--play` renders to the
-headset through OpenXR, the window mirroring it. Build the VR copy of wgpu-native once first:
-`./Tools/Native/build-wgpu-xr.ps1` (Rust + Visual Studio's libclang; cached in `%LOCALAPPDATA%/ManaRenderer`, loaded only
-with `--vr`). It is Silk.NET's commit with `Tools/Native/WgpuXr/mana_xr.rs` (raw Vulkan handles, textures over the
-runtime's swapchain images) and wgpu-hal enabling the Vulkan extensions the runtime lists (XR_KHR_vulkan_enable) --
-Direct3D is not an option: wgpu 0.19's D3D12 crashes on our compute shaders. `ManaXrSession`
-(`ManaGraphics/.../WebGPU/Xr/`) makes the session on wgpu's own device and a swapchain per eye; each frame
-`ManaWebGpuContext.RenderXrEyes` draws and submits the eyes one after the other (they share the frame uniform), and the
-window tone-maps the last one again, letterboxed. The headset's local space stands on the game camera turned by its heading
-only (`ManaXrEyes`). `MANA_VR_SCALE` (0.5..2) scales the eye resolution. Head tracking only so far: no controllers, and
-the HUD shows only in the window.
+**PC VR (Quest over Link / Air Link, or SteamVR), Windows:** Use VR on the editor viewport toolbar or Start VR / Stop VR
+at the top right during play (F5 in the editor or standalone). In scripts, set `vr` with `visible` or log its state with
+`name: "status"`. Use `--vr` or `MANA_VR=1` to start with VR enabled. The window mirrors the headset and displays
+the current status.
+Every Windows Vulkan device is made with the extensions headset runtimes share images through (`ManaXrSession`'s common
+list; `--vr` adds the runtime's own), which is what lets a session start later -- our wgpu-native's hal reads them from
+`WGPU_MANA_VK_*_EXTENSIONS`, and `Tools/Native/WgpuXr/mana_xr.rs` exports the raw Vulkan handles and wraps the runtime's
+swapchain images. `ManaXrSession` (`ManaGraphics/.../WebGPU/Xr/`) makes the session on wgpu's own device and a swapchain per
+eye; each frame `ManaWebGpuContext.RenderXrEyes` draws and submits the eyes one after the other (they share the frame
+uniform), and the window tone-maps the last one again, letterboxed; while it runs the window neither vsyncs nor limits,
+so xrWaitFrame paces. The headset's local space stands on the game camera turned by its heading only (`ManaXrEyes`).
+`MANA_VR_SCALE` (0.5..2) scales the eye resolution. Head tracking only so far: no controllers, and the HUD shows only in
+the window.
+
+**WebGPU bindings and libraries:** `ManaGraphics/Code/Graphics/WebGPU/Bindings/WebGpu.g.cs` is generated from
+wgpu-native's `webgpu.h` and `wgpu.h` by `Tools/Native/WgpuBindings/generate.py` (Silk.NET-shaped names, `api.Call(...)`;
+structs start from the C API's `_INIT` defaults; `wgpu.h`'s extras are desktop-only), with `mana_webgpu.c`, the browser's
+pointer-taking twins of the functions that pass structs by value. Windows ships our own wgpu-native build
+(`Tools/Native/build-wgpu.ps1`: the VR exports), kept as a release of this repo (`wgpu-native-<version>-mana.<n>`, with
+`THIRD-PARTY-NOTICES.txt`) that ManaGraphics downloads once and checks (`ManaWgpuRelease`/`ManaWgpuSha256`) and routes the
+imports to as `wgpu_native_mana.dll`; macOS and Linux take wgpu-native's official builds from `Alimer.WebGPU.Native`; iOS
+the official release (`build-wgpu-ios.sh`). To move to a new wgpu-native: regenerate the bindings from its headers, rebuild
+and re-release the Windows DLL, bump the package and the iOS tag and hashes, and check Dawn's header against it (the
+browser must match).
 
 Add coverage by dropping a suite in `ManaTests/Code/<System>/` and registering it in the suite list in
 `ManaTests/Code/TestRun.cs`. Suite files end in `Tests.cs`, and live under the system they exercise --
@@ -234,12 +247,17 @@ Graphics Phone (`?rendering=mobile`), Sky Simple (`?sky=simple`). `[Hitch]` line
 steady low frame rate shows as one line every few seconds.
 
 Browser-specific lessons and limits:
-- The WebGPU C shim (`ManaGraphics/Native/mana_webgpu.c`) targets the Emscripten SDK's bundled `webgpu.h`; Silk.NET.WebGPU enum values can differ from that header. Recheck mappings when either version changes, and remap local descriptor copies, never caller-owned memory, because descriptors may be reused.
-- Adapter/device requests use the JS Promise and `[JSExport]` bridge in `ManaBrowserWebGpuCallbackBridge`; routing those callbacks through the legacy Emscripten WebGPU callback path fails in this .NET wasm setup. Await `ManaBrowserInterop.InitializeAsync()` before constructing browser graphics.
+- The browser links Dawn's emdawnwebgpu (`--use-port=emdawnwebgpu`, pinned by .NET 11's Emscripten 6.0.2) and calls it
+  through the same generated bindings as desktop; its `webgpu.h` matched wgpu-native 29's for every call, struct and enum
+  we use. Functions passing a struct by value go through `mana_webgpu.c`'s twins (the wasm P/Invoke table cannot pass
+  them), and `WGPUBool` crosses as a plain uint. Recheck Dawn's header against wgpu-native's when either moves.
+- Adapter and device requests are the native ones with `AllowSpontaneous` callbacks, answered as the page's promises
+  settle while C# awaits; their userdata is a request ID (`ManaWebGpuInitializationRequests`), so a late answer after a
+  cancelled start is released, not routed. Readbacks use `AllowProcessEvents`, pumped each frame as on desktop.
 - WGSL fragment operations requiring uniform derivatives (`textureSample`, `fwidth`) must run before fragment-varying branches. Naga's uniformity analysis can also reject derivative-dependent code textually after a divergent branch, even when it is hoisted out of the branch body.
 - RID-specific web hosts need referenced projects to declare `RuntimeIdentifiers=browser-wasm`, and their `ProjectReference`s need `SetTargetFramework` for that RID. Do not rely on `-r` propagation to select the browser target.
 - Mesh import is glTF/GLB only through SharpGLTF on every platform. The rigged glTF skinning/animation path still lacks a validated browser fixture.
-- The planet (Planet Showcase) plays in the browser: `ManaLevelAssetPreloader.PlanetAssets` fetches the Natural Earth files it reads (published from `Assets/GeoData` by `publish_assets.py`'s `PLANET_DATA` -- keep the two alike); its picture is 4096 wide there and detail tiles get the 50 m borders; GIBS, the Terrarium tiles, adsbdb and the relay all allow cross-origin reads. No GPU readback in the browser (`wgpuBufferMapAsync`'s callback cannot reach managed code), so `IHeightSamplingComputeDevice.CanSampleHeights` is false there and terrain heights are sampled on the CPU. `PlanetPlay` drives a planet level each frame in both play modes.
+- The planet (Planet Showcase) plays in the browser: `ManaLevelAssetPreloader.PlanetAssets` fetches the Natural Earth files it reads (published from `Assets/GeoData` by `publish_assets.py`'s `PLANET_DATA` -- keep the two alike); its picture is 4096 wide there and detail tiles get the 50 m borders; GIBS, the Terrarium tiles, adsbdb and the relay all allow cross-origin reads. The browser keeps terrain height sampling on the CPU (`IHeightSamplingComputeDevice.CanSampleHeights` is false). `PlanetPlay` drives a planet level each frame in both play modes.
 - The tab's heap stops at 2 GB, and its files live in that heap: browser play logs `[Memory]` every 10 s. Pictures decoded
   once and dropped (streamed tiles) use `ManaImageCodec.LoadOnceAsync`, not `PrepareAsync`, whose cache (capped at 256 MB)
   is for assets loaded later. Nothing is cached to "disk" there (Terrarium tiles; detail tiles are deleted once

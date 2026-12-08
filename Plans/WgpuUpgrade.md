@@ -1,6 +1,17 @@
 # Upgrading wgpu-native 0.19 -> 29
 
-Scoped 2026-12-07. Nothing changed yet; this is what the move would take.
+Scoped 2026-12-07. Work is on `net11-wgpu29`. The original scope is recorded below.
+
+## PC VR
+
+Use **VR** on the editor viewport toolbar or **Start VR / Stop VR** at the top right during play (F5 in the editor or standalone)
+to control a Quest Link, Air Link, or SteamVR session. `--vr` enables it at startup. The `vr` automation
+command accepts `visible` to toggle it or `name: "status"` to report the state.
+
+The Windows wgpu-native 29 library includes the OpenXR Vulkan exports and enables the shared-image extensions
+when creating the graphics device. Windows automation verified live start and stop in the editor's F5 play mode
+with Meta OpenXR. The runtime created both eye swapchains and waited for the headset to become ready. Stereo
+output still needs verification with the headset active.
 
 ## Where we are
 

@@ -11,7 +11,7 @@ undefined" -- new C# calling a function the cached JS copy doesn't have yet.
 Sending no-store on everything costs nothing locally and makes "did I actually reload my changes?"
 a question you never have to ask.
 
-Usage:  python3 serve.py [port] [bundle]  (port defaults to 8000; bundle, to this project's published AppBundle --
+Usage:  python3 serve.py [port] [bundle]  (port defaults to 8000; bundle, to this project's published wwwroot --
         another host's, such as a games repo's, passes its own)
 """
 
@@ -23,7 +23,7 @@ import sys
 DEFAULT_PORT = 8000
 APP_BUNDLE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "Artifacts", "Bin", "ManaEditor.Web", "Release", "net11.0", "browser-wasm", "AppBundle",
+    "Artifacts", "Bin", "ManaEditor.Web", "Release", "net11.0", "publish", "wwwroot",
 )
 
 
@@ -45,7 +45,7 @@ def main():
     app_bundle = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else APP_BUNDLE
 
     if not os.path.isdir(app_bundle):
-        print(f"AppBundle not found at {app_bundle}")
+        print(f"Published web root not found at {app_bundle}")
         print("Publish first:  dotnet publish ManaEditor.Web/ManaEditor.Web.csproj -c Release")
         return 1
 

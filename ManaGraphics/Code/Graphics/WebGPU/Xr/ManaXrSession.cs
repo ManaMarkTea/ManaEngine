@@ -54,9 +54,11 @@ namespace ManaGraphics.Code.Graphics.Xr
         // What headset runtimes ask a Vulkan device for (Meta's and SteamVR's lists): sharing images, semaphores and
         // fences with the compositor's process. Every Windows device is made with them, so VR can start at any time.
         private const string CommonInstanceExtensions =
+            "VK_KHR_surface VK_KHR_win32_surface " +
             "VK_KHR_external_memory_capabilities VK_KHR_external_semaphore_capabilities VK_KHR_external_fence_capabilities " +
             "VK_KHR_get_physical_device_properties2";
         private const string CommonDeviceExtensions =
+            "VK_KHR_swapchain " +
             "VK_KHR_external_memory VK_KHR_external_memory_win32 VK_KHR_external_semaphore VK_KHR_external_semaphore_win32 " +
             "VK_KHR_external_fence VK_KHR_external_fence_win32 VK_KHR_get_memory_requirements2 VK_KHR_dedicated_allocation";
 

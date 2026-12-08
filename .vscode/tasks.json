@@ -306,11 +306,11 @@
       "dependsOrder": "sequence"
     },
     {
-      "label": "Build: AudioSmoke.Web (Debug)",
+      "label": "Publish: AudioSmoke.Web (Debug)",
       "type": "process",
       "command": "dotnet",
       "args": [
-        "build",
+        "publish",
         "${workspaceFolder}/Tools/AudioSmoke.Web/AudioSmoke.Web.csproj",
         "-c",
         "Debug",
@@ -334,9 +334,9 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "${workspaceFolder}/Artifacts/Bin/AudioSmoke.Web/Debug/net11.0/browser-wasm/AppBundle"
+        "${workspaceFolder}/Artifacts/Bin/AudioSmoke.Web/Debug/net11.0/publish/wwwroot"
       ],
-      "dependsOn": "Build: AudioSmoke.Web (Debug)",
+      "dependsOn": "Publish: AudioSmoke.Web (Debug)",
       "dependsOrder": "sequence",
       "problemMatcher": [],
       "detail": "Build and serve the browser audio harness at http://localhost:8766."
@@ -434,7 +434,7 @@
       "id": "appBundle",
       "type": "promptString",
       "description": "Path to an existing published AppBundle",
-      "default": "Artifacts/Bin/ManaEditor.Web/Release/net11.0/browser-wasm/AppBundle"
+      "default": "Artifacts/Bin/ManaEditor.Web/Release/net11.0/publish/wwwroot"
     }
   ]
 }

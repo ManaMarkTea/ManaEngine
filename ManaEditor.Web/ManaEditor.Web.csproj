@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
 
   <!-- One browser host selects editor or standalone play at startup; the build settings are shared in ManaWebHost.props. -->
   <ItemGroup>

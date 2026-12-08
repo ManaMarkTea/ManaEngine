@@ -3,6 +3,9 @@ using Mana.Code.Components;
 using ManaUI;
 using Mana.Code.UI;
 using Mana.Code.UI.ManaUi;
+#if !MANA_BROWSER
+using ManaCore.Graphics;
+#endif
 using Button = ManaUI.Button;
 
 namespace ManaEditor.Code.UI.ManaUi
@@ -48,6 +51,17 @@ namespace ManaEditor.Code.UI.ManaUi
                 ToolbarIcons.IconButton(theme, DrawLightBulb, "Light icons: click one to select its light; the selected one shows its range.",
                     () => ManaEditorGizmos.ShowLights, () => ManaEditorGizmos.ShowLights = !ManaEditorGizmos.ShowLights));
 
+#if !MANA_BROWSER
+            if (OperatingSystem.IsWindows())
+            {
+                var vrButton = new Button { Height = ToolbarIcons.ButtonSize }.Label("VR")
+                    .WithTooltip("Toggle the PC VR headset. Requires the Vulkan backend.")
+                    .OnClick(() => ManaXr.Requested = !ManaXr.Requested);
+                vrButton.BindPolled(el => el.IsEnabled, () => ManaXr.Supported);
+                vrButton.BindPolled(el => el.Variant, () => ManaXr.Requested ? ButtonVariant.Primary : ButtonVariant.Subtle);
+                tools.Children.Insert(0, vrButton);
+            }
+#endif
             return new Grid().Columns("Auto, *, Auto").Rows("*").Children(
                 Build(editor, camera, world).GridColumn(0),
                 tools.CenterV().Margin(0.0f, 0.0f, 6.0f, 0.0f).GridColumn(2));

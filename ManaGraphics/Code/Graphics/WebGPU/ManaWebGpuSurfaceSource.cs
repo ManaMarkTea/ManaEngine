@@ -1,4 +1,3 @@
-#if !MANA_BROWSER
 using System.Runtime.InteropServices;
 using ManaGraphics.Code.Graphics.Bindings;
 using Silk.NET.Core.Contexts;
@@ -12,6 +11,7 @@ namespace ManaGraphics.Code.Graphics
     /// </summary>
     internal static unsafe class ManaWebGpuSurfaceSource
     {
+#if !MANA_BROWSER
         public static Surface* Create(IWindow window, WebGPU api, Instance* instance)
         {
             var native = window.Native ?? throw new InvalidOperationException("The window has no native handles.");
@@ -62,6 +62,8 @@ namespace ManaGraphics.Code.Graphics
             throw new PlatformNotSupportedException($"No WebGPU surface for a {native.Kind} window.");
         }
 
+#endif
+
         // The surface's own first choice, the sRGB variant of it where the capabilities list one.
         public static TextureFormat PreferredFormat(WebGPU api, Surface* surface, Adapter* adapter)
         {
@@ -90,6 +92,7 @@ namespace ManaGraphics.Code.Graphics
             }
         }
 
+#if !MANA_BROWSER
         // NSWindow -> contentView, made layer-backed by a new CAMetalLayer.
         private static nint MetalLayerFor(nint nsWindow)
         {
@@ -131,6 +134,6 @@ namespace ManaGraphics.Code.Graphics
 
         private static void SendPointer(nint receiver, string selector, nint value) =>
             objc_msgSend_pointer(receiver, sel_registerName(selector), value);
+#endif
     }
 }
-#endif

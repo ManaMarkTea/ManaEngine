@@ -2,13 +2,14 @@ using System.Collections.Concurrent;
 
 namespace ManaGraphics.Code.Graphics;
 
-// Browser promises can settle after a context closes or a newer one starts initializing.
+// Browser adapter and device requests settle asynchronously, possibly after their context closed or a newer one started.
+// The callback's userdata is a request ID, never a pointer to managed state, so a late answer finds nothing to route to.
 internal static class ManaWebGpuInitializationRequests
 {
     private static long _nextId;
-    private static readonly ConcurrentDictionary<int, Func<int, bool>> Pending = new();
+    private static readonly ConcurrentDictionary<int, Func<nint, bool>> Pending = new();
 
-    internal static int Register(Func<int, bool> accept)
+    internal static int Register(Func<nint, bool> accept)
     {
         var id = Interlocked.Increment(ref _nextId);
         if (id <= 0 || id > int.MaxValue)
@@ -19,7 +20,9 @@ internal static class ManaWebGpuInitializationRequests
         return (int)id;
     }
 
-    internal static bool Complete(int id, int handle) =>
+    /// <summary>Hands <paramref name="handle"/> (0 on failure) to its request; false when nobody took it, and the
+    /// caller releases it.</summary>
+    internal static bool Complete(int id, nint handle) =>
         Pending.TryRemove(id, out var accept) && accept(handle);
 
     internal static void Cancel(int id) => Pending.TryRemove(id, out _);

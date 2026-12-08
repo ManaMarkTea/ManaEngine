@@ -2268,9 +2268,14 @@ namespace ManaGraphics.Code.Graphics.Bindings
         [DllImport(Library, EntryPoint = "wgpuGetInstanceLimits", CallingConvention = CallingConvention.Cdecl)]
         public static extern Status GetInstanceLimits(InstanceLimits* limits);
         [DllImport(Library, EntryPoint = "wgpuHasInstanceFeature", CallingConvention = CallingConvention.Cdecl)]
-        public static extern Bool32 HasInstanceFeature(InstanceFeatureName feature);
+        public static extern uint HasInstanceFeature(InstanceFeatureName feature);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuGetProcAddress", CallingConvention = CallingConvention.Cdecl)]
+        public static extern delegate* unmanaged[Cdecl]<void> GetProcAddress(StringView* procName);
+#else
         [DllImport(Library, EntryPoint = "wgpuGetProcAddress", CallingConvention = CallingConvention.Cdecl)]
         public static extern delegate* unmanaged[Cdecl]<void> GetProcAddress(StringView procName);
+#endif
         [DllImport(Library, EntryPoint = "wgpuAdapterGetFeatures", CallingConvention = CallingConvention.Cdecl)]
         public static extern void AdapterGetFeatures(Adapter* adapter, SupportedFeatures* features);
         [DllImport(Library, EntryPoint = "wgpuAdapterGetInfo", CallingConvention = CallingConvention.Cdecl)]
@@ -2278,23 +2283,43 @@ namespace ManaGraphics.Code.Graphics.Bindings
         [DllImport(Library, EntryPoint = "wgpuAdapterGetLimits", CallingConvention = CallingConvention.Cdecl)]
         public static extern Status AdapterGetLimits(Adapter* adapter, Limits* limits);
         [DllImport(Library, EntryPoint = "wgpuAdapterHasFeature", CallingConvention = CallingConvention.Cdecl)]
-        public static extern Bool32 AdapterHasFeature(Adapter* adapter, FeatureName feature);
+        public static extern uint AdapterHasFeature(Adapter* adapter, FeatureName feature);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuAdapterRequestDevice", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void AdapterRequestDevice(Adapter* adapter, DeviceDescriptor* descriptor, RequestDeviceCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuAdapterRequestDevice", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future AdapterRequestDevice(Adapter* adapter, DeviceDescriptor* descriptor, RequestDeviceCallbackInfo callbackInfo);
+#endif
         [DllImport(Library, EntryPoint = "wgpuAdapterAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void AdapterAddRef(Adapter* adapter);
         [DllImport(Library, EntryPoint = "wgpuAdapterRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void AdapterRelease(Adapter* adapter);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuAdapterInfoFreeMembers", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void AdapterInfoFreeMembers(AdapterInfo* adapterInfo);
+#else
         [DllImport(Library, EntryPoint = "wgpuAdapterInfoFreeMembers", CallingConvention = CallingConvention.Cdecl)]
         public static extern void AdapterInfoFreeMembers(AdapterInfo adapterInfo);
+#endif
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuBindGroupSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void BindGroupSetLabel(BindGroup* bindGroup, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuBindGroupSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BindGroupSetLabel(BindGroup* bindGroup, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuBindGroupAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BindGroupAddRef(BindGroup* bindGroup);
         [DllImport(Library, EntryPoint = "wgpuBindGroupRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BindGroupRelease(BindGroup* bindGroup);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuBindGroupLayoutSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void BindGroupLayoutSetLabel(BindGroupLayout* bindGroupLayout, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuBindGroupLayoutSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BindGroupLayoutSetLabel(BindGroupLayout* bindGroupLayout, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuBindGroupLayoutAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BindGroupLayoutAddRef(BindGroupLayout* bindGroupLayout);
         [DllImport(Library, EntryPoint = "wgpuBindGroupLayoutRelease", CallingConvention = CallingConvention.Cdecl)]
@@ -2311,12 +2336,22 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern ulong BufferGetSize(Buffer* buffer);
         [DllImport(Library, EntryPoint = "wgpuBufferGetUsage", CallingConvention = CallingConvention.Cdecl)]
         public static extern BufferUsage BufferGetUsage(Buffer* buffer);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuBufferMapAsync", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void BufferMapAsync(Buffer* buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuBufferMapAsync", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future BufferMapAsync(Buffer* buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo callbackInfo);
+#endif
         [DllImport(Library, EntryPoint = "wgpuBufferReadMappedRange", CallingConvention = CallingConvention.Cdecl)]
         public static extern Status BufferReadMappedRange(Buffer* buffer, nuint offset, void* data, nuint size);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuBufferSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void BufferSetLabel(Buffer* buffer, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuBufferSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BufferSetLabel(Buffer* buffer, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuBufferUnmap", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BufferUnmap(Buffer* buffer);
         [DllImport(Library, EntryPoint = "wgpuBufferWriteMappedRange", CallingConvention = CallingConvention.Cdecl)]
@@ -2325,8 +2360,13 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void BufferAddRef(Buffer* buffer);
         [DllImport(Library, EntryPoint = "wgpuBufferRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void BufferRelease(Buffer* buffer);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuCommandBufferSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void CommandBufferSetLabel(CommandBuffer* commandBuffer, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuCommandBufferSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandBufferSetLabel(CommandBuffer* commandBuffer, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuCommandBufferAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandBufferAddRef(CommandBuffer* commandBuffer);
         [DllImport(Library, EntryPoint = "wgpuCommandBufferRelease", CallingConvention = CallingConvention.Cdecl)]
@@ -2347,16 +2387,31 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void CommandEncoderCopyTextureToTexture(CommandEncoder* commandEncoder, TexelCopyTextureInfo* source, TexelCopyTextureInfo* destination, Extent3D* copySize);
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderFinish", CallingConvention = CallingConvention.Cdecl)]
         public static extern CommandBuffer* CommandEncoderFinish(CommandEncoder* commandEncoder, CommandBufferDescriptor* descriptor);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuCommandEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void CommandEncoderInsertDebugMarker(CommandEncoder* commandEncoder, StringView* markerLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandEncoderInsertDebugMarker(CommandEncoder* commandEncoder, StringView markerLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderPopDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandEncoderPopDebugGroup(CommandEncoder* commandEncoder);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuCommandEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void CommandEncoderPushDebugGroup(CommandEncoder* commandEncoder, StringView* groupLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandEncoderPushDebugGroup(CommandEncoder* commandEncoder, StringView groupLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderResolveQuerySet", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandEncoderResolveQuerySet(CommandEncoder* commandEncoder, QuerySet* querySet, uint firstQuery, uint queryCount, Buffer* destination, ulong destinationOffset);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuCommandEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void CommandEncoderSetLabel(CommandEncoder* commandEncoder, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandEncoderSetLabel(CommandEncoder* commandEncoder, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderWriteTimestamp", CallingConvention = CallingConvention.Cdecl)]
         public static extern void CommandEncoderWriteTimestamp(CommandEncoder* commandEncoder, QuerySet* querySet, uint queryIndex);
         [DllImport(Library, EntryPoint = "wgpuCommandEncoderAddRef", CallingConvention = CallingConvention.Cdecl)]
@@ -2369,20 +2424,35 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void ComputePassEncoderDispatchWorkgroupsIndirect(ComputePassEncoder* computePassEncoder, Buffer* indirectBuffer, ulong indirectOffset);
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderEnd", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderEnd(ComputePassEncoder* computePassEncoder);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuComputePassEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ComputePassEncoderInsertDebugMarker(ComputePassEncoder* computePassEncoder, StringView* markerLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderInsertDebugMarker(ComputePassEncoder* computePassEncoder, StringView markerLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderPopDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderPopDebugGroup(ComputePassEncoder* computePassEncoder);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuComputePassEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ComputePassEncoderPushDebugGroup(ComputePassEncoder* computePassEncoder, StringView* groupLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderPushDebugGroup(ComputePassEncoder* computePassEncoder, StringView groupLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderSetBindGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderSetBindGroup(ComputePassEncoder* computePassEncoder, uint groupIndex, BindGroup* group, nuint dynamicOffsetCount, uint* dynamicOffsets);
 #if !MANA_BROWSER
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderSetImmediates", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderSetImmediates(ComputePassEncoder* computePassEncoder, uint offset, void* data, nuint size);
 #endif
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuComputePassEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ComputePassEncoderSetLabel(ComputePassEncoder* computePassEncoder, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderSetLabel(ComputePassEncoder* computePassEncoder, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderSetPipeline", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePassEncoderSetPipeline(ComputePassEncoder* computePassEncoder, ComputePipeline* pipeline);
         [DllImport(Library, EntryPoint = "wgpuComputePassEncoderAddRef", CallingConvention = CallingConvention.Cdecl)]
@@ -2391,8 +2461,13 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void ComputePassEncoderRelease(ComputePassEncoder* computePassEncoder);
         [DllImport(Library, EntryPoint = "wgpuComputePipelineGetBindGroupLayout", CallingConvention = CallingConvention.Cdecl)]
         public static extern BindGroupLayout* ComputePipelineGetBindGroupLayout(ComputePipeline* computePipeline, uint groupIndex);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuComputePipelineSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ComputePipelineSetLabel(ComputePipeline* computePipeline, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuComputePipelineSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePipelineSetLabel(ComputePipeline* computePipeline, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuComputePipelineAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ComputePipelineAddRef(ComputePipeline* computePipeline);
         [DllImport(Library, EntryPoint = "wgpuComputePipelineRelease", CallingConvention = CallingConvention.Cdecl)]
@@ -2407,8 +2482,13 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern CommandEncoder* DeviceCreateCommandEncoder(Device* device, CommandEncoderDescriptor* descriptor);
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateComputePipeline", CallingConvention = CallingConvention.Cdecl)]
         public static extern ComputePipeline* DeviceCreateComputePipeline(Device* device, ComputePipelineDescriptor* descriptor);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuDeviceCreateComputePipelineAsync", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void DeviceCreateComputePipelineAsync(Device* device, ComputePipelineDescriptor* descriptor, CreateComputePipelineAsyncCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateComputePipelineAsync", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future DeviceCreateComputePipelineAsync(Device* device, ComputePipelineDescriptor* descriptor, CreateComputePipelineAsyncCallbackInfo callbackInfo);
+#endif
         [DllImport(Library, EntryPoint = "wgpuDeviceCreatePipelineLayout", CallingConvention = CallingConvention.Cdecl)]
         public static extern PipelineLayout* DeviceCreatePipelineLayout(Device* device, PipelineLayoutDescriptor* descriptor);
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateQuerySet", CallingConvention = CallingConvention.Cdecl)]
@@ -2417,8 +2497,13 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern RenderBundleEncoder* DeviceCreateRenderBundleEncoder(Device* device, RenderBundleEncoderDescriptor* descriptor);
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateRenderPipeline", CallingConvention = CallingConvention.Cdecl)]
         public static extern RenderPipeline* DeviceCreateRenderPipeline(Device* device, RenderPipelineDescriptor* descriptor);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuDeviceCreateRenderPipelineAsync", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void DeviceCreateRenderPipelineAsync(Device* device, RenderPipelineDescriptor* descriptor, CreateRenderPipelineAsyncCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateRenderPipelineAsync", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future DeviceCreateRenderPipelineAsync(Device* device, RenderPipelineDescriptor* descriptor, CreateRenderPipelineAsyncCallbackInfo callbackInfo);
+#endif
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateSampler", CallingConvention = CallingConvention.Cdecl)]
         public static extern Sampler* DeviceCreateSampler(Device* device, SamplerDescriptor* descriptor);
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateShaderModule", CallingConvention = CallingConvention.Cdecl)]
@@ -2433,24 +2518,44 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void DeviceGetFeatures(Device* device, SupportedFeatures* features);
         [DllImport(Library, EntryPoint = "wgpuDeviceGetLimits", CallingConvention = CallingConvention.Cdecl)]
         public static extern Status DeviceGetLimits(Device* device, Limits* limits);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuDeviceGetLostFuture", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void DeviceGetLostFuture(Device* device, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuDeviceGetLostFuture", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future DeviceGetLostFuture(Device* device);
+#endif
         [DllImport(Library, EntryPoint = "wgpuDeviceGetQueue", CallingConvention = CallingConvention.Cdecl)]
         public static extern Queue* DeviceGetQueue(Device* device);
         [DllImport(Library, EntryPoint = "wgpuDeviceHasFeature", CallingConvention = CallingConvention.Cdecl)]
-        public static extern Bool32 DeviceHasFeature(Device* device, FeatureName feature);
+        public static extern uint DeviceHasFeature(Device* device, FeatureName feature);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuDevicePopErrorScope", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void DevicePopErrorScope(Device* device, PopErrorScopeCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuDevicePopErrorScope", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future DevicePopErrorScope(Device* device, PopErrorScopeCallbackInfo callbackInfo);
+#endif
         [DllImport(Library, EntryPoint = "wgpuDevicePushErrorScope", CallingConvention = CallingConvention.Cdecl)]
         public static extern void DevicePushErrorScope(Device* device, ErrorFilter filter);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuDeviceSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void DeviceSetLabel(Device* device, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuDeviceSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void DeviceSetLabel(Device* device, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuDeviceAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void DeviceAddRef(Device* device);
         [DllImport(Library, EntryPoint = "wgpuDeviceRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void DeviceRelease(Device* device);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuExternalTextureSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ExternalTextureSetLabel(ExternalTexture* externalTexture, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuExternalTextureSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ExternalTextureSetLabel(ExternalTexture* externalTexture, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuExternalTextureAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ExternalTextureAddRef(ExternalTexture* externalTexture);
         [DllImport(Library, EntryPoint = "wgpuExternalTextureRelease", CallingConvention = CallingConvention.Cdecl)]
@@ -2460,19 +2565,29 @@ namespace ManaGraphics.Code.Graphics.Bindings
         [DllImport(Library, EntryPoint = "wgpuInstanceGetWGSLLanguageFeatures", CallingConvention = CallingConvention.Cdecl)]
         public static extern void InstanceGetWGSLLanguageFeatures(Instance* instance, SupportedWGSLLanguageFeatures* features);
         [DllImport(Library, EntryPoint = "wgpuInstanceHasWGSLLanguageFeature", CallingConvention = CallingConvention.Cdecl)]
-        public static extern Bool32 InstanceHasWGSLLanguageFeature(Instance* instance, WGSLLanguageFeatureName feature);
+        public static extern uint InstanceHasWGSLLanguageFeature(Instance* instance, WGSLLanguageFeatureName feature);
         [DllImport(Library, EntryPoint = "wgpuInstanceProcessEvents", CallingConvention = CallingConvention.Cdecl)]
         public static extern void InstanceProcessEvents(Instance* instance);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuInstanceRequestAdapter", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void InstanceRequestAdapter(Instance* instance, RequestAdapterOptions* options, RequestAdapterCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuInstanceRequestAdapter", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future InstanceRequestAdapter(Instance* instance, RequestAdapterOptions* options, RequestAdapterCallbackInfo callbackInfo);
+#endif
         [DllImport(Library, EntryPoint = "wgpuInstanceWaitAny", CallingConvention = CallingConvention.Cdecl)]
         public static extern WaitStatus InstanceWaitAny(Instance* instance, nuint futureCount, FutureWaitInfo* futures, ulong timeoutNS);
         [DllImport(Library, EntryPoint = "wgpuInstanceAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void InstanceAddRef(Instance* instance);
         [DllImport(Library, EntryPoint = "wgpuInstanceRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void InstanceRelease(Instance* instance);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuPipelineLayoutSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void PipelineLayoutSetLabel(PipelineLayout* pipelineLayout, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuPipelineLayoutSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void PipelineLayoutSetLabel(PipelineLayout* pipelineLayout, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuPipelineLayoutAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void PipelineLayoutAddRef(PipelineLayout* pipelineLayout);
         [DllImport(Library, EntryPoint = "wgpuPipelineLayoutRelease", CallingConvention = CallingConvention.Cdecl)]
@@ -2483,16 +2598,31 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern uint QuerySetGetCount(QuerySet* querySet);
         [DllImport(Library, EntryPoint = "wgpuQuerySetGetType", CallingConvention = CallingConvention.Cdecl)]
         public static extern QueryType QuerySetGetType(QuerySet* querySet);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuQuerySetSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void QuerySetSetLabel(QuerySet* querySet, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuQuerySetSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void QuerySetSetLabel(QuerySet* querySet, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuQuerySetAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void QuerySetAddRef(QuerySet* querySet);
         [DllImport(Library, EntryPoint = "wgpuQuerySetRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void QuerySetRelease(QuerySet* querySet);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuQueueOnSubmittedWorkDone", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void QueueOnSubmittedWorkDone(Queue* queue, QueueWorkDoneCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuQueueOnSubmittedWorkDone", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future QueueOnSubmittedWorkDone(Queue* queue, QueueWorkDoneCallbackInfo callbackInfo);
+#endif
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuQueueSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void QueueSetLabel(Queue* queue, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuQueueSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void QueueSetLabel(Queue* queue, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuQueueSubmit", CallingConvention = CallingConvention.Cdecl)]
         public static extern void QueueSubmit(Queue* queue, nuint commandCount, CommandBuffer** commands);
         [DllImport(Library, EntryPoint = "wgpuQueueWriteBuffer", CallingConvention = CallingConvention.Cdecl)]
@@ -2503,8 +2633,13 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void QueueAddRef(Queue* queue);
         [DllImport(Library, EntryPoint = "wgpuQueueRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void QueueRelease(Queue* queue);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderBundleSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderBundleSetLabel(RenderBundle* renderBundle, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderBundleSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleSetLabel(RenderBundle* renderBundle, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderBundleAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleAddRef(RenderBundle* renderBundle);
         [DllImport(Library, EntryPoint = "wgpuRenderBundleRelease", CallingConvention = CallingConvention.Cdecl)]
@@ -2519,12 +2654,22 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void RenderBundleEncoderDrawIndirect(RenderBundleEncoder* renderBundleEncoder, Buffer* indirectBuffer, ulong indirectOffset);
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderFinish", CallingConvention = CallingConvention.Cdecl)]
         public static extern RenderBundle* RenderBundleEncoderFinish(RenderBundleEncoder* renderBundleEncoder, RenderBundleDescriptor* descriptor);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderBundleEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderBundleEncoderInsertDebugMarker(RenderBundleEncoder* renderBundleEncoder, StringView* markerLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleEncoderInsertDebugMarker(RenderBundleEncoder* renderBundleEncoder, StringView markerLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderPopDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleEncoderPopDebugGroup(RenderBundleEncoder* renderBundleEncoder);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderBundleEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderBundleEncoderPushDebugGroup(RenderBundleEncoder* renderBundleEncoder, StringView* groupLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleEncoderPushDebugGroup(RenderBundleEncoder* renderBundleEncoder, StringView groupLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderSetBindGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleEncoderSetBindGroup(RenderBundleEncoder* renderBundleEncoder, uint groupIndex, BindGroup* group, nuint dynamicOffsetCount, uint* dynamicOffsets);
 #if !MANA_BROWSER
@@ -2533,8 +2678,13 @@ namespace ManaGraphics.Code.Graphics.Bindings
 #endif
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderSetIndexBuffer", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleEncoderSetIndexBuffer(RenderBundleEncoder* renderBundleEncoder, Buffer* buffer, IndexFormat format, ulong offset, ulong size);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderBundleEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderBundleEncoderSetLabel(RenderBundleEncoder* renderBundleEncoder, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleEncoderSetLabel(RenderBundleEncoder* renderBundleEncoder, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderSetPipeline", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderBundleEncoderSetPipeline(RenderBundleEncoder* renderBundleEncoder, RenderPipeline* pipeline);
         [DllImport(Library, EntryPoint = "wgpuRenderBundleEncoderSetVertexBuffer", CallingConvention = CallingConvention.Cdecl)]
@@ -2559,12 +2709,22 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void RenderPassEncoderEndOcclusionQuery(RenderPassEncoder* renderPassEncoder);
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderExecuteBundles", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderExecuteBundles(RenderPassEncoder* renderPassEncoder, nuint bundleCount, RenderBundle** bundles);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderPassEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderPassEncoderInsertDebugMarker(RenderPassEncoder* renderPassEncoder, StringView* markerLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderInsertDebugMarker", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderInsertDebugMarker(RenderPassEncoder* renderPassEncoder, StringView markerLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderPopDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderPopDebugGroup(RenderPassEncoder* renderPassEncoder);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderPassEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderPassEncoderPushDebugGroup(RenderPassEncoder* renderPassEncoder, StringView* groupLabel);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderPushDebugGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderPushDebugGroup(RenderPassEncoder* renderPassEncoder, StringView groupLabel);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderSetBindGroup", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderSetBindGroup(RenderPassEncoder* renderPassEncoder, uint groupIndex, BindGroup* group, nuint dynamicOffsetCount, uint* dynamicOffsets);
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderSetBlendConstant", CallingConvention = CallingConvention.Cdecl)]
@@ -2575,8 +2735,13 @@ namespace ManaGraphics.Code.Graphics.Bindings
 #endif
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderSetIndexBuffer", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderSetIndexBuffer(RenderPassEncoder* renderPassEncoder, Buffer* buffer, IndexFormat format, ulong offset, ulong size);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderPassEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderPassEncoderSetLabel(RenderPassEncoder* renderPassEncoder, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderSetLabel(RenderPassEncoder* renderPassEncoder, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderSetPipeline", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPassEncoderSetPipeline(RenderPassEncoder* renderPassEncoder, RenderPipeline* pipeline);
         [DllImport(Library, EntryPoint = "wgpuRenderPassEncoderSetScissorRect", CallingConvention = CallingConvention.Cdecl)]
@@ -2593,32 +2758,67 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void RenderPassEncoderRelease(RenderPassEncoder* renderPassEncoder);
         [DllImport(Library, EntryPoint = "wgpuRenderPipelineGetBindGroupLayout", CallingConvention = CallingConvention.Cdecl)]
         public static extern BindGroupLayout* RenderPipelineGetBindGroupLayout(RenderPipeline* renderPipeline, uint groupIndex);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuRenderPipelineSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void RenderPipelineSetLabel(RenderPipeline* renderPipeline, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuRenderPipelineSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPipelineSetLabel(RenderPipeline* renderPipeline, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuRenderPipelineAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPipelineAddRef(RenderPipeline* renderPipeline);
         [DllImport(Library, EntryPoint = "wgpuRenderPipelineRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void RenderPipelineRelease(RenderPipeline* renderPipeline);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuSamplerSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SamplerSetLabel(Sampler* sampler, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuSamplerSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SamplerSetLabel(Sampler* sampler, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuSamplerAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SamplerAddRef(Sampler* sampler);
         [DllImport(Library, EntryPoint = "wgpuSamplerRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SamplerRelease(Sampler* sampler);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuShaderModuleGetCompilationInfo", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ShaderModuleGetCompilationInfo(ShaderModule* shaderModule, CompilationInfoCallbackInfo* callbackInfo, Future* result);
+#else
         [DllImport(Library, EntryPoint = "wgpuShaderModuleGetCompilationInfo", CallingConvention = CallingConvention.Cdecl)]
         public static extern Future ShaderModuleGetCompilationInfo(ShaderModule* shaderModule, CompilationInfoCallbackInfo callbackInfo);
+#endif
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuShaderModuleSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ShaderModuleSetLabel(ShaderModule* shaderModule, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuShaderModuleSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ShaderModuleSetLabel(ShaderModule* shaderModule, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuShaderModuleAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ShaderModuleAddRef(ShaderModule* shaderModule);
         [DllImport(Library, EntryPoint = "wgpuShaderModuleRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void ShaderModuleRelease(ShaderModule* shaderModule);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuSupportedFeaturesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SupportedFeaturesFreeMembers(SupportedFeatures* supportedFeatures);
+#else
         [DllImport(Library, EntryPoint = "wgpuSupportedFeaturesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SupportedFeaturesFreeMembers(SupportedFeatures supportedFeatures);
+#endif
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuSupportedInstanceFeaturesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SupportedInstanceFeaturesFreeMembers(SupportedInstanceFeatures* supportedInstanceFeatures);
+#else
         [DllImport(Library, EntryPoint = "wgpuSupportedInstanceFeaturesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SupportedInstanceFeaturesFreeMembers(SupportedInstanceFeatures supportedInstanceFeatures);
+#endif
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuSupportedWGSLLanguageFeaturesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SupportedWGSLLanguageFeaturesFreeMembers(SupportedWGSLLanguageFeatures* supportedWGSLLanguageFeatures);
+#else
         [DllImport(Library, EntryPoint = "wgpuSupportedWGSLLanguageFeaturesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SupportedWGSLLanguageFeaturesFreeMembers(SupportedWGSLLanguageFeatures supportedWGSLLanguageFeatures);
+#endif
         [DllImport(Library, EntryPoint = "wgpuSurfaceConfigure", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SurfaceConfigure(Surface* surface, SurfaceConfiguration* config);
         [DllImport(Library, EntryPoint = "wgpuSurfaceGetCapabilities", CallingConvention = CallingConvention.Cdecl)]
@@ -2627,16 +2827,26 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern void SurfaceGetCurrentTexture(Surface* surface, SurfaceTexture* surfaceTexture);
         [DllImport(Library, EntryPoint = "wgpuSurfacePresent", CallingConvention = CallingConvention.Cdecl)]
         public static extern Status SurfacePresent(Surface* surface);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuSurfaceSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SurfaceSetLabel(Surface* surface, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuSurfaceSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SurfaceSetLabel(Surface* surface, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuSurfaceUnconfigure", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SurfaceUnconfigure(Surface* surface);
         [DllImport(Library, EntryPoint = "wgpuSurfaceAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SurfaceAddRef(Surface* surface);
         [DllImport(Library, EntryPoint = "wgpuSurfaceRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SurfaceRelease(Surface* surface);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuSurfaceCapabilitiesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SurfaceCapabilitiesFreeMembers(SurfaceCapabilities* surfaceCapabilities);
+#else
         [DllImport(Library, EntryPoint = "wgpuSurfaceCapabilitiesFreeMembers", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SurfaceCapabilitiesFreeMembers(SurfaceCapabilities surfaceCapabilities);
+#endif
         [DllImport(Library, EntryPoint = "wgpuTextureCreateView", CallingConvention = CallingConvention.Cdecl)]
         public static extern TextureView* TextureCreateView(Texture* texture, TextureViewDescriptor* descriptor);
         [DllImport(Library, EntryPoint = "wgpuTextureDestroy", CallingConvention = CallingConvention.Cdecl)]
@@ -2659,14 +2869,24 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public static extern TextureUsage TextureGetUsage(Texture* texture);
         [DllImport(Library, EntryPoint = "wgpuTextureGetWidth", CallingConvention = CallingConvention.Cdecl)]
         public static extern uint TextureGetWidth(Texture* texture);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuTextureSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void TextureSetLabel(Texture* texture, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuTextureSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void TextureSetLabel(Texture* texture, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuTextureAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void TextureAddRef(Texture* texture);
         [DllImport(Library, EntryPoint = "wgpuTextureRelease", CallingConvention = CallingConvention.Cdecl)]
         public static extern void TextureRelease(Texture* texture);
+#if MANA_BROWSER
+        [DllImport(Library, EntryPoint = "mana_wgpuTextureViewSetLabel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void TextureViewSetLabel(TextureView* textureView, StringView* label);
+#else
         [DllImport(Library, EntryPoint = "wgpuTextureViewSetLabel", CallingConvention = CallingConvention.Cdecl)]
         public static extern void TextureViewSetLabel(TextureView* textureView, StringView label);
+#endif
         [DllImport(Library, EntryPoint = "wgpuTextureViewAddRef", CallingConvention = CallingConvention.Cdecl)]
         public static extern void TextureViewAddRef(TextureView* textureView);
         [DllImport(Library, EntryPoint = "wgpuTextureViewRelease", CallingConvention = CallingConvention.Cdecl)]
@@ -2689,7 +2909,7 @@ namespace ManaGraphics.Code.Graphics.Bindings
 #endif
 #if !MANA_BROWSER
         [DllImport(Library, EntryPoint = "wgpuDevicePoll", CallingConvention = CallingConvention.Cdecl)]
-        public static extern Bool32 DevicePoll(Device* device, Bool32 wait, ulong* submissionIndex);
+        public static extern uint DevicePoll(Device* device, uint wait, ulong* submissionIndex);
 #endif
 #if !MANA_BROWSER
         [DllImport(Library, EntryPoint = "wgpuDeviceCreateShaderModuleSpirV", CallingConvention = CallingConvention.Cdecl)]
@@ -2761,7 +2981,7 @@ namespace ManaGraphics.Code.Graphics.Bindings
 #endif
 #if !MANA_BROWSER
         [DllImport(Library, EntryPoint = "wgpuDeviceStartGraphicsDebuggerCapture", CallingConvention = CallingConvention.Cdecl)]
-        public static extern Bool32 DeviceStartGraphicsDebuggerCapture(Device* device);
+        public static extern uint DeviceStartGraphicsDebuggerCapture(Device* device);
 #endif
 #if !MANA_BROWSER
         [DllImport(Library, EntryPoint = "wgpuDeviceStopGraphicsDebuggerCapture", CallingConvention = CallingConvention.Cdecl)]
@@ -2783,20 +3003,45 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public Instance* CreateInstance(InstanceDescriptor* descriptor) => WgpuNative.CreateInstance(descriptor);
         public void GetInstanceFeatures(SupportedInstanceFeatures* features) => WgpuNative.GetInstanceFeatures(features);
         public Status GetInstanceLimits(InstanceLimits* limits) => WgpuNative.GetInstanceLimits(limits);
-        public Bool32 HasInstanceFeature(InstanceFeatureName feature) => WgpuNative.HasInstanceFeature(feature);
+        public Bool32 HasInstanceFeature(InstanceFeatureName feature) => new Bool32(WgpuNative.HasInstanceFeature(feature) != 0);
+#if MANA_BROWSER
+        public delegate* unmanaged[Cdecl]<void> GetProcAddress(StringView procName) => WgpuNative.GetProcAddress(&procName);
+#else
         public delegate* unmanaged[Cdecl]<void> GetProcAddress(StringView procName) => WgpuNative.GetProcAddress(procName);
+#endif
         public void AdapterGetFeatures(Adapter* adapter, SupportedFeatures* features) => WgpuNative.AdapterGetFeatures(adapter, features);
         public Status AdapterGetInfo(Adapter* adapter, AdapterInfo* info) => WgpuNative.AdapterGetInfo(adapter, info);
         public Status AdapterGetLimits(Adapter* adapter, Limits* limits) => WgpuNative.AdapterGetLimits(adapter, limits);
-        public Bool32 AdapterHasFeature(Adapter* adapter, FeatureName feature) => WgpuNative.AdapterHasFeature(adapter, feature);
+        public Bool32 AdapterHasFeature(Adapter* adapter, FeatureName feature) => new Bool32(WgpuNative.AdapterHasFeature(adapter, feature) != 0);
+#if MANA_BROWSER
+        public Future AdapterRequestDevice(Adapter* adapter, DeviceDescriptor* descriptor, RequestDeviceCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.AdapterRequestDevice(adapter, descriptor, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future AdapterRequestDevice(Adapter* adapter, DeviceDescriptor* descriptor, RequestDeviceCallbackInfo callbackInfo) => WgpuNative.AdapterRequestDevice(adapter, descriptor, callbackInfo);
+#endif
         public void AdapterAddRef(Adapter* adapter) => WgpuNative.AdapterAddRef(adapter);
         public void AdapterRelease(Adapter* adapter) => WgpuNative.AdapterRelease(adapter);
+#if MANA_BROWSER
+        public void AdapterInfoFreeMembers(AdapterInfo adapterInfo) => WgpuNative.AdapterInfoFreeMembers(&adapterInfo);
+#else
         public void AdapterInfoFreeMembers(AdapterInfo adapterInfo) => WgpuNative.AdapterInfoFreeMembers(adapterInfo);
+#endif
+#if MANA_BROWSER
+        public void BindGroupSetLabel(BindGroup* bindGroup, StringView label) => WgpuNative.BindGroupSetLabel(bindGroup, &label);
+#else
         public void BindGroupSetLabel(BindGroup* bindGroup, StringView label) => WgpuNative.BindGroupSetLabel(bindGroup, label);
+#endif
         public void BindGroupAddRef(BindGroup* bindGroup) => WgpuNative.BindGroupAddRef(bindGroup);
         public void BindGroupRelease(BindGroup* bindGroup) => WgpuNative.BindGroupRelease(bindGroup);
+#if MANA_BROWSER
+        public void BindGroupLayoutSetLabel(BindGroupLayout* bindGroupLayout, StringView label) => WgpuNative.BindGroupLayoutSetLabel(bindGroupLayout, &label);
+#else
         public void BindGroupLayoutSetLabel(BindGroupLayout* bindGroupLayout, StringView label) => WgpuNative.BindGroupLayoutSetLabel(bindGroupLayout, label);
+#endif
         public void BindGroupLayoutAddRef(BindGroupLayout* bindGroupLayout) => WgpuNative.BindGroupLayoutAddRef(bindGroupLayout);
         public void BindGroupLayoutRelease(BindGroupLayout* bindGroupLayout) => WgpuNative.BindGroupLayoutRelease(bindGroupLayout);
         public void BufferDestroy(Buffer* buffer) => WgpuNative.BufferDestroy(buffer);
@@ -2805,14 +3050,31 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public BufferMapState BufferGetMapState(Buffer* buffer) => WgpuNative.BufferGetMapState(buffer);
         public ulong BufferGetSize(Buffer* buffer) => WgpuNative.BufferGetSize(buffer);
         public BufferUsage BufferGetUsage(Buffer* buffer) => WgpuNative.BufferGetUsage(buffer);
+#if MANA_BROWSER
+        public Future BufferMapAsync(Buffer* buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.BufferMapAsync(buffer, mode, offset, size, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future BufferMapAsync(Buffer* buffer, MapMode mode, nuint offset, nuint size, BufferMapCallbackInfo callbackInfo) => WgpuNative.BufferMapAsync(buffer, mode, offset, size, callbackInfo);
+#endif
         public Status BufferReadMappedRange(Buffer* buffer, nuint offset, void* data, nuint size) => WgpuNative.BufferReadMappedRange(buffer, offset, data, size);
+#if MANA_BROWSER
+        public void BufferSetLabel(Buffer* buffer, StringView label) => WgpuNative.BufferSetLabel(buffer, &label);
+#else
         public void BufferSetLabel(Buffer* buffer, StringView label) => WgpuNative.BufferSetLabel(buffer, label);
+#endif
         public void BufferUnmap(Buffer* buffer) => WgpuNative.BufferUnmap(buffer);
         public Status BufferWriteMappedRange(Buffer* buffer, nuint offset, void* data, nuint size) => WgpuNative.BufferWriteMappedRange(buffer, offset, data, size);
         public void BufferAddRef(Buffer* buffer) => WgpuNative.BufferAddRef(buffer);
         public void BufferRelease(Buffer* buffer) => WgpuNative.BufferRelease(buffer);
+#if MANA_BROWSER
+        public void CommandBufferSetLabel(CommandBuffer* commandBuffer, StringView label) => WgpuNative.CommandBufferSetLabel(commandBuffer, &label);
+#else
         public void CommandBufferSetLabel(CommandBuffer* commandBuffer, StringView label) => WgpuNative.CommandBufferSetLabel(commandBuffer, label);
+#endif
         public void CommandBufferAddRef(CommandBuffer* commandBuffer) => WgpuNative.CommandBufferAddRef(commandBuffer);
         public void CommandBufferRelease(CommandBuffer* commandBuffer) => WgpuNative.CommandBufferRelease(commandBuffer);
         public ComputePassEncoder* CommandEncoderBeginComputePass(CommandEncoder* commandEncoder, ComputePassDescriptor* descriptor) => WgpuNative.CommandEncoderBeginComputePass(commandEncoder, descriptor);
@@ -2823,30 +3085,58 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public void CommandEncoderCopyTextureToBuffer(CommandEncoder* commandEncoder, TexelCopyTextureInfo* source, TexelCopyBufferInfo* destination, Extent3D* copySize) => WgpuNative.CommandEncoderCopyTextureToBuffer(commandEncoder, source, destination, copySize);
         public void CommandEncoderCopyTextureToTexture(CommandEncoder* commandEncoder, TexelCopyTextureInfo* source, TexelCopyTextureInfo* destination, Extent3D* copySize) => WgpuNative.CommandEncoderCopyTextureToTexture(commandEncoder, source, destination, copySize);
         public CommandBuffer* CommandEncoderFinish(CommandEncoder* commandEncoder, CommandBufferDescriptor* descriptor) => WgpuNative.CommandEncoderFinish(commandEncoder, descriptor);
+#if MANA_BROWSER
+        public void CommandEncoderInsertDebugMarker(CommandEncoder* commandEncoder, StringView markerLabel) => WgpuNative.CommandEncoderInsertDebugMarker(commandEncoder, &markerLabel);
+#else
         public void CommandEncoderInsertDebugMarker(CommandEncoder* commandEncoder, StringView markerLabel) => WgpuNative.CommandEncoderInsertDebugMarker(commandEncoder, markerLabel);
+#endif
         public void CommandEncoderPopDebugGroup(CommandEncoder* commandEncoder) => WgpuNative.CommandEncoderPopDebugGroup(commandEncoder);
+#if MANA_BROWSER
+        public void CommandEncoderPushDebugGroup(CommandEncoder* commandEncoder, StringView groupLabel) => WgpuNative.CommandEncoderPushDebugGroup(commandEncoder, &groupLabel);
+#else
         public void CommandEncoderPushDebugGroup(CommandEncoder* commandEncoder, StringView groupLabel) => WgpuNative.CommandEncoderPushDebugGroup(commandEncoder, groupLabel);
+#endif
         public void CommandEncoderResolveQuerySet(CommandEncoder* commandEncoder, QuerySet* querySet, uint firstQuery, uint queryCount, Buffer* destination, ulong destinationOffset) => WgpuNative.CommandEncoderResolveQuerySet(commandEncoder, querySet, firstQuery, queryCount, destination, destinationOffset);
+#if MANA_BROWSER
+        public void CommandEncoderSetLabel(CommandEncoder* commandEncoder, StringView label) => WgpuNative.CommandEncoderSetLabel(commandEncoder, &label);
+#else
         public void CommandEncoderSetLabel(CommandEncoder* commandEncoder, StringView label) => WgpuNative.CommandEncoderSetLabel(commandEncoder, label);
+#endif
         public void CommandEncoderWriteTimestamp(CommandEncoder* commandEncoder, QuerySet* querySet, uint queryIndex) => WgpuNative.CommandEncoderWriteTimestamp(commandEncoder, querySet, queryIndex);
         public void CommandEncoderAddRef(CommandEncoder* commandEncoder) => WgpuNative.CommandEncoderAddRef(commandEncoder);
         public void CommandEncoderRelease(CommandEncoder* commandEncoder) => WgpuNative.CommandEncoderRelease(commandEncoder);
         public void ComputePassEncoderDispatchWorkgroups(ComputePassEncoder* computePassEncoder, uint workgroupCountX, uint workgroupCountY, uint workgroupCountZ) => WgpuNative.ComputePassEncoderDispatchWorkgroups(computePassEncoder, workgroupCountX, workgroupCountY, workgroupCountZ);
         public void ComputePassEncoderDispatchWorkgroupsIndirect(ComputePassEncoder* computePassEncoder, Buffer* indirectBuffer, ulong indirectOffset) => WgpuNative.ComputePassEncoderDispatchWorkgroupsIndirect(computePassEncoder, indirectBuffer, indirectOffset);
         public void ComputePassEncoderEnd(ComputePassEncoder* computePassEncoder) => WgpuNative.ComputePassEncoderEnd(computePassEncoder);
+#if MANA_BROWSER
+        public void ComputePassEncoderInsertDebugMarker(ComputePassEncoder* computePassEncoder, StringView markerLabel) => WgpuNative.ComputePassEncoderInsertDebugMarker(computePassEncoder, &markerLabel);
+#else
         public void ComputePassEncoderInsertDebugMarker(ComputePassEncoder* computePassEncoder, StringView markerLabel) => WgpuNative.ComputePassEncoderInsertDebugMarker(computePassEncoder, markerLabel);
+#endif
         public void ComputePassEncoderPopDebugGroup(ComputePassEncoder* computePassEncoder) => WgpuNative.ComputePassEncoderPopDebugGroup(computePassEncoder);
+#if MANA_BROWSER
+        public void ComputePassEncoderPushDebugGroup(ComputePassEncoder* computePassEncoder, StringView groupLabel) => WgpuNative.ComputePassEncoderPushDebugGroup(computePassEncoder, &groupLabel);
+#else
         public void ComputePassEncoderPushDebugGroup(ComputePassEncoder* computePassEncoder, StringView groupLabel) => WgpuNative.ComputePassEncoderPushDebugGroup(computePassEncoder, groupLabel);
+#endif
         public void ComputePassEncoderSetBindGroup(ComputePassEncoder* computePassEncoder, uint groupIndex, BindGroup* group, nuint dynamicOffsetCount, uint* dynamicOffsets) => WgpuNative.ComputePassEncoderSetBindGroup(computePassEncoder, groupIndex, group, dynamicOffsetCount, dynamicOffsets);
 #if !MANA_BROWSER
         public void ComputePassEncoderSetImmediates(ComputePassEncoder* computePassEncoder, uint offset, void* data, nuint size) => WgpuNative.ComputePassEncoderSetImmediates(computePassEncoder, offset, data, size);
 #endif
+#if MANA_BROWSER
+        public void ComputePassEncoderSetLabel(ComputePassEncoder* computePassEncoder, StringView label) => WgpuNative.ComputePassEncoderSetLabel(computePassEncoder, &label);
+#else
         public void ComputePassEncoderSetLabel(ComputePassEncoder* computePassEncoder, StringView label) => WgpuNative.ComputePassEncoderSetLabel(computePassEncoder, label);
+#endif
         public void ComputePassEncoderSetPipeline(ComputePassEncoder* computePassEncoder, ComputePipeline* pipeline) => WgpuNative.ComputePassEncoderSetPipeline(computePassEncoder, pipeline);
         public void ComputePassEncoderAddRef(ComputePassEncoder* computePassEncoder) => WgpuNative.ComputePassEncoderAddRef(computePassEncoder);
         public void ComputePassEncoderRelease(ComputePassEncoder* computePassEncoder) => WgpuNative.ComputePassEncoderRelease(computePassEncoder);
         public BindGroupLayout* ComputePipelineGetBindGroupLayout(ComputePipeline* computePipeline, uint groupIndex) => WgpuNative.ComputePipelineGetBindGroupLayout(computePipeline, groupIndex);
+#if MANA_BROWSER
+        public void ComputePipelineSetLabel(ComputePipeline* computePipeline, StringView label) => WgpuNative.ComputePipelineSetLabel(computePipeline, &label);
+#else
         public void ComputePipelineSetLabel(ComputePipeline* computePipeline, StringView label) => WgpuNative.ComputePipelineSetLabel(computePipeline, label);
+#endif
         public void ComputePipelineAddRef(ComputePipeline* computePipeline) => WgpuNative.ComputePipelineAddRef(computePipeline);
         public void ComputePipelineRelease(ComputePipeline* computePipeline) => WgpuNative.ComputePipelineRelease(computePipeline);
         public BindGroup* DeviceCreateBindGroup(Device* device, BindGroupDescriptor* descriptor) => WgpuNative.DeviceCreateBindGroup(device, descriptor);
@@ -2854,12 +3144,30 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public Buffer* DeviceCreateBuffer(Device* device, BufferDescriptor* descriptor) => WgpuNative.DeviceCreateBuffer(device, descriptor);
         public CommandEncoder* DeviceCreateCommandEncoder(Device* device, CommandEncoderDescriptor* descriptor) => WgpuNative.DeviceCreateCommandEncoder(device, descriptor);
         public ComputePipeline* DeviceCreateComputePipeline(Device* device, ComputePipelineDescriptor* descriptor) => WgpuNative.DeviceCreateComputePipeline(device, descriptor);
+#if MANA_BROWSER
+        public Future DeviceCreateComputePipelineAsync(Device* device, ComputePipelineDescriptor* descriptor, CreateComputePipelineAsyncCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.DeviceCreateComputePipelineAsync(device, descriptor, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future DeviceCreateComputePipelineAsync(Device* device, ComputePipelineDescriptor* descriptor, CreateComputePipelineAsyncCallbackInfo callbackInfo) => WgpuNative.DeviceCreateComputePipelineAsync(device, descriptor, callbackInfo);
+#endif
         public PipelineLayout* DeviceCreatePipelineLayout(Device* device, PipelineLayoutDescriptor* descriptor) => WgpuNative.DeviceCreatePipelineLayout(device, descriptor);
         public QuerySet* DeviceCreateQuerySet(Device* device, QuerySetDescriptor* descriptor) => WgpuNative.DeviceCreateQuerySet(device, descriptor);
         public RenderBundleEncoder* DeviceCreateRenderBundleEncoder(Device* device, RenderBundleEncoderDescriptor* descriptor) => WgpuNative.DeviceCreateRenderBundleEncoder(device, descriptor);
         public RenderPipeline* DeviceCreateRenderPipeline(Device* device, RenderPipelineDescriptor* descriptor) => WgpuNative.DeviceCreateRenderPipeline(device, descriptor);
+#if MANA_BROWSER
+        public Future DeviceCreateRenderPipelineAsync(Device* device, RenderPipelineDescriptor* descriptor, CreateRenderPipelineAsyncCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.DeviceCreateRenderPipelineAsync(device, descriptor, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future DeviceCreateRenderPipelineAsync(Device* device, RenderPipelineDescriptor* descriptor, CreateRenderPipelineAsyncCallbackInfo callbackInfo) => WgpuNative.DeviceCreateRenderPipelineAsync(device, descriptor, callbackInfo);
+#endif
         public Sampler* DeviceCreateSampler(Device* device, SamplerDescriptor* descriptor) => WgpuNative.DeviceCreateSampler(device, descriptor);
         public ShaderModule* DeviceCreateShaderModule(Device* device, ShaderModuleDescriptor* descriptor) => WgpuNative.DeviceCreateShaderModule(device, descriptor);
         public Texture* DeviceCreateTexture(Device* device, TextureDescriptor* descriptor) => WgpuNative.DeviceCreateTexture(device, descriptor);
@@ -2867,42 +3175,102 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public Status DeviceGetAdapterInfo(Device* device, AdapterInfo* adapterInfo) => WgpuNative.DeviceGetAdapterInfo(device, adapterInfo);
         public void DeviceGetFeatures(Device* device, SupportedFeatures* features) => WgpuNative.DeviceGetFeatures(device, features);
         public Status DeviceGetLimits(Device* device, Limits* limits) => WgpuNative.DeviceGetLimits(device, limits);
+#if MANA_BROWSER
+        public Future DeviceGetLostFuture(Device* device)
+        {
+            Future result;
+            WgpuNative.DeviceGetLostFuture(device, &result);
+            return result;
+        }
+#else
         public Future DeviceGetLostFuture(Device* device) => WgpuNative.DeviceGetLostFuture(device);
+#endif
         public Queue* DeviceGetQueue(Device* device) => WgpuNative.DeviceGetQueue(device);
-        public Bool32 DeviceHasFeature(Device* device, FeatureName feature) => WgpuNative.DeviceHasFeature(device, feature);
+        public Bool32 DeviceHasFeature(Device* device, FeatureName feature) => new Bool32(WgpuNative.DeviceHasFeature(device, feature) != 0);
+#if MANA_BROWSER
+        public Future DevicePopErrorScope(Device* device, PopErrorScopeCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.DevicePopErrorScope(device, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future DevicePopErrorScope(Device* device, PopErrorScopeCallbackInfo callbackInfo) => WgpuNative.DevicePopErrorScope(device, callbackInfo);
+#endif
         public void DevicePushErrorScope(Device* device, ErrorFilter filter) => WgpuNative.DevicePushErrorScope(device, filter);
+#if MANA_BROWSER
+        public void DeviceSetLabel(Device* device, StringView label) => WgpuNative.DeviceSetLabel(device, &label);
+#else
         public void DeviceSetLabel(Device* device, StringView label) => WgpuNative.DeviceSetLabel(device, label);
+#endif
         public void DeviceAddRef(Device* device) => WgpuNative.DeviceAddRef(device);
         public void DeviceRelease(Device* device) => WgpuNative.DeviceRelease(device);
+#if MANA_BROWSER
+        public void ExternalTextureSetLabel(ExternalTexture* externalTexture, StringView label) => WgpuNative.ExternalTextureSetLabel(externalTexture, &label);
+#else
         public void ExternalTextureSetLabel(ExternalTexture* externalTexture, StringView label) => WgpuNative.ExternalTextureSetLabel(externalTexture, label);
+#endif
         public void ExternalTextureAddRef(ExternalTexture* externalTexture) => WgpuNative.ExternalTextureAddRef(externalTexture);
         public void ExternalTextureRelease(ExternalTexture* externalTexture) => WgpuNative.ExternalTextureRelease(externalTexture);
         public Surface* InstanceCreateSurface(Instance* instance, SurfaceDescriptor* descriptor) => WgpuNative.InstanceCreateSurface(instance, descriptor);
         public void InstanceGetWGSLLanguageFeatures(Instance* instance, SupportedWGSLLanguageFeatures* features) => WgpuNative.InstanceGetWGSLLanguageFeatures(instance, features);
-        public Bool32 InstanceHasWGSLLanguageFeature(Instance* instance, WGSLLanguageFeatureName feature) => WgpuNative.InstanceHasWGSLLanguageFeature(instance, feature);
+        public Bool32 InstanceHasWGSLLanguageFeature(Instance* instance, WGSLLanguageFeatureName feature) => new Bool32(WgpuNative.InstanceHasWGSLLanguageFeature(instance, feature) != 0);
         public void InstanceProcessEvents(Instance* instance) => WgpuNative.InstanceProcessEvents(instance);
+#if MANA_BROWSER
+        public Future InstanceRequestAdapter(Instance* instance, RequestAdapterOptions* options, RequestAdapterCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.InstanceRequestAdapter(instance, options, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future InstanceRequestAdapter(Instance* instance, RequestAdapterOptions* options, RequestAdapterCallbackInfo callbackInfo) => WgpuNative.InstanceRequestAdapter(instance, options, callbackInfo);
+#endif
         public WaitStatus InstanceWaitAny(Instance* instance, nuint futureCount, FutureWaitInfo* futures, ulong timeoutNS) => WgpuNative.InstanceWaitAny(instance, futureCount, futures, timeoutNS);
         public void InstanceAddRef(Instance* instance) => WgpuNative.InstanceAddRef(instance);
         public void InstanceRelease(Instance* instance) => WgpuNative.InstanceRelease(instance);
+#if MANA_BROWSER
+        public void PipelineLayoutSetLabel(PipelineLayout* pipelineLayout, StringView label) => WgpuNative.PipelineLayoutSetLabel(pipelineLayout, &label);
+#else
         public void PipelineLayoutSetLabel(PipelineLayout* pipelineLayout, StringView label) => WgpuNative.PipelineLayoutSetLabel(pipelineLayout, label);
+#endif
         public void PipelineLayoutAddRef(PipelineLayout* pipelineLayout) => WgpuNative.PipelineLayoutAddRef(pipelineLayout);
         public void PipelineLayoutRelease(PipelineLayout* pipelineLayout) => WgpuNative.PipelineLayoutRelease(pipelineLayout);
         public void QuerySetDestroy(QuerySet* querySet) => WgpuNative.QuerySetDestroy(querySet);
         public uint QuerySetGetCount(QuerySet* querySet) => WgpuNative.QuerySetGetCount(querySet);
         public QueryType QuerySetGetType(QuerySet* querySet) => WgpuNative.QuerySetGetType(querySet);
+#if MANA_BROWSER
+        public void QuerySetSetLabel(QuerySet* querySet, StringView label) => WgpuNative.QuerySetSetLabel(querySet, &label);
+#else
         public void QuerySetSetLabel(QuerySet* querySet, StringView label) => WgpuNative.QuerySetSetLabel(querySet, label);
+#endif
         public void QuerySetAddRef(QuerySet* querySet) => WgpuNative.QuerySetAddRef(querySet);
         public void QuerySetRelease(QuerySet* querySet) => WgpuNative.QuerySetRelease(querySet);
+#if MANA_BROWSER
+        public Future QueueOnSubmittedWorkDone(Queue* queue, QueueWorkDoneCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.QueueOnSubmittedWorkDone(queue, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future QueueOnSubmittedWorkDone(Queue* queue, QueueWorkDoneCallbackInfo callbackInfo) => WgpuNative.QueueOnSubmittedWorkDone(queue, callbackInfo);
+#endif
+#if MANA_BROWSER
+        public void QueueSetLabel(Queue* queue, StringView label) => WgpuNative.QueueSetLabel(queue, &label);
+#else
         public void QueueSetLabel(Queue* queue, StringView label) => WgpuNative.QueueSetLabel(queue, label);
+#endif
         public void QueueSubmit(Queue* queue, nuint commandCount, CommandBuffer** commands) => WgpuNative.QueueSubmit(queue, commandCount, commands);
         public void QueueWriteBuffer(Queue* queue, Buffer* buffer, ulong bufferOffset, void* data, nuint size) => WgpuNative.QueueWriteBuffer(queue, buffer, bufferOffset, data, size);
         public void QueueWriteTexture(Queue* queue, TexelCopyTextureInfo* destination, void* data, nuint dataSize, TexelCopyBufferLayout* dataLayout, Extent3D* writeSize) => WgpuNative.QueueWriteTexture(queue, destination, data, dataSize, dataLayout, writeSize);
         public void QueueAddRef(Queue* queue) => WgpuNative.QueueAddRef(queue);
         public void QueueRelease(Queue* queue) => WgpuNative.QueueRelease(queue);
+#if MANA_BROWSER
+        public void RenderBundleSetLabel(RenderBundle* renderBundle, StringView label) => WgpuNative.RenderBundleSetLabel(renderBundle, &label);
+#else
         public void RenderBundleSetLabel(RenderBundle* renderBundle, StringView label) => WgpuNative.RenderBundleSetLabel(renderBundle, label);
+#endif
         public void RenderBundleAddRef(RenderBundle* renderBundle) => WgpuNative.RenderBundleAddRef(renderBundle);
         public void RenderBundleRelease(RenderBundle* renderBundle) => WgpuNative.RenderBundleRelease(renderBundle);
         public void RenderBundleEncoderDraw(RenderBundleEncoder* renderBundleEncoder, uint vertexCount, uint instanceCount, uint firstVertex, uint firstInstance) => WgpuNative.RenderBundleEncoderDraw(renderBundleEncoder, vertexCount, instanceCount, firstVertex, firstInstance);
@@ -2910,15 +3278,27 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public void RenderBundleEncoderDrawIndexedIndirect(RenderBundleEncoder* renderBundleEncoder, Buffer* indirectBuffer, ulong indirectOffset) => WgpuNative.RenderBundleEncoderDrawIndexedIndirect(renderBundleEncoder, indirectBuffer, indirectOffset);
         public void RenderBundleEncoderDrawIndirect(RenderBundleEncoder* renderBundleEncoder, Buffer* indirectBuffer, ulong indirectOffset) => WgpuNative.RenderBundleEncoderDrawIndirect(renderBundleEncoder, indirectBuffer, indirectOffset);
         public RenderBundle* RenderBundleEncoderFinish(RenderBundleEncoder* renderBundleEncoder, RenderBundleDescriptor* descriptor) => WgpuNative.RenderBundleEncoderFinish(renderBundleEncoder, descriptor);
+#if MANA_BROWSER
+        public void RenderBundleEncoderInsertDebugMarker(RenderBundleEncoder* renderBundleEncoder, StringView markerLabel) => WgpuNative.RenderBundleEncoderInsertDebugMarker(renderBundleEncoder, &markerLabel);
+#else
         public void RenderBundleEncoderInsertDebugMarker(RenderBundleEncoder* renderBundleEncoder, StringView markerLabel) => WgpuNative.RenderBundleEncoderInsertDebugMarker(renderBundleEncoder, markerLabel);
+#endif
         public void RenderBundleEncoderPopDebugGroup(RenderBundleEncoder* renderBundleEncoder) => WgpuNative.RenderBundleEncoderPopDebugGroup(renderBundleEncoder);
+#if MANA_BROWSER
+        public void RenderBundleEncoderPushDebugGroup(RenderBundleEncoder* renderBundleEncoder, StringView groupLabel) => WgpuNative.RenderBundleEncoderPushDebugGroup(renderBundleEncoder, &groupLabel);
+#else
         public void RenderBundleEncoderPushDebugGroup(RenderBundleEncoder* renderBundleEncoder, StringView groupLabel) => WgpuNative.RenderBundleEncoderPushDebugGroup(renderBundleEncoder, groupLabel);
+#endif
         public void RenderBundleEncoderSetBindGroup(RenderBundleEncoder* renderBundleEncoder, uint groupIndex, BindGroup* group, nuint dynamicOffsetCount, uint* dynamicOffsets) => WgpuNative.RenderBundleEncoderSetBindGroup(renderBundleEncoder, groupIndex, group, dynamicOffsetCount, dynamicOffsets);
 #if !MANA_BROWSER
         public void RenderBundleEncoderSetImmediates(RenderBundleEncoder* renderBundleEncoder, uint offset, void* data, nuint size) => WgpuNative.RenderBundleEncoderSetImmediates(renderBundleEncoder, offset, data, size);
 #endif
         public void RenderBundleEncoderSetIndexBuffer(RenderBundleEncoder* renderBundleEncoder, Buffer* buffer, IndexFormat format, ulong offset, ulong size) => WgpuNative.RenderBundleEncoderSetIndexBuffer(renderBundleEncoder, buffer, format, offset, size);
+#if MANA_BROWSER
+        public void RenderBundleEncoderSetLabel(RenderBundleEncoder* renderBundleEncoder, StringView label) => WgpuNative.RenderBundleEncoderSetLabel(renderBundleEncoder, &label);
+#else
         public void RenderBundleEncoderSetLabel(RenderBundleEncoder* renderBundleEncoder, StringView label) => WgpuNative.RenderBundleEncoderSetLabel(renderBundleEncoder, label);
+#endif
         public void RenderBundleEncoderSetPipeline(RenderBundleEncoder* renderBundleEncoder, RenderPipeline* pipeline) => WgpuNative.RenderBundleEncoderSetPipeline(renderBundleEncoder, pipeline);
         public void RenderBundleEncoderSetVertexBuffer(RenderBundleEncoder* renderBundleEncoder, uint slot, Buffer* buffer, ulong offset, ulong size) => WgpuNative.RenderBundleEncoderSetVertexBuffer(renderBundleEncoder, slot, buffer, offset, size);
         public void RenderBundleEncoderAddRef(RenderBundleEncoder* renderBundleEncoder) => WgpuNative.RenderBundleEncoderAddRef(renderBundleEncoder);
@@ -2931,16 +3311,28 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public void RenderPassEncoderEnd(RenderPassEncoder* renderPassEncoder) => WgpuNative.RenderPassEncoderEnd(renderPassEncoder);
         public void RenderPassEncoderEndOcclusionQuery(RenderPassEncoder* renderPassEncoder) => WgpuNative.RenderPassEncoderEndOcclusionQuery(renderPassEncoder);
         public void RenderPassEncoderExecuteBundles(RenderPassEncoder* renderPassEncoder, nuint bundleCount, RenderBundle** bundles) => WgpuNative.RenderPassEncoderExecuteBundles(renderPassEncoder, bundleCount, bundles);
+#if MANA_BROWSER
+        public void RenderPassEncoderInsertDebugMarker(RenderPassEncoder* renderPassEncoder, StringView markerLabel) => WgpuNative.RenderPassEncoderInsertDebugMarker(renderPassEncoder, &markerLabel);
+#else
         public void RenderPassEncoderInsertDebugMarker(RenderPassEncoder* renderPassEncoder, StringView markerLabel) => WgpuNative.RenderPassEncoderInsertDebugMarker(renderPassEncoder, markerLabel);
+#endif
         public void RenderPassEncoderPopDebugGroup(RenderPassEncoder* renderPassEncoder) => WgpuNative.RenderPassEncoderPopDebugGroup(renderPassEncoder);
+#if MANA_BROWSER
+        public void RenderPassEncoderPushDebugGroup(RenderPassEncoder* renderPassEncoder, StringView groupLabel) => WgpuNative.RenderPassEncoderPushDebugGroup(renderPassEncoder, &groupLabel);
+#else
         public void RenderPassEncoderPushDebugGroup(RenderPassEncoder* renderPassEncoder, StringView groupLabel) => WgpuNative.RenderPassEncoderPushDebugGroup(renderPassEncoder, groupLabel);
+#endif
         public void RenderPassEncoderSetBindGroup(RenderPassEncoder* renderPassEncoder, uint groupIndex, BindGroup* group, nuint dynamicOffsetCount, uint* dynamicOffsets) => WgpuNative.RenderPassEncoderSetBindGroup(renderPassEncoder, groupIndex, group, dynamicOffsetCount, dynamicOffsets);
         public void RenderPassEncoderSetBlendConstant(RenderPassEncoder* renderPassEncoder, Color* color) => WgpuNative.RenderPassEncoderSetBlendConstant(renderPassEncoder, color);
 #if !MANA_BROWSER
         public void RenderPassEncoderSetImmediates(RenderPassEncoder* renderPassEncoder, uint offset, void* data, nuint size) => WgpuNative.RenderPassEncoderSetImmediates(renderPassEncoder, offset, data, size);
 #endif
         public void RenderPassEncoderSetIndexBuffer(RenderPassEncoder* renderPassEncoder, Buffer* buffer, IndexFormat format, ulong offset, ulong size) => WgpuNative.RenderPassEncoderSetIndexBuffer(renderPassEncoder, buffer, format, offset, size);
+#if MANA_BROWSER
+        public void RenderPassEncoderSetLabel(RenderPassEncoder* renderPassEncoder, StringView label) => WgpuNative.RenderPassEncoderSetLabel(renderPassEncoder, &label);
+#else
         public void RenderPassEncoderSetLabel(RenderPassEncoder* renderPassEncoder, StringView label) => WgpuNative.RenderPassEncoderSetLabel(renderPassEncoder, label);
+#endif
         public void RenderPassEncoderSetPipeline(RenderPassEncoder* renderPassEncoder, RenderPipeline* pipeline) => WgpuNative.RenderPassEncoderSetPipeline(renderPassEncoder, pipeline);
         public void RenderPassEncoderSetScissorRect(RenderPassEncoder* renderPassEncoder, uint x, uint y, uint width, uint height) => WgpuNative.RenderPassEncoderSetScissorRect(renderPassEncoder, x, y, width, height);
         public void RenderPassEncoderSetStencilReference(RenderPassEncoder* renderPassEncoder, uint reference) => WgpuNative.RenderPassEncoderSetStencilReference(renderPassEncoder, reference);
@@ -2949,28 +3341,69 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public void RenderPassEncoderAddRef(RenderPassEncoder* renderPassEncoder) => WgpuNative.RenderPassEncoderAddRef(renderPassEncoder);
         public void RenderPassEncoderRelease(RenderPassEncoder* renderPassEncoder) => WgpuNative.RenderPassEncoderRelease(renderPassEncoder);
         public BindGroupLayout* RenderPipelineGetBindGroupLayout(RenderPipeline* renderPipeline, uint groupIndex) => WgpuNative.RenderPipelineGetBindGroupLayout(renderPipeline, groupIndex);
+#if MANA_BROWSER
+        public void RenderPipelineSetLabel(RenderPipeline* renderPipeline, StringView label) => WgpuNative.RenderPipelineSetLabel(renderPipeline, &label);
+#else
         public void RenderPipelineSetLabel(RenderPipeline* renderPipeline, StringView label) => WgpuNative.RenderPipelineSetLabel(renderPipeline, label);
+#endif
         public void RenderPipelineAddRef(RenderPipeline* renderPipeline) => WgpuNative.RenderPipelineAddRef(renderPipeline);
         public void RenderPipelineRelease(RenderPipeline* renderPipeline) => WgpuNative.RenderPipelineRelease(renderPipeline);
+#if MANA_BROWSER
+        public void SamplerSetLabel(Sampler* sampler, StringView label) => WgpuNative.SamplerSetLabel(sampler, &label);
+#else
         public void SamplerSetLabel(Sampler* sampler, StringView label) => WgpuNative.SamplerSetLabel(sampler, label);
+#endif
         public void SamplerAddRef(Sampler* sampler) => WgpuNative.SamplerAddRef(sampler);
         public void SamplerRelease(Sampler* sampler) => WgpuNative.SamplerRelease(sampler);
+#if MANA_BROWSER
+        public Future ShaderModuleGetCompilationInfo(ShaderModule* shaderModule, CompilationInfoCallbackInfo callbackInfo)
+        {
+            Future result;
+            WgpuNative.ShaderModuleGetCompilationInfo(shaderModule, &callbackInfo, &result);
+            return result;
+        }
+#else
         public Future ShaderModuleGetCompilationInfo(ShaderModule* shaderModule, CompilationInfoCallbackInfo callbackInfo) => WgpuNative.ShaderModuleGetCompilationInfo(shaderModule, callbackInfo);
+#endif
+#if MANA_BROWSER
+        public void ShaderModuleSetLabel(ShaderModule* shaderModule, StringView label) => WgpuNative.ShaderModuleSetLabel(shaderModule, &label);
+#else
         public void ShaderModuleSetLabel(ShaderModule* shaderModule, StringView label) => WgpuNative.ShaderModuleSetLabel(shaderModule, label);
+#endif
         public void ShaderModuleAddRef(ShaderModule* shaderModule) => WgpuNative.ShaderModuleAddRef(shaderModule);
         public void ShaderModuleRelease(ShaderModule* shaderModule) => WgpuNative.ShaderModuleRelease(shaderModule);
+#if MANA_BROWSER
+        public void SupportedFeaturesFreeMembers(SupportedFeatures supportedFeatures) => WgpuNative.SupportedFeaturesFreeMembers(&supportedFeatures);
+#else
         public void SupportedFeaturesFreeMembers(SupportedFeatures supportedFeatures) => WgpuNative.SupportedFeaturesFreeMembers(supportedFeatures);
+#endif
+#if MANA_BROWSER
+        public void SupportedInstanceFeaturesFreeMembers(SupportedInstanceFeatures supportedInstanceFeatures) => WgpuNative.SupportedInstanceFeaturesFreeMembers(&supportedInstanceFeatures);
+#else
         public void SupportedInstanceFeaturesFreeMembers(SupportedInstanceFeatures supportedInstanceFeatures) => WgpuNative.SupportedInstanceFeaturesFreeMembers(supportedInstanceFeatures);
+#endif
+#if MANA_BROWSER
+        public void SupportedWGSLLanguageFeaturesFreeMembers(SupportedWGSLLanguageFeatures supportedWGSLLanguageFeatures) => WgpuNative.SupportedWGSLLanguageFeaturesFreeMembers(&supportedWGSLLanguageFeatures);
+#else
         public void SupportedWGSLLanguageFeaturesFreeMembers(SupportedWGSLLanguageFeatures supportedWGSLLanguageFeatures) => WgpuNative.SupportedWGSLLanguageFeaturesFreeMembers(supportedWGSLLanguageFeatures);
+#endif
         public void SurfaceConfigure(Surface* surface, SurfaceConfiguration* config) => WgpuNative.SurfaceConfigure(surface, config);
         public Status SurfaceGetCapabilities(Surface* surface, Adapter* adapter, SurfaceCapabilities* capabilities) => WgpuNative.SurfaceGetCapabilities(surface, adapter, capabilities);
         public void SurfaceGetCurrentTexture(Surface* surface, SurfaceTexture* surfaceTexture) => WgpuNative.SurfaceGetCurrentTexture(surface, surfaceTexture);
         public Status SurfacePresent(Surface* surface) => WgpuNative.SurfacePresent(surface);
+#if MANA_BROWSER
+        public void SurfaceSetLabel(Surface* surface, StringView label) => WgpuNative.SurfaceSetLabel(surface, &label);
+#else
         public void SurfaceSetLabel(Surface* surface, StringView label) => WgpuNative.SurfaceSetLabel(surface, label);
+#endif
         public void SurfaceUnconfigure(Surface* surface) => WgpuNative.SurfaceUnconfigure(surface);
         public void SurfaceAddRef(Surface* surface) => WgpuNative.SurfaceAddRef(surface);
         public void SurfaceRelease(Surface* surface) => WgpuNative.SurfaceRelease(surface);
+#if MANA_BROWSER
+        public void SurfaceCapabilitiesFreeMembers(SurfaceCapabilities surfaceCapabilities) => WgpuNative.SurfaceCapabilitiesFreeMembers(&surfaceCapabilities);
+#else
         public void SurfaceCapabilitiesFreeMembers(SurfaceCapabilities surfaceCapabilities) => WgpuNative.SurfaceCapabilitiesFreeMembers(surfaceCapabilities);
+#endif
         public TextureView* TextureCreateView(Texture* texture, TextureViewDescriptor* descriptor) => WgpuNative.TextureCreateView(texture, descriptor);
         public void TextureDestroy(Texture* texture) => WgpuNative.TextureDestroy(texture);
         public uint TextureGetDepthOrArrayLayers(Texture* texture) => WgpuNative.TextureGetDepthOrArrayLayers(texture);
@@ -2982,10 +3415,18 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public TextureViewDimension TextureGetTextureBindingViewDimension(Texture* texture) => WgpuNative.TextureGetTextureBindingViewDimension(texture);
         public TextureUsage TextureGetUsage(Texture* texture) => WgpuNative.TextureGetUsage(texture);
         public uint TextureGetWidth(Texture* texture) => WgpuNative.TextureGetWidth(texture);
+#if MANA_BROWSER
+        public void TextureSetLabel(Texture* texture, StringView label) => WgpuNative.TextureSetLabel(texture, &label);
+#else
         public void TextureSetLabel(Texture* texture, StringView label) => WgpuNative.TextureSetLabel(texture, label);
+#endif
         public void TextureAddRef(Texture* texture) => WgpuNative.TextureAddRef(texture);
         public void TextureRelease(Texture* texture) => WgpuNative.TextureRelease(texture);
+#if MANA_BROWSER
+        public void TextureViewSetLabel(TextureView* textureView, StringView label) => WgpuNative.TextureViewSetLabel(textureView, &label);
+#else
         public void TextureViewSetLabel(TextureView* textureView, StringView label) => WgpuNative.TextureViewSetLabel(textureView, label);
+#endif
         public void TextureViewAddRef(TextureView* textureView) => WgpuNative.TextureViewAddRef(textureView);
         public void TextureViewRelease(TextureView* textureView) => WgpuNative.TextureViewRelease(textureView);
 #if !MANA_BROWSER
@@ -3001,7 +3442,7 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public float QueueGetTimestampPeriod(Queue* queue) => WgpuNative.QueueGetTimestampPeriod(queue);
 #endif
 #if !MANA_BROWSER
-        public Bool32 DevicePoll(Device* device, Bool32 wait, ulong* submissionIndex) => WgpuNative.DevicePoll(device, wait, submissionIndex);
+        public Bool32 DevicePoll(Device* device, Bool32 wait, ulong* submissionIndex) => new Bool32(WgpuNative.DevicePoll(device, wait.Value, submissionIndex) != 0);
 #endif
 #if !MANA_BROWSER
         public ShaderModule* DeviceCreateShaderModuleSpirV(Device* device, ShaderModuleDescriptorSpirV* descriptor) => WgpuNative.DeviceCreateShaderModuleSpirV(device, descriptor);
@@ -3055,7 +3496,7 @@ namespace ManaGraphics.Code.Graphics.Bindings
         public void RenderPassEncoderWriteTimestamp(RenderPassEncoder* renderPassEncoder, QuerySet* querySet, uint queryIndex) => WgpuNative.RenderPassEncoderWriteTimestamp(renderPassEncoder, querySet, queryIndex);
 #endif
 #if !MANA_BROWSER
-        public Bool32 DeviceStartGraphicsDebuggerCapture(Device* device) => WgpuNative.DeviceStartGraphicsDebuggerCapture(device);
+        public Bool32 DeviceStartGraphicsDebuggerCapture(Device* device) => new Bool32(WgpuNative.DeviceStartGraphicsDebuggerCapture(device) != 0);
 #endif
 #if !MANA_BROWSER
         public void DeviceStopGraphicsDebuggerCapture(Device* device) => WgpuNative.DeviceStopGraphicsDebuggerCapture(device);

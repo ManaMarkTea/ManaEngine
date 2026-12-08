@@ -106,7 +106,7 @@ namespace ManaGraphics.Code.Graphics
 
             ManaConsole.WriteDiagnostic("Creating Silk WebGPU API.");
 #if MANA_BROWSER
-            _api = new WebGPU(new ManaBrowserWebGpuNativeContext());
+            _api = WebGPU.GetApi();
 #else
             StartXr(requestedBackend);
             _api = ManaWebGpuNativeHost.Current?.CreateApi() ?? WebGPU.GetApi();

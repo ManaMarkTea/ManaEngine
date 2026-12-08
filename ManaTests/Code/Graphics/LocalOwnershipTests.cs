@@ -40,7 +40,7 @@ public static class LocalOwnershipChecks
         catch (IOException) { }
         Check("first-allocation failure releases no unowned resource", !firstRelease);
 
-        var calls = 0;
+        nint calls = 0;
         var first = ManaWebGpuInitializationRequests.Register(handle => { calls += handle; return true; });
         Check("initialization routes a result to its matching request", ManaWebGpuInitializationRequests.Complete(first, 7) && calls == 7);
         Check("duplicate initialization delivery cannot transfer the handle twice", !ManaWebGpuInitializationRequests.Complete(first, 7) && calls == 7);
@@ -52,7 +52,7 @@ public static class LocalOwnershipChecks
         Check("a canceled context's promise cannot route to a fresh context", !ManaWebGpuInitializationRequests.Complete(canceled, 9) && fresh != canceled && freshCalls == 0);
         Check("fresh initialization still accepts its own result", ManaWebGpuInitializationRequests.Complete(fresh, 9) && freshCalls == 1);
         var rejected = ManaWebGpuInitializationRequests.Register(_ => false);
-        Check("a closing owner rejects the handle so JavaScript can release it", !ManaWebGpuInitializationRequests.Complete(rejected, 12));
+        Check("a closing owner rejects the handle so the callback releases it", !ManaWebGpuInitializationRequests.Complete(rejected, 12));
         Check("rejected requests leave no callback route behind", !ManaWebGpuInitializationRequests.Complete(rejected, 12));
         var failed = false;
         var errorRequest = ManaWebGpuInitializationRequests.Register(handle => { failed = handle == 0; return true; });

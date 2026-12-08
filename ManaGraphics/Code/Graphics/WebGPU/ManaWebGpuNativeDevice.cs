@@ -268,11 +268,6 @@ namespace ManaGraphics.Code.Graphics
             self._requestFailure = $"{status} {message}";
         }
 
-        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
-        private static unsafe void OnError(Device** device, ErrorType type, StringView message, void* userdata, void* unused)
-        {
-            ManaConsole.WriteDiagnostic($"[WebGPU] {type}: {message}");
-        }
 
         private static InstanceBackend ParseInstanceBackend(string? requestedBackend)
         {
@@ -300,9 +295,9 @@ namespace ManaGraphics.Code.Graphics
             return InstanceBackend.Vulkan;
         }
 #else
-        // The browser never uses the native request callbacks (an Emscripten dynCall bug breaks them): the adapter and
-        // device come from JS promises through ManaBrowserWebGpuCallbackBridge, their ids standing in as the handles.
-        // Request IDs route each result to this device only; a cancelled one is rejected, and JS releases it.
+        // The browser's adapter and device come through the same native requests as desktop's, answered when the
+        // page's promises settle (AllowSpontaneous) while this awaits. The userdata is a request ID: a result that comes
+        // after this device was cancelled finds no request, and the callback releases it.
         private TaskCompletionSource<bool>? _adapterRequest;
         private TaskCompletionSource<bool>? _deviceRequest;
         private int _adapterRequestId;
@@ -320,13 +315,13 @@ namespace ManaGraphics.Code.Graphics
                 ThrowIfCancelled();
                 _adapterRequest = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _adapterRequestId = ManaWebGpuInitializationRequests.Register(OnAdapterResult);
-                ManaBrowserWebGpuCallbackBridge.RequestAdapter(_adapterRequestId);
+                StartAdapterRequest(_adapterRequestId);
                 await _adapterRequest.Task;
                 ThrowIfCancelled();
 
                 _deviceRequest = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _deviceRequestId = ManaWebGpuInitializationRequests.Register(OnDeviceResult);
-                ManaBrowserWebGpuCallbackBridge.RequestDevice(AdapterId(), _deviceRequestId);
+                StartDeviceRequest(_deviceRequestId);
                 await _deviceRequest.Task;
                 ThrowIfCancelled();
 
@@ -344,11 +339,82 @@ namespace ManaGraphics.Code.Graphics
             }
         }
 
-        /// <summary>Stops a pending bring-up: late results are rejected and released by JS.</summary>
+        /// <summary>Stops a pending bring-up: late results find no request and are released.</summary>
         public void CancelInitialization()
         {
             _cancelled = true;
             EndRequests();
+        }
+
+        private unsafe void StartAdapterRequest(int requestId)
+        {
+            var options = new RequestAdapterOptions
+            {
+                CompatibleSurface = Surface,
+                PowerPreference = PowerPreference.HighPerformance
+            };
+            var callback = new RequestAdapterCallbackInfo
+            {
+                Mode = CallbackMode.AllowSpontaneous,
+                Callback = &OnBrowserAdapter,
+                Userdata1 = (void*)(nint)requestId
+            };
+            _api.InstanceRequestAdapter(Instance, &options, callback);
+        }
+
+        // As desktop asks: BC blocks and the adapter's own limits (room for point shadows) where it has them.
+        private unsafe void StartDeviceRequest(int requestId)
+        {
+            var descriptor = new DeviceDescriptor();
+            var blockCompression = FeatureName.TextureCompressionBC;
+            if (_api.AdapterHasFeature(Adapter, blockCompression))
+            {
+                descriptor.RequiredFeatureCount = 1;
+                descriptor.RequiredFeatures = &blockCompression;
+            }
+            var required = new Limits();
+            if (_api.AdapterGetLimits(Adapter, &required) == Status.Success && required.MaxSampledTexturesPerShaderStage >= 17)
+            {
+                descriptor.RequiredLimits = &required;
+            }
+            descriptor.UncapturedErrorCallbackInfo = new UncapturedErrorCallbackInfo { Callback = &OnError };
+            var callback = new RequestDeviceCallbackInfo
+            {
+                Mode = CallbackMode.AllowSpontaneous,
+                Callback = &OnBrowserDevice,
+                Userdata1 = (void*)(nint)requestId
+            };
+            SupportsBlockCompression = descriptor.RequiredFeatureCount > 0;
+            SupportsPointShadows = descriptor.RequiredLimits != null;
+            _api.AdapterRequestDevice(Adapter, &descriptor, callback);
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        private static unsafe void OnBrowserAdapter(RequestAdapterStatus status, Adapter* adapter, StringView message, void* userdata, void* unused)
+        {
+            if (status != RequestAdapterStatus.Success)
+            {
+                ManaConsole.WriteDiagnostic($"[WebGPU] Adapter request failed: {status} {message}");
+                adapter = null;
+            }
+            if (!ManaWebGpuInitializationRequests.Complete((int)(nint)userdata, (nint)adapter) && adapter != null)
+            {
+                WebGPU.GetApi().AdapterRelease(adapter);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        private static unsafe void OnBrowserDevice(RequestDeviceStatus status, Device* device, StringView message, void* userdata, void* unused)
+        {
+            if (status != RequestDeviceStatus.Success)
+            {
+                ManaConsole.WriteDiagnostic($"[WebGPU] Device request failed: {status} {message}");
+                device = null;
+            }
+            if (!ManaWebGpuInitializationRequests.Complete((int)(nint)userdata, (nint)device) && device != null)
+            {
+                WebGPU.GetApi().DeviceRelease(device);
+            }
         }
 
         private void ThrowIfCancelled()
@@ -369,43 +435,47 @@ namespace ManaGraphics.Code.Graphics
             _deviceRequest?.TrySetCanceled();
         }
 
-        private unsafe int AdapterId() => (int)(nint)Adapter;
-
-        private unsafe bool OnAdapterResult(int adapterId)
+        private unsafe bool OnAdapterResult(nint adapter)
         {
             if (_cancelled)
             {
                 return false;
             }
-            if (adapterId == 0)
+            if (adapter == 0)
             {
-                _adapterRequest?.TrySetException(new InvalidOperationException("WebGPU adapter request failed (see browser console for the JS-side error)."));
+                _adapterRequest?.TrySetException(new InvalidOperationException("WebGPU adapter request failed (see the console)."));
                 return true;
             }
 
-            Adapter = (Adapter*)(nint)adapterId;
+            Adapter = (Adapter*)adapter;
             ManaCore.Diagnostics.ManaGpuInfo.Description = Browser.ManaBrowserInterop.GpuAdapter();
             _adapterRequest?.TrySetResult(true);
             return true;
         }
 
-        private unsafe bool OnDeviceResult(int deviceId)
+        private unsafe bool OnDeviceResult(nint device)
         {
             if (_cancelled)
             {
                 return false;
             }
-            if (deviceId == 0)
+            if (device == 0)
             {
-                _deviceRequest?.TrySetException(new InvalidOperationException("WebGPU device request failed (see browser console for the JS-side error)."));
+                _deviceRequest?.TrySetException(new InvalidOperationException("WebGPU device request failed (see the console)."));
                 return true;
             }
 
-            Device = (Device*)(nint)deviceId;
+            Device = (Device*)device;
             _deviceRequest?.TrySetResult(true);
             return true;
         }
 #endif
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        private static unsafe void OnError(Device** device, ErrorType type, StringView message, void* userdata, void* unused)
+        {
+            ManaConsole.WriteDiagnostic($"[WebGPU] {type}: {message}");
+        }
 
         public unsafe void Dispose()
         {

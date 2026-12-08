@@ -64,6 +64,23 @@ namespace ManaGraphics.Code.Graphics.Resources
                 AlphaMode = CompositeAlphaMode.Opaque
             };
 
+#if MANA_BROWSER
+            // A canvas takes only the plain formats (and FIFO); the sRGB one everything renders through is a view of it.
+            configuration.PresentMode = PresentMode.Fifo;
+            var viewFormat = Gpu.SurfaceFormat;
+            if (viewFormat == TextureFormat.BGRA8UnormSrgb)
+            {
+                configuration.Format = TextureFormat.BGRA8Unorm;
+                configuration.ViewFormatCount = 1;
+                configuration.ViewFormats = &viewFormat;
+            }
+            else if (viewFormat == TextureFormat.RGBA8UnormSrgb)
+            {
+                configuration.Format = TextureFormat.RGBA8Unorm;
+                configuration.ViewFormatCount = 1;
+                configuration.ViewFormats = &viewFormat;
+            }
+#endif
             Api.SurfaceConfigure(_surface, &configuration);
             Size = size;
             ReleaseDepth();
@@ -84,7 +101,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             var surfaceTexture = new SurfaceTexture();
             Api.SurfaceGetCurrentTexture(_surface, &surfaceTexture);
             texture = surfaceTexture.Texture;
-            if (surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal || texture == null)
+            if ((surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal && surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessSuboptimal) || texture == null)
             {
                 if (texture != null)
                 {
@@ -116,7 +133,10 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         public void Present()
         {
+#if !MANA_BROWSER
             Api.SurfacePresent(_surface);
+#endif
+            // The browser presents the canvas when the frame's requestAnimationFrame callback returns.
         }
 
         private void ReleaseDepth()

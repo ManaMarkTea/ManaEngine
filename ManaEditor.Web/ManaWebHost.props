@@ -8,11 +8,21 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
+    <!-- .NET 11 resolves the browser runtime pack only for a self-contained app, which a browser app is anyway. -->
+    <SelfContained>true</SelfContained>
+    <!-- .NET 11 brings a CoreCLR browser runtime too; the AOT build here (and emcc's native relink) is Mono's. -->
+    <UseMonoRuntime>true</UseMonoRuntime>
+    <!-- AOT requires it, and .NET 11 no longer assumes it for a browser publish. -->
+    <PublishTrimmed>true</PublishTrimmed>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <WasmMainJSPath>$(MSBuildThisFileDirectory)main.js</WasmMainJSPath>
+    <!-- Plain file names (the deploy puts each build in a folder of its own, app/v/<commit>/): no hashes in them. -->
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <WasmFingerprintDotnetJs>false</WasmFingerprintDotnetJs>
+    <StaticWebAssetsFingerprintContent>false</StaticWebAssetsFingerprintContent>
+    <!-- The bundle is deployed as static files. Hosting supplies transfer compression. -->
+    <CompressionEnabled>false</CompressionEnabled>
     <DefineConstants>$(DefineConstants);MANA_BROWSER</DefineConstants>
     <!-- AOT avoids the interpreter crash creating native WebGPU callback trampolines. -->
     <RunAOTCompilation>true</RunAOTCompilation>
@@ -21,8 +31,14 @@
     <!-- The trimmer can't follow that reflection (nor the Inspector's or UiMarkup's), so it warns on every
          call; the assemblies it reaches into are rooted below instead, which keeps what it needs. -->
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
-    <!-- Emscripten WebGPU needs this internal callback helper retained by the native linker. -->
-    <EmccExtraLDFlags>$(EmccExtraLDFlags) -sUSE_WEBGPU=1 -sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=$getWasmTableEntry</EmccExtraLDFlags>
+    <!-- WebGPU is Dawn's emdawnwebgpu (Emscripten 6 dropped -sUSE_WEBGPU): the standard webgpu.h, the same API the
+         desktop's wgpu-native has, so one set of bindings serves both. Compile (mana_webgpu.c includes its header) and link. -->
+    <EmccExtraCFlags>$(EmccExtraCFlags) --use-port=emdawnwebgpu:cpp_bindings=false</EmccExtraCFlags>
+    <EmccExtraLDFlags>$(EmccExtraLDFlags) --use-port=emdawnwebgpu:cpp_bindings=false</EmccExtraLDFlags>
+    <!-- The port unpacks and builds into Emscripten's cache, which the workload ships frozen: build against a cache of
+         our own instead (gitignored; unfrozen by the SDK because it is not the workload's), seeded once from that one. -->
+    <WasmCachePath Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(MSBuildThisFileDirectory)..\Artifacts\Cache\emscripten-6.0.2\</WasmCachePath>
+    <WasmCachePath Condition="'$(WasmCachePath)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'Artifacts', 'Cache', 'emscripten-6.0.2'))</WasmCachePath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -34,6 +50,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)main.js" Link="main.js" />
     <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)index.html" Link="index.html" />
     <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)touch-controls.js" Link="touch-controls.js" />
     <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)..\ManaGraphics\Native\mana_interop.js" Link="mana_interop.js" />
@@ -55,84 +72,23 @@
 
   <Import Project="$(MSBuildThisFileDirectory)..\WebAssets.props" />
 
+  <!-- Where the port's download is unpacked; Copy below brings files, not the empty folder. -->
+  <Target Name="ManaEmscriptenPortsFolder" BeforeTargets="_SetupEmscripten" DependsOnTargets="ManaSeedEmscriptenCache">
+    <MakeDir Directories="$(WasmCachePath)ports" />
+  </Target>
+
+  <Target Name="ManaSeedEmscriptenCache" BeforeTargets="_SetupEmscripten"
+          Condition="'$(EmscriptenCacheSdkCacheDir)' != '' And !Exists('$(WasmCachePath)sysroot_install.stamp')">
+    <ItemGroup>
+      <_ManaSdkCacheFile Include="$(EmscriptenCacheSdkCacheDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ManaSdkCacheFile)" DestinationFiles="@(_ManaSdkCacheFile->'$(WasmCachePath)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
   <ItemGroup>
-    <!-- Native-link items must live in the entry project; project references do not forward them. -->
+    <!-- Native-link items must live in the entry project; project references do not forward them. mana_webgpu.c
+         (generated with the bindings) names the module the WebGPU imports are linked through. -->
     <NativeFileReference Include="$(MSBuildThisFileDirectory)..\ManaGraphics\Native\mana_webgpu.c" />
-    <EmccExportedFunction Include="_mana_wgpuInstanceCreateSurface" />
-    <EmccExportedFunction Include="_mana_request_adapter" />
-    <EmccExportedFunction Include="_mana_request_device" />
-    <EmccExportedFunction Include="_mana_log_shader_compilation_info" />
-    <EmccExportedFunction Include="_mana_debug_readback_buffer" />
-    <EmccExportedFunction Include="_mana_wgpuAdapterEnumerateFeatures" />
-    <EmccExportedFunction Include="_mana_wgpuAdapterGetLimits" />
-    <EmccExportedFunction Include="_mana_wgpuAdapterGetProperties" />
-    <EmccExportedFunction Include="_mana_wgpuAdapterRelease" />
-    <EmccExportedFunction Include="_mana_wgpuAdapterRequestDevice" />
-    <EmccExportedFunction Include="_mana_wgpuBindGroupLayoutRelease" />
-    <EmccExportedFunction Include="_mana_wgpuBindGroupRelease" />
-    <EmccExportedFunction Include="_mana_wgpuBufferDestroy" />
-    <EmccExportedFunction Include="_mana_wgpuBufferMapAsync" />
-    <EmccExportedFunction Include="_mana_wgpuBufferRelease" />
-    <EmccExportedFunction Include="_mana_wgpuCommandBufferRelease" />
-    <EmccExportedFunction Include="_mana_wgpuCommandEncoderBeginComputePass" />
-    <EmccExportedFunction Include="_mana_wgpuCommandEncoderBeginRenderPass" />
-    <EmccExportedFunction Include="_mana_wgpuCommandEncoderCopyBufferToBuffer" />
-    <EmccExportedFunction Include="_mana_wgpuCommandEncoderCopyTextureToTexture" />
-    <EmccExportedFunction Include="_mana_wgpuCommandEncoderFinish" />
-    <EmccExportedFunction Include="_mana_wgpuCommandEncoderRelease" />
-    <EmccExportedFunction Include="_mana_wgpuComputePassEncoderDispatchWorkgroups" />
-    <EmccExportedFunction Include="_mana_wgpuComputePassEncoderEnd" />
-    <EmccExportedFunction Include="_mana_wgpuComputePassEncoderRelease" />
-    <EmccExportedFunction Include="_mana_wgpuComputePassEncoderSetBindGroup" />
-    <EmccExportedFunction Include="_mana_wgpuComputePassEncoderSetPipeline" />
-    <EmccExportedFunction Include="_mana_wgpuComputePipelineRelease" />
-    <EmccExportedFunction Include="_mana_wgpuCreateInstance" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateBindGroup" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateBindGroupLayout" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateBuffer" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateCommandEncoder" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateComputePipeline" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreatePipelineLayout" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateRenderPipeline" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateSampler" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateShaderModule" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceCreateTexture" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceEnumerateFeatures" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceGetLimits" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceGetQueue" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceRelease" />
-    <EmccExportedFunction Include="_mana_wgpuDeviceSetUncapturedErrorCallback" />
-    <EmccExportedFunction Include="_mana_wgpuInstanceProcessEvents" />
-    <EmccExportedFunction Include="_mana_wgpuInstanceRelease" />
-    <EmccExportedFunction Include="_mana_wgpuInstanceRequestAdapter" />
-    <EmccExportedFunction Include="_mana_wgpuPipelineLayoutRelease" />
-    <EmccExportedFunction Include="_mana_wgpuQueueRelease" />
-    <EmccExportedFunction Include="_mana_wgpuQueueSubmit" />
-    <EmccExportedFunction Include="_mana_wgpuQueueWriteBuffer" />
-    <EmccExportedFunction Include="_mana_wgpuQueueWriteTexture" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderDraw" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderDrawIndexed" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderEnd" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderRelease" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderSetBindGroup" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderSetIndexBuffer" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderSetPipeline" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderSetScissorRect" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPassEncoderSetVertexBuffer" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPipelineRelease" />
-    <EmccExportedFunction Include="_mana_wgpuRenderPipelineGetBindGroupLayout" />
-    <EmccExportedFunction Include="_mana_wgpuSamplerRelease" />
-    <EmccExportedFunction Include="_mana_wgpuShaderModuleRelease" />
-    <EmccExportedFunction Include="_mana_wgpuSurfaceConfigure" />
-    <EmccExportedFunction Include="_mana_wgpuSurfaceGetCurrentTexture" />
-    <EmccExportedFunction Include="_mana_wgpuSurfaceGetPreferredFormat" />
-    <EmccExportedFunction Include="_mana_wgpuSurfacePresent" />
-    <EmccExportedFunction Include="_mana_wgpuSurfaceRelease" />
-    <EmccExportedFunction Include="_mana_wgpuSurfaceUnconfigure" />
-    <EmccExportedFunction Include="_mana_wgpuTextureCreateView" />
-    <EmccExportedFunction Include="_mana_wgpuTextureDestroy" />
-    <EmccExportedFunction Include="_mana_wgpuTextureRelease" />
-    <EmccExportedFunction Include="_mana_wgpuTextureViewRelease" />
   </ItemGroup>
 
   <!-- Measure the completed bundle for byte-based loading progress. -->
@@ -140,6 +96,7 @@
              AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
       <AppBundleDir ParameterType="System.String" Required="true" />
+      <BootAssets ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
     </ParameterGroup>
     <Task>
       <Code Type="Fragment" Language="cs"><![CDATA[
@@ -147,12 +104,17 @@ long total = 0;
 var directory = Path.Combine(AppBundleDir, "_framework");
 foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
 {
-    if (file.EndsWith(".map", StringComparison.OrdinalIgnoreCase))
+    var extension = Path.GetExtension(file);
+    if (extension == ".map" || extension == ".br" || extension == ".gz")
     {
         continue;
     }
 
     total += new FileInfo(file).Length;
+}
+foreach (var asset in BootAssets)
+{
+    total += new FileInfo(asset.ItemSpec).Length;
 }
 
 File.WriteAllText(
@@ -164,8 +126,8 @@ Log.LogMessage(MessageImportance.High, "Loading screen: download total is " + to
     </Task>
   </UsingTask>
 
-  <Target Name="ManaWriteEditorDownloadSizeManifest" AfterTargets="_WasmGenerateAppBundle">
-    <ManaWriteEditorDownloadSize AppBundleDir="$(WasmAppDir)" />
+  <Target Name="ManaWriteEditorDownloadSizeManifest" AfterTargets="Publish">
+    <ManaWriteEditorDownloadSize AppBundleDir="$(PublishDir)wwwroot" BootAssets="@(_ManaFileSystemSource)" />
   </Target>
 
 </Project>

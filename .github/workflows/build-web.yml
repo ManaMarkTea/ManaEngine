@@ -91,7 +91,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
-      APP_BUNDLE: Artifacts/Bin/ManaEditor.Web/Release/net11.0/browser-wasm/AppBundle
+      APP_BUNDLE: Artifacts/Bin/ManaEditor.Web/Release/net11.0/publish/wwwroot
 
     steps:
       - name: Checkout
@@ -101,7 +101,7 @@ jobs:
       - name: Install .NET under the runner's home
         run: echo "DOTNET_INSTALL_DIR=$HOME/.dotnet" >> "$GITHUB_ENV"
 
-      - name: Set up .NET 10 SDK
+      - name: Set up .NET 11 SDK
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
