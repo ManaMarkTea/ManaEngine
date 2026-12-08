@@ -22,6 +22,9 @@ C# .NET 11 renderer / game engine using Silk.NET for windows, input, audio and O
 
 ## Build & Run
 
+Needs the **.NET 11 SDK** (11.0.100 or later); the web build also needs its `wasm-tools` workload
+(`dotnet workload install wasm-tools`). Windows downloads its wgpu-native once on the first build.
+
 ```bash
 dotnet build
 dotnet run --project ManaEditor
