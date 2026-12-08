@@ -129,4 +129,6 @@ finally {
 }
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
 Copy-Item (Join-Path $src "target\release\wgpu_native.dll") $out -Force
+# What the crates' licenses ask of anything shipping the binary; published beside it.
+python (Join-Path $PSScriptRoot "WgpuXr\third_party_notices.py") $src (Join-Path (Split-Path $out) "THIRD-PARTY-NOTICES.txt")
 Write-Output $out

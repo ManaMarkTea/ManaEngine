@@ -57,7 +57,7 @@
        downloaded once and checked. Beside the app as wgpu_native_mana.dll; WebGPU routes the imports to it. -->
   <PropertyGroup>
     <ManaWgpuRelease>wgpu-native-29.0.1.1-mana.1</ManaWgpuRelease>
-    <ManaWgpuSha256>PENDING</ManaWgpuSha256>
+    <ManaWgpuSha256>ceee3c91fe0fe1c27f9761cd22fa170f21e58c822c5354b6335eca6de9ce4773</ManaWgpuSha256>
     <ManaWgpuDir>$(LOCALAPPDATA)\ManaRenderer\wgpu-native\$(ManaWgpuRelease)</ManaWgpuDir>
   </PropertyGroup>
 
