@@ -51,6 +51,47 @@ namespace ManaGraphics.Code.Graphics.Xr
 
         public string RuntimeName { get; private set; } = "";
 
+        /// <summary>The controllers and hands, read each headset frame; null when the runtime gave no input.</summary>
+        public ManaXrInput? Input { get; private set; }
+
+        private bool _handTracking;
+
+        private static bool RuntimeOffers(XR xr, string extension)
+        {
+            uint count = 0;
+            if (xr.EnumerateInstanceExtensionProperties((byte*)null, 0, &count, null) != Result.Success || count == 0)
+            {
+                return false;
+            }
+            var properties = new ExtensionProperties[count];
+            for (var i = 0; i < properties.Length; i++)
+            {
+                properties[i].Type = StructureType.ExtensionProperties;
+            }
+            fixed (ExtensionProperties* list = properties)
+            {
+                if (xr.EnumerateInstanceExtensionProperties((byte*)null, count, &count, list) != Result.Success)
+                {
+                    return false;
+                }
+                for (var i = 0; i < count; i++)
+                {
+                    if (SilkMarshal.PtrToString((nint)list[i].ExtensionName) == extension)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private bool SystemTracksHands()
+        {
+            var hands = new SystemHandTrackingPropertiesEXT { Type = StructureType.SystemHandTrackingPropertiesExt };
+            var properties = new SystemProperties { Type = StructureType.SystemProperties, Next = &hands };
+            return _xr.GetSystemProperties(_instance, _systemId, &properties) == Result.Success && hands.SupportsHandTracking != 0;
+        }
+
         // What headset runtimes ask a Vulkan device for (Meta's and SteamVR's lists): sharing images, semaphores and
         // fences with the compositor's process. Every Windows device is made with them, so VR can start at any time.
         private const string CommonInstanceExtensions =
@@ -119,7 +160,16 @@ namespace ManaGraphics.Code.Graphics.Xr
             var applicationInfo = new ApplicationInfo { ApplicationVersion = 1, EngineVersion = 1, ApiVersion = ApiVersion };
             WriteFixed(applicationInfo.ApplicationName, 128, "ManaEditor");
             WriteFixed(applicationInfo.EngineName, 128, "ManaEngine");
-            var extension = (byte*)SilkMarshal.StringToPtr(VulkanExtension);
+            // Bare-hand tracking where the runtime offers it (Quest over Link does, with hand tracking on).
+            var handTracking = RuntimeOffers(xr, ManaXrInput.HandTrackingExtension);
+            var extensions = stackalloc byte*[2];
+            extensions[0] = (byte*)SilkMarshal.StringToPtr(VulkanExtension);
+            extensions[1] = (byte*)SilkMarshal.StringToPtr(ManaXrInput.HandTrackingExtension);
+            uint extensionCount = 1;
+            if (handTracking)
+            {
+                extensionCount = 2;
+            }
             Instance instance = default;
             try
             {
@@ -127,8 +177,8 @@ namespace ManaGraphics.Code.Graphics.Xr
                 {
                     Type = StructureType.InstanceCreateInfo,
                     ApplicationInfo = applicationInfo,
-                    EnabledExtensionCount = 1,
-                    EnabledExtensionNames = &extension
+                    EnabledExtensionCount = extensionCount,
+                    EnabledExtensionNames = extensions
                 };
                 var created = xr.CreateInstance(&createInfo, &instance);
                 if (created != Result.Success)
@@ -140,7 +190,8 @@ namespace ManaGraphics.Code.Graphics.Xr
             }
             finally
             {
-                SilkMarshal.Free((nint)extension);
+                SilkMarshal.Free((nint)extensions[0]);
+                SilkMarshal.Free((nint)extensions[1]);
             }
 
             var getInfo = new SystemGetInfo { Type = StructureType.SystemGetInfo, FormFactor = FormFactor.HeadMountedDisplay };
@@ -155,6 +206,8 @@ namespace ManaGraphics.Code.Graphics.Xr
             }
 
             var session = new ManaXrSession(xr, instance, systemId);
+            session._handTracking = handTracking && session.SystemTracksHands();
+            ManaXr.HandTrackingAvailable = session._handTracking;
             session.RuntimeName = session.DescribeRuntime();
             session.RuntimeInstanceExtensions = session.ReadExtensionList("xrGetVulkanInstanceExtensionsKHR");
             session.RuntimeDeviceExtensions = session.ReadExtensionList("xrGetVulkanDeviceExtensionsKHR");
@@ -214,6 +267,16 @@ namespace ManaGraphics.Code.Graphics.Xr
             Space space = default;
             Check(_xr.CreateReferenceSpace(_session, &spaceInfo, &space), "xrCreateReferenceSpace");
             _space = space;
+
+            // Controllers and hands: VR without them still shows, so a failure here only costs the input.
+            try
+            {
+                Input = new ManaXrInput(_xr, _instance, _session, _handTracking);
+            }
+            catch (Exception ex)
+            {
+                ManaConsole.WriteDiagnostic($"[XR] No controller input: {ex.Message}");
+            }
 
             var vulkanFormat = VulkanFormat(format);
             if (!OffersFormat(vulkanFormat))
@@ -281,6 +344,8 @@ namespace ManaGraphics.Code.Graphics.Xr
             {
                 return false;
             }
+            // Controllers and hands where they will be when this frame is shown, before the eyes draw them.
+            Input?.Update(_space, frameState.PredictedDisplayTime);
 
             var views = stackalloc View[2];
             var projectionViews = stackalloc CompositionLayerProjectionView[2];
@@ -482,7 +547,7 @@ namespace ManaGraphics.Code.Graphics.Xr
             return (void*)function.Handle;
         }
 
-        private static void WriteFixed(byte* target, int capacity, string text)
+        internal static void WriteFixed(byte* target, int capacity, string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);
             var count = Math.Min(bytes.Length, capacity - 1);
@@ -514,6 +579,8 @@ namespace ManaGraphics.Code.Graphics.Xr
 
         public void Dispose()
         {
+            Input?.Dispose();
+            Input = null;
             foreach (var eye in _eyes)
             {
                 eye.Dispose();

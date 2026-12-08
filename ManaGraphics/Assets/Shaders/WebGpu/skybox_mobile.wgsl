@@ -14,6 +14,9 @@ struct SkyboxUniform {
     celestial_up : vec4<f32>,
     celestial_north : vec4<f32>,
     planet : vec4<f32>,
+    // xyz = where the camera looks: its forward, not the screen's centre -- a VR eye's off-centre frustum puts that
+    // somewhere else in each eye, and the constellation lines that fade with it would differ between them.
+    gaze : vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> sky : SkyboxUniform;
 @group(0) @binding(1) var sky_sampler : sampler;

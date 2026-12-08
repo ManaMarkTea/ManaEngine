@@ -394,6 +394,15 @@ namespace ManaGraphics.Code.Graphics.Resources
                 current.MeshData.Indexes.Length == incoming.MeshData.Indexes.Length;
         }
 
+        /// <summary>Moves a resident mesh (by its instance key) without a reconcile: VR's hands, posed at eye time.</summary>
+        public void Repose(string instanceKey, System.Numerics.Matrix4x4 world)
+        {
+            if (_sceneMeshMap.TryGetValue(instanceKey, out var mesh))
+            {
+                mesh.Instance = mesh.Instance with { WorldTransform = world };
+            }
+        }
+
         private static string GetSceneMeshKey(ManaRenderMeshInstance instance, int index)
         {
             if (!string.IsNullOrWhiteSpace(instance.InstanceKey))

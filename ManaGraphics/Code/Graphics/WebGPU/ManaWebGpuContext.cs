@@ -300,6 +300,10 @@ namespace ManaGraphics.Code.Graphics
             }
 
             var running = _xr?.IsRunning == true;
+            if (!running)
+            {
+                ReleaseXrInput();
+            }
             if (_xr == null)
             {
                 if (ManaXr.Status != ManaXrStatus.Unavailable)
@@ -354,6 +358,7 @@ namespace ManaGraphics.Code.Graphics
             {
                 return;
             }
+            ReleaseXrInput();
             // The runtime destroys its images at once: let the GPU finish with them first.
             _api.DevicePoll(_native!.Device, true, null);
             _xr.Dispose();
@@ -388,12 +393,18 @@ namespace ManaGraphics.Code.Graphics
                 return false;
             }
             var head = scene.Camera;
-            var yaw = ManaXrEyes.Yaw(head);
+            // The camera's heading, plus however far the player has snap-turned.
+            var yaw = ManaXrEyes.Yaw(head) + ManaXr.TurnYaw;
             var stopwatch = Stopwatch.StartNew();
             try
             {
                 return _xr.RenderFrame((eye, view, target, colorView) =>
                 {
+                    if (eye == 0)
+                    {
+                        // The controllers were just read for this frame: into the world, onto the keys, into the picture.
+                        PublishXrInput(head, yaw, view);
+                    }
                     FitSceneTo(target.Size);
                     scene.Camera = ManaXrEyes.EyeCamera(head, yaw, view);
                     renderer.UpdateFrame(scene, seconds);
@@ -406,6 +417,101 @@ namespace ManaGraphics.Code.Graphics
                 ManaFrameProfiler.Record("GPU: XR Eyes", stopwatch.Elapsed.TotalMilliseconds);
             }
 #endif
+        }
+
+        private readonly ManaXrControllerKeys _xrKeys = new();
+
+        // The headset's controllers and hands, read in its local space, placed in the world as the eyes are (on the
+        // camera, turned by its heading); their sticks and buttons pressed as keys; their meshes moved to match.
+        private void PublishXrInput(ManaCameraData head, float yaw, ManaXrEyeView eye)
+        {
+            var input = _xr?.Input;
+            if (input == null)
+            {
+                return;
+            }
+            var heading = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
+            for (var hand = 0; hand < 2; hand++)
+            {
+                var local = input.Controllers[hand];
+                var controller = ManaXr.LeftController;
+                var tracked = ManaXr.LeftHand;
+                if (hand == 1)
+                {
+                    controller = ManaXr.RightController;
+                    tracked = ManaXr.RightHand;
+                }
+                controller.Tracked = local.Tracked;
+                controller.GripPosition = head.Position + Vector3.Transform(local.GripPosition, heading);
+                controller.GripOrientation = Quaternion.Normalize(heading * local.GripOrientation);
+                controller.AimPosition = head.Position + Vector3.Transform(local.AimPosition, heading);
+                controller.AimOrientation = Quaternion.Normalize(heading * local.AimOrientation);
+                controller.Thumbstick = local.Thumbstick;
+                controller.Trigger = local.Trigger;
+                controller.Squeeze = local.Squeeze;
+                controller.Primary = local.Primary;
+                controller.Secondary = local.Secondary;
+                controller.ThumbstickClick = local.ThumbstickClick;
+                controller.Menu = local.Menu;
+
+                tracked.Tracked = input.HandTracked[hand];
+                for (var joint = 0; joint < ManaXrHand.JointCount; joint++)
+                {
+                    tracked.JointValid[joint] = input.HandJointValid[hand][joint];
+                    tracked.JointPositions[joint] = head.Position + Vector3.Transform(input.HandJoints[hand][joint], heading);
+                    tracked.JointRadii[joint] = input.HandRadii[hand][joint];
+                }
+            }
+
+            var press = _xrKeys.Update(ManaXr.LeftController, ManaXr.RightController,
+                ManaXr.TurnYaw + ManaXrControllerKeys.YawOf(eye.Orientation), out var snap);
+            if (snap != 0.0f)
+            {
+                ManaXr.TurnYaw += snap;
+                ManaXr.RightController.Vibrate(0.25f, 0.02f);
+            }
+            if (!ManaXr.ControllersPressKeys)
+            {
+                press = ManaXrPress.None;
+            }
+            PressXrKeys(press);
+
+            if (ManaXr.ShowControllers)
+            {
+                ManaXrControllerVisuals.Repose(_meshes!.Repose);
+            }
+        }
+
+        private static void PressXrKeys(ManaXrPress press)
+        {
+            if (ManaXrInputContext.Current is not { } context)
+            {
+                return;
+            }
+            if (context.Keyboard is { } keyboard)
+            {
+                keyboard.SetVirtual(Silk.NET.Input.Key.W, (press & ManaXrPress.Forward) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.S, (press & ManaXrPress.Back) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.A, (press & ManaXrPress.Left) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.D, (press & ManaXrPress.Right) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.ShiftLeft, (press & ManaXrPress.Run) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.E, (press & ManaXrPress.Up) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.Q, (press & ManaXrPress.Down) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.Space, (press & ManaXrPress.Jump) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.F, (press & ManaXrPress.Draw) != 0);
+                keyboard.SetVirtual(Silk.NET.Input.Key.Escape, (press & ManaXrPress.Menu) != 0);
+            }
+            context.Mouse?.SetVirtual(Silk.NET.Input.MouseButton.Left, (press & ManaXrPress.Fire) != 0);
+        }
+
+        // Nothing held once the headset stops drawing: no key left down, no controller left in the scene.
+        private static void ReleaseXrInput()
+        {
+            ManaXrInputContext.Current?.ReleaseVirtual();
+            ManaXr.LeftController.Clear();
+            ManaXr.RightController.Clear();
+            ManaXr.LeftHand.Tracked = false;
+            ManaXr.RightHand.Tracked = false;
         }
 
         private void EncodeEye(ManaWebGpuSceneRenderer renderer, ManaRenderScene scene, IManaWebGpuSceneTarget target,
@@ -556,6 +662,13 @@ namespace ManaGraphics.Code.Graphics
                 renderableMeshes = _meshes!.GetRenderableMeshes(renderScene);
             }
 
+#if !MANA_BROWSER
+            // The VR controllers drawn along with the scene (only what is drawn: the scene's own list stays as handed).
+            if (XrRunning && ManaXr.ShowControllers)
+            {
+                renderableMeshes = ManaXrControllerVisuals.Append(renderableMeshes);
+            }
+#endif
             _activeRenderScene = renderScene;
             using (ManaFrameProfiler.Measure("GPU: Reconcile Scene Meshes"))
             {

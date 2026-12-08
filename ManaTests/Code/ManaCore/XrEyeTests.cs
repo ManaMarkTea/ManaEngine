@@ -45,5 +45,48 @@ public static class XrEyeChecks
         var infinite = ManaXrEyes.Projection(eye, 0.1f, float.PositiveInfinity);
         clip = Vector4.Transform(new Vector4(0, 0, -1e6f, 1), infinite);
         check("infinite far plane", float.IsFinite(clip.Z) && clip.Z / clip.W is > 0 and <= 1, $"{clip.Z / clip.W}");
+
+        RunControllerKeys(check);
+    }
+
+    // The controllers as key presses: the left stick walks the way the head faces, the right stick snap turns once a push.
+    private static void RunControllerKeys(Action<string, bool, string> check)
+    {
+        var keys = new ManaXrControllerKeys();
+        var left = new ManaXrController { Thumbstick = new Vector2(0, 0.6f) };
+        var right = new ManaXrController();
+        var press = keys.Update(left, right, 0.0f, out var turn);
+        check("stick forward walks forward", press == ManaXrPress.Forward && turn == 0, $"{press}");
+
+        // Head turned 90 degrees left of the camera: pushing forward walks the camera's left (A).
+        press = keys.Update(left, right, MathF.PI / 2, out _);
+        check("forward follows the head", press == ManaXrPress.Left, $"{press}");
+
+        left.Thumbstick = new Vector2(0.75f, 0.75f);
+        press = keys.Update(left, right, 0.0f, out _);
+        check("diagonal presses two keys and runs", press == (ManaXrPress.Forward | ManaXrPress.Right | ManaXrPress.Run), $"{press}");
+
+        left.Thumbstick = new Vector2(0.1f, 0.1f);
+        right.Thumbstick = new Vector2(0.9f, 0);
+        press = keys.Update(left, right, 0.0f, out turn);
+        check("dead zone, and a snap turn right", press == ManaXrPress.None && MathF.Abs(turn + MathF.PI / 6) < 1e-5f, $"{press} {turn}");
+        keys.Update(left, right, 0.0f, out turn);
+        check("held, it turns once", turn == 0, $"{turn}");
+        right.Thumbstick = Vector2.Zero;
+        keys.Update(left, right, 0.0f, out _);
+        right.Thumbstick = new Vector2(-0.9f, 0);
+        keys.Update(left, right, 0.0f, out turn);
+        check("let go and pushed left, it turns left", MathF.Abs(turn - MathF.PI / 6) < 1e-5f, $"{turn}");
+
+        right.Thumbstick = Vector2.Zero;
+        right.Primary = true;
+        right.Trigger = 0.8f;
+        right.Squeeze = 0.8f;
+        left.Menu = true;
+        press = keys.Update(left, right, 0.0f, out _);
+        check("buttons", press == (ManaXrPress.Jump | ManaXrPress.Fire | ManaXrPress.Draw | ManaXrPress.Menu), $"{press}");
+
+        var yaw = ManaXrControllerKeys.YawOf(Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.4f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.6f));
+        check("head yaw ignores pitch", MathF.Abs(yaw - 0.4f) < 1e-4f, $"{yaw}");
     }
 }

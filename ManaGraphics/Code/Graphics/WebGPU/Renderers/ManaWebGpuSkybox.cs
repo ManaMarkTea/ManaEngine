@@ -62,6 +62,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             // xyz = the camera from the planet's centre, in its radii; w = 1 when there is one.
             public Vector4 Planet;
+
+            // xyz = the camera's forward (shared by both VR eyes, unlike their screen centres).
+            public Vector4 Gaze;
         }
 
         /// <param name="depthFormat">The pass's depth format, or null for a pass with no depth (a cube face).</param>
@@ -153,9 +156,21 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 CelestialEast = new Vector4(sky.CelestialEast, sky.ConstellationLines),
                 CelestialUp = new Vector4(sky.CelestialUp, Math.Clamp(sky.Space, 0.0f, 1.0f)),
                 CelestialNorth = new Vector4(sky.CelestialNorth, _starCatalogue ? 1.0f : 0.0f),
-                Planet = ManaSky.PlanetEye(camera, sky.Planet)
+                Planet = ManaSky.PlanetEye(camera, sky.Planet),
+                Gaze = new Vector4(Forward(camera.View), 0.0f)
             };
             Api.QueueWriteBuffer(Queue, (WebGpuBuffer*)_uniformBuffers[slot], 0, &uniform, (nuint)sizeof(SkyboxUniform));
+        }
+
+        // The view's -Z in the world: the third column of its rotation, negated.
+        private static Vector3 Forward(Matrix4x4 view)
+        {
+            var forward = new Vector3(-view.M13, -view.M23, -view.M33);
+            if (forward.LengthSquared() < 1e-8f)
+            {
+                return -Vector3.UnitZ;
+            }
+            return Vector3.Normalize(forward);
         }
 
         private void EnsurePipeline(TextureFormat colorFormat, uint sampleCount)

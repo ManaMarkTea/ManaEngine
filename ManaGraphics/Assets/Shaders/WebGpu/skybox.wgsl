@@ -45,6 +45,9 @@ struct SkyboxUniform {
     celestial_north : vec4<f32>,
     // xyz = the camera's place from a planet's centre, in its radii; w = 1 when there is a planet to put air round.
     planet : vec4<f32>,
+    // xyz = where the camera looks: its forward, not the screen's centre -- a VR eye's off-centre frustum puts that
+    // somewhere else in each eye, and the constellation lines that fade with it would differ between them.
+    gaze : vec4<f32>,
 };
 
 #include "include/constellations.wgsl"

@@ -35,9 +35,8 @@ fn catalogue_stars(direction : vec3<f32>) -> vec3<f32> {
 
     let lines = sky.celestial_east.w;
     if (lines > 0.0) {
-        // Each figure's lines come up as the view turns toward it: the centre of the view, in the stars' frame.
-        let view_ray = sky.inverse_direction_view_projection * vec4<f32>(0.0, 0.0, 1.0, 1.0);
-        let view_centre = to_equatorial(normalize(view_ray.xyz / view_ray.w));
+        // Each figure's lines come up as the view turns toward it: where the camera looks, in the stars' frame.
+        let view_centre = to_equatorial(normalize(sky.gaze.xyz));
         var line = 0.0;
         for (var i = 0u; i < SEGMENT_COUNT; i = i + 1u) {
             let pair = constellations.segments[i];

@@ -163,6 +163,11 @@ namespace ManaGraphics.Code.Graphics
                 _input = _window.CreateInput();
 #else
                 _input = ManaWebGpuNativeHost.Current?.Input ?? _window.CreateInput();
+                // Windows can drive a VR headset, whose controllers press keys and buttons through this.
+                if (ManaWebGpuNativeHost.Current == null && OperatingSystem.IsWindows())
+                {
+                    _input = new Xr.ManaXrInputContext(_input);
+                }
 #endif
 
                 // The game mode's Load runs here, and the background loading it starts races the rest of this method.
