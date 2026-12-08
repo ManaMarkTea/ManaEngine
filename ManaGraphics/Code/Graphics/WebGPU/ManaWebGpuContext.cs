@@ -419,6 +419,7 @@ namespace ManaGraphics.Code.Graphics
 #endif
         }
 
+#if !MANA_BROWSER
         private readonly ManaXrControllerKeys _xrKeys = new();
 
         // The headset's controllers and hands, read in its local space, placed in the world as the eyes are (on the
@@ -513,6 +514,7 @@ namespace ManaGraphics.Code.Graphics
             ManaXr.LeftHand.Tracked = false;
             ManaXr.RightHand.Tracked = false;
         }
+#endif
 
         private void EncodeEye(ManaWebGpuSceneRenderer renderer, ManaRenderScene scene, IManaWebGpuSceneTarget target,
             TextureView* colorView, Color clearColor, float seconds)
