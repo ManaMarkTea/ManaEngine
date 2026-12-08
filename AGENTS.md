@@ -67,7 +67,10 @@ snap-turns 30 degrees (`ManaXr.TurnYaw`) and goes up/down (E/Q), A/X jump (Space
 right grip draws (F, the bow), menu is Escape. `ManaXrControllerVisuals` draws the controllers with an aim ray, or the
 tracked joints, re-posed at eye time (`ManaWebGpuSceneMeshes.Repose`) from the frame's own prediction. The sky fades its
 constellation lines by `gaze` (the camera's forward), not the screen centre, which differs between the two eyes'
-off-centre frusta. The HUD still shows only in the window.
+off-centre frusta. The window's UI (HUD, menus, the editor's panels) shows in the headset on `ManaXrPanel`: drawn into a
+texture of the window's size each frame, placed 1.4 m ahead and a little low, carried with the head and turned toward it
+only past 40 degrees; where the right ray touches it is the mouse (a dot marks it) and the trigger clicks. The left
+controller's Y shows or hides it (`ManaXr.ShowPanel`).
 
 **WebGPU bindings and libraries:** `ManaGraphics/Code/Graphics/WebGPU/Bindings/WebGpu.g.cs` is generated from
 wgpu-native's `webgpu.h` and `wgpu.h` by `Tools/Native/WgpuBindings/generate.py` (Silk.NET-shaped names, `api.Call(...)`;

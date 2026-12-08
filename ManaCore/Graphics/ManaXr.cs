@@ -137,5 +137,11 @@ namespace ManaCore.Graphics
 
         /// <summary>Draw the controllers and their aim rays (and tracked hands) in the headset.</summary>
         public static bool ShowControllers { get; set; } = true;
+
+        /// <summary>
+        /// Show the window's UI (the HUD, menus, the editor's panels) on a panel in front of the player, pointed at with
+        /// the right controller's ray and clicked with its trigger. The left controller's Y button toggles it.
+        /// </summary>
+        public static bool ShowPanel { get; set; } = true;
     }
 }

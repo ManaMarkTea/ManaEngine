@@ -18,11 +18,12 @@ Scoped 2026-12-07; done 2026-12-08 on `net11-wgpu29` and merged. The scope as wr
 Still to do:
 
 - Try the controllers, snap turn and hands in the headset; tune the key mapping and comfort (smooth turn, vignette).
-- The HUD and menus in the headset (a quad in front of the player, pointed at with the aim ray).
-- iOS: build and run on the phone (the official v29 framework, `build-wgpu-ios.sh`), and a macOS desktop run (our own
+- ~~The HUD and menus in the headset~~: `ManaXrPanel`, pointed at with the right ray (try it in the headset).
+- iOS: compiles against the new bindings (checked from Windows); build and run on the phone (the official v29 framework, `build-wgpu-ios.sh`), and a macOS desktop run (our own
   Cocoa surface source replaced Silk's).
-- Firefox's WebGPU against emdawnwebgpu (`webdrive-firefox.mjs`); the games' web host in ManaGames.
-- ManaGames: retarget to net11.0, move its web host to `Microsoft.NET.Sdk.WebAssembly`, bump the submodule.
+- ~~Firefox~~ (plays the Sample Course through emdawnwebgpu) and ~~the games' web host~~ (ManaGames on .NET 11, published and
+  played in Chrome).
+- ~~ManaGames~~: on net11.0 and this master; its 551 checks pass and Foundry plays.
 - ~~Retest Direct3D 12~~: wgpu 29's draws the Sample Course in full (`--wgpu-backend dx12`), so it is no longer fenced
   off; Vulkan stays the default (VR needs it).
 

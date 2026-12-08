@@ -362,6 +362,8 @@ namespace ManaGraphics.Code.Graphics
             // The runtime destroys its images at once: let the GPU finish with them first.
             _api.DevicePoll(_native!.Device, true, null);
             _xr.Dispose();
+            _xrPanel?.Dispose();
+            _xrPanel = null;
             _xr = null;
             ManaConsole.WriteDiagnostic($"[XR] Session closed: {why}");
             if (_windowSurface != null)
@@ -396,6 +398,13 @@ namespace ManaGraphics.Code.Graphics
             // The camera's heading, plus however far the player has snap-turned.
             var yaw = ManaXrEyes.Yaw(head) + ManaXr.TurnYaw;
             var stopwatch = Stopwatch.StartNew();
+            var showPanel = ManaXr.ShowPanel && _xr.IsRunning && UiRoot != null && _ui != null && _windowSurface != null;
+            if (showPanel)
+            {
+                // The window's UI into the panel's texture first: the eyes sample it.
+                _xrPanel ??= new ManaXrPanel(_gpu);
+                _xrPanel.DrawUi(_ui!, UiRoot!, _windowSurface!.Size, _native!.Device, _native.Queue);
+            }
             try
             {
                 return _xr.RenderFrame((eye, view, target, colorView) =>
@@ -408,7 +417,12 @@ namespace ManaGraphics.Code.Graphics
                     FitSceneTo(target.Size);
                     scene.Camera = ManaXrEyes.EyeCamera(head, yaw, view);
                     renderer.UpdateFrame(scene, seconds);
-                    EncodeEye(renderer, scene, target, (TextureView*)colorView, clearColor, seconds);
+                    Matrix4x4? panelClip = null;
+                    if (showPanel && _xrPanel != null)
+                    {
+                        panelClip = PanelClip(head, yaw, scene.Camera);
+                    }
+                    EncodeEye(renderer, scene, target, (TextureView*)colorView, clearColor, seconds, panelClip);
                 });
             }
             finally
@@ -421,6 +435,8 @@ namespace ManaGraphics.Code.Graphics
 
 #if !MANA_BROWSER
         private readonly ManaXrControllerKeys _xrKeys = new();
+        private ManaXrPanel? _xrPanel;
+        private bool _panelToggleHeld;
 
         // The headset's controllers and hands, read in its local space, placed in the world as the eyes are (on the
         // camera, turned by its heading); their sticks and buttons pressed as keys; their meshes moved to match.
@@ -481,6 +497,32 @@ namespace ManaGraphics.Code.Graphics
             {
                 ManaXrControllerVisuals.Repose(_meshes!.Repose);
             }
+
+            // Y shows or hides the UI panel; the right ray on it is the mouse.
+            var toggle = input.Controllers[0].Secondary;
+            if (toggle && !_panelToggleHeld)
+            {
+                ManaXr.ShowPanel = !ManaXr.ShowPanel;
+            }
+            _panelToggleHeld = toggle;
+            if (_xrPanel != null && ManaXr.ShowPanel)
+            {
+                var aim = input.Controllers[1];
+                _xrPanel.Place(eye.Position, ManaXrControllerKeys.YawOf(eye.Orientation), aim.AimPosition,
+                    Vector3.Transform(-Vector3.UnitZ, aim.AimOrientation), aim.Tracked);
+                if (_xrPanel.Pointer is { } at && ManaXrInputContext.Current?.Mouse is { } mouse)
+                {
+                    mouse.Position = new Vector2(at.X * _window.Size.X, at.Y * _window.Size.Y);
+                }
+            }
+        }
+
+        // The headset's local space to an eye's clip space, relative to the eye so planet-sized coordinates lose nothing.
+        private static Matrix4x4 PanelClip(ManaCameraData head, float yaw, ManaCameraData eye)
+        {
+            var rotation = eye.View;
+            rotation.Translation = Vector3.Zero;
+            return Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(head.Position - eye.Position) * rotation * eye.Projection;
         }
 
         private static void PressXrKeys(ManaXrPress press)
@@ -517,7 +559,7 @@ namespace ManaGraphics.Code.Graphics
 #endif
 
         private void EncodeEye(ManaWebGpuSceneRenderer renderer, ManaRenderScene scene, IManaWebGpuSceneTarget target,
-            TextureView* colorView, Color clearColor, float seconds)
+            TextureView* colorView, Color clearColor, float seconds, Matrix4x4? panelClip = null)
         {
             CommandEncoder* encoder = null;
             RenderPassEncoder* pass = null;
@@ -544,6 +586,12 @@ namespace ManaGraphics.Code.Graphics
                 {
                     renderer.DrawToneMap(pass);
                 }
+#if !MANA_BROWSER
+                if (panelClip is { } clip)
+                {
+                    _xrPanel?.Draw(pass, clip);
+                }
+#endif
                 _api.RenderPassEncoderEnd(pass);
                 var bufferDescriptor = new CommandBufferDescriptor();
                 commands = _api.CommandEncoderFinish(encoder, &bufferDescriptor);
