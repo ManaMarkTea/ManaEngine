@@ -23,7 +23,8 @@ Still to do:
   Cocoa surface source replaced Silk's).
 - Firefox's WebGPU against emdawnwebgpu (`webdrive-firefox.mjs`); the games' web host in ManaGames.
 - ManaGames: retarget to net11.0, move its web host to `Microsoft.NET.Sdk.WebAssembly`, bump the submodule.
-- Retest Direct3D 12 on wgpu 29 (0.19's crashed on our compute shaders).
+- ~~Retest Direct3D 12~~: wgpu 29's draws the Sample Course in full (`--wgpu-backend dx12`), so it is no longer fenced
+  off; Vulkan stays the default (VR needs it).
 
 ## Where we are
 

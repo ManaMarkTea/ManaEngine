@@ -101,13 +101,14 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _hdr = hdr;
         }
 
-        /// <summary>Whether the scene pipelines run on <paramref name="requestedBackend"/>: on Windows only Vulkan, while the
-        /// Direct3D paths remain unstable.</summary>
+        /// <summary>Whether the scene pipelines run on <paramref name="requestedBackend"/>: Vulkan (Windows' default), Metal,
+        /// and Direct3D 12 when asked for -- wgpu 29's D3D12 draws everything (0.19's crashed on our compute shaders).
+        /// Direct3D 11 is gone from wgpu.</summary>
         public static bool SupportsBackend(string? requestedBackend)
         {
             return !System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)
                 || string.IsNullOrWhiteSpace(requestedBackend)
-                || requestedBackend.Trim().ToLowerInvariant() is "vulkan" or "vk";
+                || requestedBackend.Trim().ToLowerInvariant() is "vulkan" or "vk" or "dx12" or "d3d12";
         }
 
         /// <summary>MANA_WEBGPU_DEMO_MESH=1: build the scene pipelines over a demo mesh when the app supplies no scene.</summary>

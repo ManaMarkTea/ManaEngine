@@ -181,7 +181,7 @@ namespace ManaGraphics.Code.Graphics
                 }
                 else
                 {
-                    ManaConsole.WriteDiagnostic("WebGPU mesh pipeline disabled on this backend. On Windows, the default backend is now Vulkan; explicit DX11/DX12 requests still keep the mesh pipeline off while those paths remain unstable.");
+                    ManaConsole.WriteDiagnostic($"WebGPU mesh pipeline disabled on the {requestedBackend} backend: Windows draws the scene on Vulkan (the default) or Direct3D 12.");
                 }
             }
             else
