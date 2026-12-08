@@ -93,6 +93,12 @@ namespace ManaGraphics.Code.Graphics
                 options.UpdatesPerSecond = 0;
                 ManaConsole.WriteDiagnostic("MANA_UNCAPPED: frame limiter and vsync off.");
             }
+            if (ManaLaunchOptions.VirtualReality)
+            {
+                // The headset paces the frames (xrWaitFrame); the window's limiter would only hold them back.
+                options.FramesPerSecond = 0;
+                options.UpdatesPerSecond = 0;
+            }
 
             _window = Window.Create(options);
             _window.Load += Load;

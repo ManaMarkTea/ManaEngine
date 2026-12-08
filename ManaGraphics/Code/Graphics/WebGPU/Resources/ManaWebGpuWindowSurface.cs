@@ -7,7 +7,7 @@ namespace ManaGraphics.Code.Graphics.Resources
     /// The window's swap chain: configured at the framebuffer size with the scene's depth targets alongside, acquired
     /// once a frame and presented. The surface handle itself is the context's (made before the device, released after).
     /// </summary>
-    internal sealed unsafe class ManaWebGpuWindowSurface : ManaWebGpuDeviceObject
+    internal sealed unsafe class ManaWebGpuWindowSurface : ManaWebGpuDeviceObject, IManaWebGpuSceneTarget
     {
         private readonly Surface* _surface;
         private ManaWebGpuDepthTarget? _depth;
@@ -44,7 +44,8 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
 
             var presentMode = PresentMode.Fifo;
-            if (ManaWebGpuDevice.Uncapped)
+            // In VR the headset paces frames (xrWaitFrame): the monitor's vsync would hold every frame to its rate too.
+            if (ManaWebGpuDevice.Uncapped || ManaCore.Graphics.ManaLaunchOptions.VirtualReality)
             {
                 presentMode = PresentMode.Immediate;
             }

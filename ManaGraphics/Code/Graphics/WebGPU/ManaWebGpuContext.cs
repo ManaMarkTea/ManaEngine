@@ -17,6 +17,9 @@ using ManaCore.Diagnostics;
 using ManaGraphics.Code.Graphics.Pipelines;
 using ManaGraphics.Code.Graphics.Renderers;
 using ManaGraphics.Code.Graphics.Resources;
+#if !MANA_BROWSER
+using ManaGraphics.Code.Graphics.Xr;
+#endif
 #if MANA_BROWSER
 using ManaGraphics.Code.Graphics.Browser;
 #endif
@@ -57,6 +60,11 @@ namespace ManaGraphics.Code.Graphics
         private ManaWebGpuSceneRenderer? _scene;
         private ManaWebGpuThumbnailRenderer? _thumbnails;
         private ManaWebGpuFrameCapture? _frameCapture;
+#if !MANA_BROWSER
+        // PC VR (--vr): the headset session, and the wgpu build that can share its device; null without a headset.
+        private ManaXrNative? _xrNative;
+        private ManaXrSession? _xr;
+#endif
 #if !MANA_BROWSER
         private readonly List<ManaWebGpuPanelSurface> _panelSurfaces = new();
 #endif
@@ -101,7 +109,8 @@ namespace ManaGraphics.Code.Graphics
 #if MANA_BROWSER
             _api = new WebGPU(new ManaBrowserWebGpuNativeContext());
 #else
-            _api = ManaWebGpuNativeHost.Current?.CreateApi() ?? WebGPU.GetApi();
+            StartXr(requestedBackend);
+            _api = ManaWebGpuNativeHost.Current?.CreateApi() ?? _xrNative?.CreateApi() ?? WebGPU.GetApi();
 #endif
 
             try
@@ -185,6 +194,7 @@ namespace ManaGraphics.Code.Graphics
             }
             ManaConsole.WriteDiagnostic($"WebGPU surface configured: {window.FramebufferSize.X}x{window.FramebufferSize.Y}, format={_surfaceFormat}.");
 #if !MANA_BROWSER
+            AttachXr(native);
             _diagnostics.LogStartup(DiagnosticsState());
 #endif
             CaptureInitializationSnapshot();
@@ -192,10 +202,200 @@ namespace ManaGraphics.Code.Graphics
 
         public void Resize(Vector2D<int> framebufferSize)
         {
-            if (_windowSurface?.Configure(framebufferSize) == true)
+            if (_windowSurface?.Configure(framebufferSize) == true && !XrRunning)
             {
-                _scene?.Resize(framebufferSize);
+                FitSceneTo(framebufferSize);
             }
+        }
+
+        /// <summary>The headset is being drawn to: the scene is sized for its eyes and the window mirrors them.</summary>
+        public bool XrRunning
+        {
+            get
+            {
+#if MANA_BROWSER
+                return false;
+#else
+                return _xr?.IsRunning == true;
+#endif
+            }
+        }
+
+        private void FitSceneTo(Vector2D<int> size)
+        {
+            if (_scene != null && _scene.Size != size && size.X > 0 && size.Y > 0)
+            {
+                _scene.Resize(size);
+            }
+        }
+
+#if !MANA_BROWSER
+        // Before the device: the runtime names the Vulkan extensions wgpu must enable, and the device must come from the
+        // wgpu build that can hand it over.
+        private void StartXr(string? requestedBackend)
+        {
+            if (!ManaLaunchOptions.VirtualReality || ManaWebGpuNativeHost.Current != null)
+            {
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(requestedBackend) && requestedBackend.Trim().ToLowerInvariant() is not ("vulkan" or "vk"))
+            {
+                ManaConsole.WriteDiagnostic($"[XR] VR needs the Vulkan backend, not {requestedBackend}; running on the desktop.");
+                return;
+            }
+            try
+            {
+                var native = ManaXrNative.Load();
+                _xr = ManaXrSession.TryStart();
+                if (_xr != null)
+                {
+                    _xrNative = native;
+                }
+            }
+            catch (Exception ex)
+            {
+                ManaConsole.WriteDiagnostic($"[XR] {ex.Message}");
+                _xr?.Dispose();
+                _xr = null;
+            }
+        }
+
+        private void AttachXr(ManaWebGpuNativeDevice native)
+        {
+            if (_xr == null || _xrNative == null)
+            {
+                return;
+            }
+            var attached = false;
+            try
+            {
+                attached = _scene != null && _xr.Attach(_xrNative, _gpu, native.Device, _surfaceFormat);
+            }
+            catch (Exception ex)
+            {
+                ManaConsole.WriteDiagnostic($"[XR] {ex.Message}");
+            }
+            if (!attached)
+            {
+                ManaConsole.WriteDiagnostic("[XR] VR is off; drawing to the window only.");
+                _xr.Dispose();
+                _xr = null;
+            }
+        }
+#endif
+
+        /// <summary>
+        /// Both eyes, each encoded and submitted on its own -- they share the frame uniform, which a queue write updates
+        /// between submits. False when the headset took no frame, and the window draws the scene itself.
+        /// </summary>
+        private bool RenderXrEyes(Color clearColor, float seconds)
+        {
+#if MANA_BROWSER
+            return false;
+#else
+            if (_xr == null || _scene is not { } renderer || _activeRenderScene is not { } scene)
+            {
+                return false;
+            }
+            var head = scene.Camera;
+            var yaw = ManaXrEyes.Yaw(head);
+            var stopwatch = Stopwatch.StartNew();
+            try
+            {
+                return _xr.RenderFrame((eye, view, target, colorView) =>
+                {
+                    FitSceneTo(target.Size);
+                    scene.Camera = ManaXrEyes.EyeCamera(head, yaw, view);
+                    renderer.UpdateFrame(scene, seconds);
+                    EncodeEye(renderer, scene, target, (TextureView*)colorView, clearColor, seconds);
+                });
+            }
+            finally
+            {
+                scene.Camera = head;
+                ManaFrameProfiler.Record("GPU: XR Eyes", stopwatch.Elapsed.TotalMilliseconds);
+            }
+#endif
+        }
+
+        private void EncodeEye(ManaWebGpuSceneRenderer renderer, ManaRenderScene scene, IManaWebGpuSceneTarget target,
+            TextureView* colorView, Color clearColor, float seconds)
+        {
+            CommandEncoder* encoder = null;
+            RenderPassEncoder* pass = null;
+            CommandBuffer* commands = null;
+            try
+            {
+                var encoderDescriptor = new CommandEncoderDescriptor();
+                encoder = _api.DeviceCreateCommandEncoder(_native!.Device, &encoderDescriptor);
+                var drewToTarget = renderer.Encode(encoder, scene, target, colorView, clearColor, SuspendSceneWork, seconds);
+                var attachment = new RenderPassColorAttachment
+                {
+                    View = colorView,
+                    LoadOp = LoadOp.Clear,
+                    StoreOp = StoreOp.Store,
+                    ClearValue = clearColor
+                };
+                if (drewToTarget)
+                {
+                    attachment.LoadOp = LoadOp.Load;
+                }
+                var descriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &attachment };
+                pass = _api.CommandEncoderBeginRenderPass(encoder, &descriptor);
+                if (!drewToTarget)
+                {
+                    renderer.DrawToneMap(pass);
+                }
+                _api.RenderPassEncoderEnd(pass);
+                var bufferDescriptor = new CommandBufferDescriptor();
+                commands = _api.CommandEncoderFinish(encoder, &bufferDescriptor);
+                _api.QueueSubmit(_native.Queue, 1, &commands);
+            }
+            finally
+            {
+                if (commands != null)
+                {
+                    _api.CommandBufferRelease(commands);
+                }
+                if (pass != null)
+                {
+                    _api.RenderPassEncoderRelease(pass);
+                }
+                if (encoder != null)
+                {
+                    _api.CommandEncoderRelease(encoder);
+                }
+            }
+        }
+
+        // The scene's share of a frame before anything draws: the render scene refreshed, dynamic pictures uploaded.
+        private float PrepareScene()
+        {
+            // See SuspendSceneWork: during a fast load this is where the frame would stall uploading.
+            if (!SuspendSceneWork)
+            {
+                if (!_loggedFirstSceneWork)
+                {
+                    _loggedFirstSceneWork = true;
+                    // Marks when the scene starts uploading behind the loading screen.
+                    ManaConsole.WriteDiagnosticElapsed("First unsuspended RefreshRenderScene (scene upload resumes).");
+                }
+
+                RefreshRenderScene();
+            }
+            _meshTextures?.UploadDynamic();
+            // The frame's time, as the scene's own animation and a water ripple's start are stamped with.
+            return (float)ManaCore.Runtime.ManaFrameClock.Seconds;
+        }
+
+        // The eyes keep their aspect in the window: letterboxed, the rest left black.
+        private void SetMirrorViewport(RenderPassEncoder* pass, Vector2D<int> window)
+        {
+            var eye = _scene!.Size;
+            var scale = Math.Min(window.X / (float)eye.X, window.Y / (float)eye.Y);
+            var width = eye.X * scale;
+            var height = eye.Y * scale;
+            _api.RenderPassEncoderSetViewport(pass, (window.X - width) * 0.5f, (window.Y - height) * 0.5f, width, height, 0, 1);
         }
 
         private void CreateScenePipelines()
@@ -384,6 +584,11 @@ namespace ManaGraphics.Code.Graphics
 
             if (!surface.TryAcquire(out var surfaceTexture, out var surfaceView))
             {
+                // A minimized window has no image, but the headset still wants its frames.
+                if (XrRunning)
+                {
+                    RenderXrEyes(clearColor, PrepareScene());
+                }
                 Resize(_window.FramebufferSize);
                 return;
             }
@@ -400,39 +605,32 @@ namespace ManaGraphics.Code.Graphics
                 encoder = _api.DeviceCreateCommandEncoder(_native!.Device, &encoderDescriptor);
 
                 var collectStopwatch = Stopwatch.StartNew();
-                // See SuspendSceneWork: during a fast load this is where the frame would stall uploading.
-                if (!SuspendSceneWork)
-                {
-                    if (!_loggedFirstSceneWork)
-                    {
-                        _loggedFirstSceneWork = true;
-                        // Marks when the scene starts uploading behind the loading screen.
-                        ManaConsole.WriteDiagnosticElapsed("First unsuspended RefreshRenderScene (scene upload resumes).");
-                    }
-
-                    RefreshRenderScene();
-                }
-
-                // The frame's time, as the scene's own animation and a water ripple's start are stamped with.
-                var seconds = (float)ManaCore.Runtime.ManaFrameClock.Seconds;
-                _meshTextures?.UploadDynamic();
-                if (_scene != null && _activeRenderScene != null)
-                {
-                    _scene.UpdateFrame(_activeRenderScene, seconds);
-                }
+                var seconds = PrepareScene();
                 LastCollectMs = collectStopwatch.Elapsed.TotalMilliseconds;
 
                 // Not gated on SuspendSceneWork: loading waits on the environment map, so it must start meanwhile.
                 EnsureEnvironmentInitializationStarted();
 
+                // VR: the eyes first (each submitted on its own), then the window mirrors the last one from the HDR target.
+                var drewEyes = RenderXrEyes(clearColor, seconds);
+
                 // Without a scene the tone-map pass clears the surface itself.
-                var drewToSurface = _scene != null && _activeRenderScene != null &&
-                    _scene.Encode(encoder, _activeRenderScene, surface, surfaceView, clearColor, SuspendSceneWork, seconds);
+                var drewToSurface = false;
                 var drewScene = _scene != null && _activeRenderScene != null;
+                if (drewEyes)
+                {
+                    drewScene = _scene!.HoldsScene;
+                }
+                else if (drewScene)
+                {
+                    FitSceneTo(size);
+                    _scene!.UpdateFrame(_activeRenderScene!, seconds);
+                    drewToSurface = _scene.Encode(encoder, _activeRenderScene!, surface, surfaceView, clearColor, SuspendSceneWork, seconds);
+                }
                 LastDrawMs = _scene?.LastDrawMs ?? 0;
 
                 // The Render Targets viewer: only on frames whose UI draws from its picture.
-                if (drewScene && !SuspendSceneWork && UiRoot is { } previewRoot
+                if (drewScene && !drewEyes && !SuspendSceneWork && UiRoot is { } previewRoot
                     && previewRoot.DrawList.DrawsTexture(ManaRenderTargetPreview.TextureId))
                 {
                     var preview = _scene!.EncodePreview(encoder, _activeRenderScene!, surface);
@@ -455,6 +653,10 @@ namespace ManaGraphics.Code.Graphics
                     StoreOp = StoreOp.Store,
                     ClearValue = clearColor
                 };
+                if (drewEyes)
+                {
+                    surfaceAttachment.ClearValue = new Color { A = 1 };
+                }
                 var toneMapDescriptor = new RenderPassDescriptor
                 {
                     ColorAttachmentCount = 1,
@@ -466,7 +668,15 @@ namespace ManaGraphics.Code.Graphics
                 {
                     using (ManaFrameProfiler.Measure("GPU: Tone Map"))
                     {
+                        if (drewEyes)
+                        {
+                            SetMirrorViewport(toneMapPass, size);
+                        }
                         _scene!.DrawToneMap(toneMapPass);
+                        if (drewEyes)
+                        {
+                            _api.RenderPassEncoderSetViewport(toneMapPass, 0, 0, size.X, size.Y, 0, 1);
+                        }
                     }
                 }
 
@@ -579,6 +789,18 @@ namespace ManaGraphics.Code.Graphics
             _uiSurfaces?.Dispose();
             _ui?.Dispose();
 
+#if !MANA_BROWSER
+            if (_xr != null)
+            {
+                // The runtime destroys its images at once: let the GPU finish with them first.
+                if (_native?.NativeExtension is { } extension)
+                {
+                    extension.DevicePoll(_native.Device, true, null);
+                }
+                _xr.Dispose();
+                _xr = null;
+            }
+#endif
             ReleaseScenePipelines();
             // After every mesh and thumbnail has returned its references.
             _meshTextures?.Dispose();

@@ -49,6 +49,16 @@
     <PackageReference Include="Silk.NET.WebGPU.Extensions.WGPU" Version="2.23.0" />
     <PackageReference Include="Silk.NET.WebGPU.Native.WGPU" Version="2.23.0" />
     <PackageReference Include="Silk.NET.Windowing.Glfw" Version="2.23.0" />
+    <!-- PC VR (the vr launch option): OpenXR bindings, and Khronos' loader, which is native only (copied out below). -->
+    <PackageReference Include="Silk.NET.OpenXR" Version="2.23.0" />
+    <PackageReference Include="OpenXR.Loader" Version="1.0.10.2" GeneratePathProperty="true" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != 'browser-wasm' And '$(OS)' == 'Windows_NT'">
+    <Content Include="$(PkgOpenXR_Loader)\native\x64\release\bin\openxr_loader.dll" Condition="'$(PkgOpenXR_Loader)' != ''">
+      <Link>openxr_loader.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

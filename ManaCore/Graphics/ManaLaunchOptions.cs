@@ -38,6 +38,12 @@ namespace ManaCore.Graphics
         /// </summary>
         public static (int Width, int Height)? WindowSize { get; private set; }
 
+        /// <summary>
+        /// Set by <c>--vr</c> (or <c>MANA_VR=1</c>): render to a PC VR headset through OpenXR (a Quest over Link or Air
+        /// Link), the window mirroring it. Process-wide, as the graphics device is made for it.
+        /// </summary>
+        public static bool VirtualReality { get; private set; }
+
         public static ManaLaunchOptions Parse(string[] args)
         {
             var graphicsBackend = ParseGraphicsBackend(Environment.GetEnvironmentVariable("MANA_GRAPHICS_BACKEND"));
@@ -49,6 +55,10 @@ namespace ManaCore.Graphics
             string? importPath = null;
             var playMenu = false;
             var mute = Environment.GetEnvironmentVariable("MANA_MUTE") is "1" or "true";
+            if (Environment.GetEnvironmentVariable("MANA_VR") is "1" or "true")
+            {
+                VirtualReality = true;
+            }
             if (ParseWindowSize(Environment.GetEnvironmentVariable("MANA_WINDOW_SIZE")) is { } sizeFromEnvironment)
             {
                 WindowSize = sizeFromEnvironment;
@@ -104,6 +114,12 @@ namespace ManaCore.Graphics
                 if (arg.Equals("--precache-thumbnails", StringComparison.OrdinalIgnoreCase))
                 {
                     precacheThumbnails = true;
+                    continue;
+                }
+
+                if (arg.Equals("--vr", StringComparison.OrdinalIgnoreCase))
+                {
+                    VirtualReality = true;
                     continue;
                 }
 

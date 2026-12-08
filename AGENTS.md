@@ -42,6 +42,18 @@ dotnet run --project ManaTests -- ManaUI
 dotnet run --project ManaTests -- -gui
 ```
 
+**PC VR (Quest over Link / Air Link, or SteamVR):** `--vr` (or `MANA_VR=1`) on the editor or `--play` renders to the
+headset through OpenXR, the window mirroring it. Build the VR copy of wgpu-native once first:
+`./Tools/Native/build-wgpu-xr.ps1` (Rust + Visual Studio's libclang; cached in `%LOCALAPPDATA%/ManaRenderer`, loaded only
+with `--vr`). It is Silk.NET's commit with `Tools/Native/WgpuXr/mana_xr.rs` (raw Vulkan handles, textures over the
+runtime's swapchain images) and wgpu-hal enabling the Vulkan extensions the runtime lists (XR_KHR_vulkan_enable) --
+Direct3D is not an option: wgpu 0.19's D3D12 crashes on our compute shaders. `ManaXrSession`
+(`ManaGraphics/.../WebGPU/Xr/`) makes the session on wgpu's own device and a swapchain per eye; each frame
+`ManaWebGpuContext.RenderXrEyes` draws and submits the eyes one after the other (they share the frame uniform), and the
+window tone-maps the last one again, letterboxed. The headset's local space stands on the game camera turned by its heading
+only (`ManaXrEyes`). `MANA_VR_SCALE` (0.5..2) scales the eye resolution. Head tracking only so far: no controllers, and
+the HUD shows only in the window.
+
 Add coverage by dropping a suite in `ManaTests/Code/<System>/` and registering it in the suite list in
 `ManaTests/Code/TestRun.cs`. Suite files end in `Tests.cs`, and live under the system they exercise --
 asset and model logic under its own project, not under ManaUI because a panel happens to call it.

@@ -124,6 +124,12 @@ namespace ManaGraphics.Code.Graphics.Renderers
         }
 
         public ManaWebGpuSceneBindings Bindings => _bindings!;
+
+        /// <summary>The size the scene draws at: the window's, or a VR eye's.</summary>
+        public Vector2D<int> Size => _size;
+
+        /// <summary>The last scene drawn is held in the HDR target, which a later tone map can draw again (the VR mirror).</summary>
+        public bool HoldsScene => _hdr.SceneTextureView != null;
         public TextureFormat SceneColorFormat => _hdr.SceneFormat;
         public long ParticlesDrawn => _particles.Drawn;
         public long ParticlesRequested => _particles.Requested;
@@ -173,7 +179,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// <paramref name="suspended"/> (loading) the scene pass only clears.
         /// </summary>
         public bool Encode(
-            CommandEncoder* encoder, ManaRenderScene scene, ManaWebGpuWindowSurface surface, TextureView* surfaceView,
+            CommandEncoder* encoder, ManaRenderScene scene, IManaWebGpuSceneTarget surface, TextureView* surfaceView,
             Color clearColor, bool suspended, float seconds)
         {
             var hdrView = _hdr.SceneTextureView;
@@ -306,7 +312,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// Draws this frame's targets small into the Render Targets picture (<see cref="ManaWebGpuTargetPreview"/>) and
         /// returns it; null without an HDR target to show. Call after <see cref="Encode"/>.
         /// </summary>
-        public TextureView* EncodePreview(CommandEncoder* encoder, ManaRenderScene scene, ManaWebGpuWindowSurface surface)
+        public TextureView* EncodePreview(CommandEncoder* encoder, ManaRenderScene scene, IManaWebGpuSceneTarget surface)
         {
             var sceneColor = _hdr.SceneTextureView;
             if (sceneColor == null || surface.Depth == null || _lights == null)
@@ -341,7 +347,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         }
 
         private ManaWebGpuFrame FillFrame(
-            CommandEncoder* encoder, ManaRenderScene scene, ManaWebGpuWindowSurface surface, TextureView* sceneTarget,
+            CommandEncoder* encoder, ManaRenderScene scene, IManaWebGpuSceneTarget surface, TextureView* sceneTarget,
             bool useHdr, bool suspended, float seconds)
         {
             _frame.Number++;
