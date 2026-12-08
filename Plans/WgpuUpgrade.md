@@ -31,15 +31,28 @@ Scoped 2026-12-07. Nothing changed yet; this is what the move would take.
 **Shaders: no work.** All 45 variants of our 41 WGSL files (includes and `#if` resolved as `ManaWgslPreprocessor`
 does) validate under naga 29.0.4.
 
-## The browser is the hard part
+## The browser: do it with .NET 11
 
-.NET 10 cannot move to an Emscripten that has the new API (Dawn's `emdawnwebgpu` port needs a far newer emsdk than
-the workload's 3.1.56), so the browser has to keep calling the old `webgpu.h`. With desktop on v29 bindings, the
-shim must translate **v29 shapes into old ones**: string views to `char*`, renamed structs, every renumbered enum
-(it already remaps a few), futures emulated over the old callbacks. Today it is 806 lines, ~71 forwarding
-functions and 75 imports in `Graphics/Browser/`; this roughly doubles it, and every change needs Chrome and Firefox
-runs. Alternatives -- a JS-direct backend over `navigator.gpu`, or waiting for a .NET with a newer emsdk -- are
-bigger or open-ended.
+**On .NET 10** the browser has to keep calling the old `webgpu.h` (its wasm workload pins Emscripten 3.1.56). With
+desktop on v29 bindings, the shim would translate **v29 shapes into old ones**: string views to `char*`, renamed
+structs, every renumbered enum, futures emulated over the old callbacks. Today it is 806 lines, ~71 forwarding
+functions and 75 imports in `Graphics/Browser/`; this roughly doubles it.
+
+**.NET 11 flips that.** `dotnet/emsdk`'s `release/11.0` (11.0.2) pins **Emscripten 6.0.2**, which has *removed*
+`-sUSE_WEBGPU` -- so moving to .NET 11 breaks today's browser path regardless -- in favour of Dawn's port,
+`--use-port=emdawnwebgpu` (pinned `v20260423.175430`). Its `webgpu.h` against wgpu-native 29's, over everything we
+use: all 76 of our standard-API calls present with identical signatures, all 86 shared structs identical in layout,
+all 59 shared enums identical in value. **One set of bindings serves desktop and browser**; the shim's enum remaps
+and descriptor copies go away. What stays native-only (`wgpu.h`): `wgpuDevicePoll`, `wgpuGenerateReport`, instance
+extras -- behind `#if !MANA_BROWSER` as now.
+
+Browser risks to prove first: async callbacks reaching managed code (today's JS bridge exists because Emscripten's
+callback path failed in .NET wasm, and buffer-map callbacks cannot reach managed code at all) -- emdawnwebgpu's
+futures with `CallbackMode.AllowProcessEvents` may or may not change that; and the remote port downloading at build
+time on the self-hosted web runner.
+
+So: **upgrade wgpu-native together with .NET 11**, not before it. .NET 10 is LTS (to Nov 2028), so there is no
+deadline, but the old browser path dies with the next .NET move anyway.
 
 ## Bindings
 
@@ -66,7 +79,8 @@ Silk.NET stays for windowing, input, OpenAL and OpenXR -- only `Silk.NET.WebGPU*
 |---|---|
 | Generate bindings, load our own wgpu-native 29 on desktop | 1-2 days |
 | Port desktop ManaGraphics (mechanical renames, then callbacks/readbacks) | 3-5 days |
-| Browser shim v29 -> old API, Chrome + Firefox | 3-5 days |
+| Move every project to net11.0 (workloads: wasm, iOS) | 1-2 days |
+| Browser on emdawnwebgpu with the shared bindings; callbacks; Chrome + Firefox | 2-4 days (3-5 on .NET 10, translating to the old API) |
 | iOS rebuild and phone test; VR exports | 1-2 days |
 | Verification: test suite, `Tools/Automation/Checks/*.json` screenshots before/after, Bistro benchmark, gpu-leak check | 1-2 days |
 
