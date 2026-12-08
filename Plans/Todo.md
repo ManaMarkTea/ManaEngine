@@ -2,6 +2,10 @@
 
 What is still to do in the engine. Finished work, with notes on how it was built, is in `Todo-Finished.md`.
 
+[ ] - PC VR (Quest over Link, SteamVR; AGENTS.md "PC VR"): try the controllers (walk, snap turn, jump, fire, bow draw)
+    and tracked hands in the headset and tune them; the HUD and menus in the headset with aim-ray pointing; comfort
+    options (smooth turn, vignette while moving); a standing play space (floor height) for room-scale games.
+
 [ ] - Auto-Normal looks really bad. Auto Normal Map is off by default; tune `ManaSpriteNormals` against a level and sprite
     that look wrong (Tools/Automation/Checks/sprite-normals.json reads fine).
 

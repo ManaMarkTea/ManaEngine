@@ -53,8 +53,18 @@ swapchain images. `ManaXrSession` (`ManaGraphics/.../WebGPU/Xr/`) makes the sess
 eye; each frame `ManaWebGpuContext.RenderXrEyes` draws and submits the eyes one after the other (they share the frame
 uniform), and the window tone-maps the last one again, letterboxed; while it runs the window neither vsyncs nor limits,
 so xrWaitFrame paces. The headset's local space stands on the game camera turned by its heading only (`ManaXrEyes`).
-`MANA_VR_SCALE` (0.5..2) scales the eye resolution. Head tracking only so far: no controllers, and the HUD shows only in
-the window.
+`MANA_VR_SCALE` (0.5..2) scales the eye resolution.
+Controllers and hands: `ManaXrInput` reads one OpenXR action set each headset frame (grip and aim poses, sticks, trigger,
+grip, A/B/X/Y, stick clicks, menu, haptics; bound for Meta Touch, Valve Index and the simple controller) and, where the
+runtime has XR_EXT_hand_tracking, both hands' 26 joints. `ManaXr.LeftController`/`RightController` (with `Vibrate`) and
+`LeftHand`/`RightHand` hold them in world space for game code. `ManaXrControllerKeys` presses them as a desktop player's
+keys through `ManaXrInputContext` (the input every Windows run is wrapped in), so every game mode plays unchanged: left
+stick walks the way the head faces (W/A/S/D against the camera's heading; Shift when pushed home or clicked), right stick
+snap-turns 30 degrees (`ManaXr.TurnYaw`) and goes up/down (E/Q), A/X jump (Space), right trigger fires (left mouse),
+right grip draws (F, the bow), menu is Escape. `ManaXrControllerVisuals` draws the controllers with an aim ray, or the
+tracked joints, re-posed at eye time (`ManaWebGpuSceneMeshes.Repose`) from the frame's own prediction. The sky fades its
+constellation lines by `gaze` (the camera's forward), not the screen centre, which differs between the two eyes'
+off-centre frusta. The HUD still shows only in the window.
 
 **WebGPU bindings and libraries:** `ManaGraphics/Code/Graphics/WebGPU/Bindings/WebGpu.g.cs` is generated from
 wgpu-native's `webgpu.h` and `wgpu.h` by `Tools/Native/WgpuBindings/generate.py` (Silk.NET-shaped names, `api.Call(...)`;

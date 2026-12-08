@@ -1,17 +1,29 @@
 # Upgrading wgpu-native 0.19 -> 29
 
-Scoped 2026-12-07. Work is on `net11-wgpu29`. The original scope is recorded below.
+Scoped 2026-12-07; done 2026-12-08 on `net11-wgpu29` and merged. The scope as written then is kept below.
 
-## PC VR
+## Status
 
-Use **VR** on the editor viewport toolbar or **Start VR / Stop VR** at the top right during play (F5 in the editor or standalone)
-to control a Quest Link, Air Link, or SteamVR session. `--vr` enables it at startup. The `vr` automation
-command accepts `visible` to toggle it or `name: "status"` to report the state.
+- **.NET 11** everywhere (SDK 11.0.100). Desktop, tests (4100+ checks) and the web build run on it.
+- **wgpu-native 29** on desktop through our own bindings (`Tools/Native/WgpuBindings/generate.py`). Windows ships our
+  build (VR exports) from this repo's `wgpu-native-29.0.1.1-mana.1` release, macOS and Linux wgpu-native's own builds
+  (`Alimer.WebGPU.Native`), iOS its official release. 81 reference screenshots matched master's but for causes outside
+  the renderer (panel order, cold caches, time-seeded particles, another agent's level edit).
+- **Browser** on Dawn's emdawnwebgpu with the same bindings, built with the .NET 11 WebAssembly SDK (`publish/wwwroot`);
+  the Sample Course plays in headless Chrome.
+- **PC VR** starts and stops at any time (viewport VR button, Start/Stop VR in play, `vr` command, `--vr`), verified in a
+  Quest over Link; controllers, snap turn, hand tracking and the controller visuals are in, not yet tried in the
+  headset.
 
-The Windows wgpu-native 29 library includes the OpenXR Vulkan exports and enables the shared-image extensions
-when creating the graphics device. Windows automation verified live start and stop in the editor's F5 play mode
-with Meta OpenXR. The runtime created both eye swapchains and waited for the headset to become ready. Stereo
-output still needs verification with the headset active.
+Still to do:
+
+- Try the controllers, snap turn and hands in the headset; tune the key mapping and comfort (smooth turn, vignette).
+- The HUD and menus in the headset (a quad in front of the player, pointed at with the aim ray).
+- iOS: build and run on the phone (the official v29 framework, `build-wgpu-ios.sh`), and a macOS desktop run (our own
+  Cocoa surface source replaced Silk's).
+- Firefox's WebGPU against emdawnwebgpu (`webdrive-firefox.mjs`); the games' web host in ManaGames.
+- ManaGames: retarget to net11.0, move its web host to `Microsoft.NET.Sdk.WebAssembly`, bump the submodule.
+- Retest Direct3D 12 on wgpu 29 (0.19's crashed on our compute shaders).
 
 ## Where we are
 
