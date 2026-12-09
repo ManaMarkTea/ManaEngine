@@ -3,16 +3,8 @@
   "version": 2,
   "name": "Sprite Stack",
   "camera": {
-    "position": [
-      50,
-      7,
-      55
-    ],
-    "rotation": [
-      -0.6,
-      0,
-      0
-    ]
+    "position": [50, 7, 55],
+    "rotation": [-0.6, 0, 0]
   },
   "sky": {
     "mode": "Day"
@@ -22,85 +14,31 @@
       "id": "09931abf7bf442d8b06f91f30b809377",
       "name": "Ground",
       "kind": "Shape",
-      "position": [
-        50,
-        -0.05,
-        44
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [50, -0.05, 44],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "shape": "Cube",
-      "color": [
-        0.42,
-        0.62,
-        0.36,
-        1
-      ],
-      "size": [
-        16,
-        0.1,
-        12
-      ]
+      "color": [0.42, 0.62, 0.36, 1],
+      "size": [16, 0.1, 12]
     },
     {
       "id": "641c832149434a1b91511ca2e8fe9583",
       "name": "Road",
       "kind": "Shape",
-      "position": [
-        50,
-        0.005,
-        47
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [50, 0.005, 47],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "shape": "Cube",
-      "color": [
-        0.32,
-        0.32,
-        0.36,
-        1
-      ],
-      "size": [
-        16,
-        0.01,
-        2.2
-      ]
+      "color": [0.32, 0.32, 0.36, 1],
+      "size": [16, 0.01, 2.2]
     },
     {
       "id": "7f6a656c5f5d499fbdcafa1bcca7c448",
       "name": "Cottage",
       "kind": "Group",
-      "position": [
-        48,
-        0,
-        43
-      ],
-      "rotation": [
-        0,
-        0.0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [48, 0, 43],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "34caa644b355428b874d57317041c8e8",
@@ -109,7 +47,12 @@
             "sheet": {
               "assetId": "0bebd5c75ed2816e33922a6384835d28",
               "assetPath": "Sprites/Stacks/Cottage.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -119,21 +62,9 @@
       "id": "74bccc6ab2324698b713bdd95e7d3928",
       "name": "Pine 1",
       "kind": "Group",
-      "position": [
-        45,
-        0,
-        42
-      ],
-      "rotation": [
-        0,
-        0.0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [45, 0, 42],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "ee83a3f81982493f9ed142067e957f32",
@@ -142,7 +73,12 @@
             "sheet": {
               "assetId": "77801577a0d7e1d25f7e47d6e588f5f0",
               "assetPath": "Sprites/Stacks/Pine.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -152,21 +88,9 @@
       "id": "7b92b754dfad4d2e8209936a752b52c6",
       "name": "Pine 2",
       "kind": "Group",
-      "position": [
-        45.8,
-        0,
-        44.4
-      ],
-      "rotation": [
-        0,
-        0.6,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [45.8, 0, 44.4],
+      "rotation": [0, 0.6, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "1b031441ac1e451e807d807319663918",
@@ -175,7 +99,12 @@
             "sheet": {
               "assetId": "77801577a0d7e1d25f7e47d6e588f5f0",
               "assetPath": "Sprites/Stacks/Pine.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -185,21 +114,9 @@
       "id": "4dd6299ab4c446518d26b971d45b8760",
       "name": "Pine 3",
       "kind": "Group",
-      "position": [
-        52.5,
-        0,
-        41.5
-      ],
-      "rotation": [
-        0,
-        1.3,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [52.5, 0, 41.5],
+      "rotation": [0, 1.3, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "7cb9073e0d0b436786f07cfbd1bc5331",
@@ -208,7 +125,12 @@
             "sheet": {
               "assetId": "77801577a0d7e1d25f7e47d6e588f5f0",
               "assetPath": "Sprites/Stacks/Pine.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -218,21 +140,9 @@
       "id": "cb1c283b37ac4bb0b8caa921ceafe15e",
       "name": "Crate 1",
       "kind": "Group",
-      "position": [
-        50.6,
-        0,
-        44.6
-      ],
-      "rotation": [
-        0,
-        0.3,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [50.6, 0, 44.6],
+      "rotation": [0, 0.3, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "aaf1d53645224f0991d46151df5ceab5",
@@ -241,7 +151,12 @@
             "sheet": {
               "assetId": "dab6cd1cb9380d253c7484c619f30c2a",
               "assetPath": "Sprites/Stacks/Crate.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -251,21 +166,9 @@
       "id": "57936a2cc570494594420e9632b72c4e",
       "name": "Crate 2",
       "kind": "Group",
-      "position": [
-        51.4,
-        0,
-        44.8
-      ],
-      "rotation": [
-        0,
-        -0.2,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [51.4, 0, 44.8],
+      "rotation": [0, -0.2, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "a54a5c83810a4a99aa1339ad7343f32e",
@@ -274,7 +177,12 @@
             "sheet": {
               "assetId": "dab6cd1cb9380d253c7484c619f30c2a",
               "assetPath": "Sprites/Stacks/Crate.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -284,21 +192,9 @@
       "id": "d9acc5a0f3d64ea09ebacbe58c28849c",
       "name": "Crate 3",
       "kind": "Group",
-      "position": [
-        51.0,
-        0.75,
-        44.7
-      ],
-      "rotation": [
-        0,
-        0.5,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [51, 0.75, 44.7],
+      "rotation": [0, 0.5, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "fc245bd6f0174f1f8457c45a9ce126c8",
@@ -307,7 +203,12 @@
             "sheet": {
               "assetId": "dab6cd1cb9380d253c7484c619f30c2a",
               "assetPath": "Sprites/Stacks/Crate.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -317,21 +218,9 @@
       "id": "ce759ab16c08465689f50aad9f138b89",
       "name": "Car",
       "kind": "Group",
-      "position": [
-        53,
-        0,
-        47
-      ],
-      "rotation": [
-        0,
-        1.5708,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [53, 0, 47],
+      "rotation": [0, 1.5708, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "04556338d9254eb9ab7b5ca6ea330280",
@@ -340,7 +229,12 @@
             "sheet": {
               "assetId": "24163ee26f99ef11805e23dba0aaa566",
               "assetPath": "Sprites/Stacks/Car.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         }
       ],
@@ -350,21 +244,9 @@
       "id": "a10c39c365eb4c4ba2e7a05cdae31fdd",
       "name": "Turntable Car",
       "kind": "Group",
-      "position": [
-        47,
-        0,
-        47.2
-      ],
-      "rotation": [
-        0,
-        0.0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [47, 0, 47.2],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "fa556ffe691d4e06acffe744dee4a70c",
@@ -373,19 +255,27 @@
             "sheet": {
               "assetId": "24163ee26f99ef11805e23dba0aaa566",
               "assetPath": "Sprites/Stacks/Car.manasheet"
-            }
+            },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
+            "unlit": true
           }
         },
         {
           "id": "85f48060b2994e5baf8ca546fb80f174",
           "type": "Motion",
           "properties": {
-            "spinAxis": [
-              0,
-              1,
-              0
-            ],
-            "spinSpeed": 45
+            "spinAxis": [0, 1, 0],
+            "spinSpeed": 45,
+            "swingAxis": [1, 0, 0],
+            "swingAngle": 0,
+            "swingSpeed": 0.5,
+            "moveAxis": [1, 0, 0],
+            "moveDistance": 0,
+            "moveSpeed": 0.25,
+            "phase": 0
           }
         }
       ],
@@ -395,21 +285,9 @@
       "id": "210a669b8a4c4c35b1d4a048259408fb",
       "name": "Lit Crate",
       "kind": "Group",
-      "position": [
-        54.5,
-        0,
-        44
-      ],
-      "rotation": [
-        0,
-        0.2,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
+      "position": [54.5, 0, 44],
+      "rotation": [0, 0.2, 0],
+      "scale": [1, 1, 1],
       "scripts": [
         {
           "id": "a980030da8c74433b061e4fb2dbbd3ff",
@@ -419,6 +297,10 @@
               "assetId": "dab6cd1cb9380d253c7484c619f30c2a",
               "assetPath": "Sprites/Stacks/Crate.manasheet"
             },
+            "layerHeight": 1,
+            "fill": 4,
+            "tint": [1, 1, 1, 1],
+            "pixelArt": true,
             "unlit": false
           }
         }
