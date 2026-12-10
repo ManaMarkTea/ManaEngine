@@ -132,6 +132,12 @@ namespace ManaUI
         /// </summary>
         public static IManaColorGlyphSource? PlatformColorEmoji { get; set; }
 
+        /// <summary>
+        /// Symbols drawn by the platform when no font has them -- the browser, which has no font folder for
+        /// <see cref="FallbackFamilies"/> to find (a ▾ was a tofu box there).
+        /// </summary>
+        public static IManaTextGlyphSource? PlatformTextGlyphs { get; set; }
+
         /// <summary>Where fonts get their colour emoji: an emoji font if there is one, else the platform's.</summary>
         public IManaColorGlyphSource? ColorEmojiSource => (IManaColorGlyphSource?)ColorEmoji ?? PlatformColorEmoji;
 
@@ -241,7 +247,8 @@ namespace ManaUI
                 quantisedScale / 4.0f)
             {
                 ImageAtlas = Images,
-                ColorEmoji = ColorEmojiSource
+                ColorEmoji = ColorEmojiSource,
+                PlatformGlyphs = PlatformTextGlyphs
             };
 
             // Cached before the chain is built, because a fallback is itself a font from this manager and

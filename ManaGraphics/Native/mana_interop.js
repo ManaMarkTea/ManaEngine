@@ -546,6 +546,28 @@ export function drawEmoji(codepoint, size, width, height, baseline, pixels) {
     return context.measureText(text).width;
 }
 
+// A symbol no ManaUI font has (a ▾ or ↺), in the page's text fonts. Drawn white; C# keeps only the alpha,
+// so it takes the text colour. VS15 asks for the text form where there is an emoji one too.
+export function drawTextGlyph(codepoint, size, width, height, baseline, pixels) {
+    if (!emojiCanvas) {
+        emojiCanvas = typeof OffscreenCanvas !== 'undefined'
+            ? new OffscreenCanvas(width, height)
+            : document.createElement('canvas');
+    }
+    emojiCanvas.width = width;
+    emojiCanvas.height = height;
+    const context = emojiCanvas.getContext('2d', { willReadFrequently: true });
+    context.clearRect(0, 0, width, height);
+    context.font = `${size}px "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", "Segoe UI", sans-serif`;
+    context.textBaseline = 'alphabetic';
+    context.fillStyle = '#ffffff';
+    const text = String.fromCodePoint(codepoint) + '︎';
+    context.fillText(text, Math.ceil(size / 4), baseline);
+    const data = context.getImageData(0, 0, width, height).data;
+    pixels.set(new Uint8Array(data.buffer, data.byteOffset, data.length));
+    return context.measureText(text).width;
+}
+
 // --- Settings storage --------------------------------------------------------
 // Backs ManaCore.Browser.ManaBrowserSettingsBridge: a plain localStorage key/value store for the
 // handful of desktop settings files (docking layout, UI density) that would otherwise write to

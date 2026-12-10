@@ -38,4 +38,14 @@ namespace ManaUI
         /// <summary>The glyph drawn <paramref name="pixelsPerEm"/> pixels to the em, or null when there is none.</summary>
         ManaColorGlyphImage? Draw(int codepoint, float pixelsPerEm);
     }
+
+    /// <summary>
+    /// The platform's own text fonts, for symbols no font in the chain has -- the browser, which has no font
+    /// folder to fall back on. Only the image's alpha is used, so the glyph takes the text colour.
+    /// </summary>
+    public interface IManaTextGlyphSource
+    {
+        /// <summary>The glyph drawn <paramref name="pixelsPerEm"/> pixels to the em, or null when there is none.</summary>
+        ManaColorGlyphImage? DrawText(int codepoint, float pixelsPerEm);
+    }
 }

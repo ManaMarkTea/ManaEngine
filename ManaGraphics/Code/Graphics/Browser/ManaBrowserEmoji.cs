@@ -10,14 +10,17 @@ namespace ManaGraphics.Code.Graphics.Browser
     /// <summary>
     /// Colour emoji drawn by the browser's own emoji font onto a canvas, so the web build need not download
     /// Noto (10 MB, a fifth of the startup bundle). Each glyph is drawn once at the size asked for and cropped.
+    /// Symbols with no colour form (a ▾, a ↺) are drawn by the page's text fonts instead, as there is no font
+    /// folder here for ManaUI's fallbacks.
     /// </summary>
     [SupportedOSPlatform("browser")]
-    public sealed partial class ManaBrowserEmoji : IManaColorGlyphSource
+    public sealed partial class ManaBrowserEmoji : IManaColorGlyphSource, IManaTextGlyphSource
     {
         private const string ModuleName = "mana_interop";
 
         // Drawn once per size: the warm-up below draws during the loading screen what the UI asks for after it.
         private readonly Dictionary<(int Codepoint, int Size), ManaColorGlyphImage?> _drawn = new();
+        private readonly Dictionary<(int Codepoint, int Size), ManaColorGlyphImage?> _drawnText = new();
         private static ManaBrowserEmoji? _installed;
         private static bool _reportedFailure;
 
@@ -26,6 +29,7 @@ namespace ManaGraphics.Code.Graphics.Browser
         {
             _installed = new ManaBrowserEmoji();
             ManaFontManager.PlatformColorEmoji = _installed;
+            ManaFontManager.PlatformTextGlyphs = _installed;
         }
 
         /// <summary>
@@ -52,6 +56,10 @@ namespace ManaGraphics.Code.Graphics.Browser
         private static partial double DrawEmoji(int codepoint, int size, int width, int height, int baseline,
             [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);
 
+        [JSImport("drawTextGlyph", ModuleName)]
+        private static partial double DrawTextGlyph(int codepoint, int size, int width, int height, int baseline,
+            [JSMarshalAs<JSType.MemoryView>] Span<byte> pixels);
+
         public ManaColorGlyphImage? Draw(int codepoint, float pixelsPerEm)
         {
             var size = Math.Max(4, (int)MathF.Round(pixelsPerEm));
@@ -60,12 +68,25 @@ namespace ManaGraphics.Code.Graphics.Browser
                 return cached;
             }
 
-            var image = DrawUncached(codepoint, size);
+            var image = DrawUncached(codepoint, size, asText: false);
             _drawn[(codepoint, size)] = image;
             return image;
         }
 
-        private static ManaColorGlyphImage? DrawUncached(int codepoint, int size)
+        public ManaColorGlyphImage? DrawText(int codepoint, float pixelsPerEm)
+        {
+            var size = Math.Max(4, (int)MathF.Round(pixelsPerEm));
+            if (_drawnText.TryGetValue((codepoint, size), out var cached))
+            {
+                return cached;
+            }
+
+            var image = DrawUncached(codepoint, size, asText: true);
+            _drawnText[(codepoint, size)] = image;
+            return image;
+        }
+
+        private static ManaColorGlyphImage? DrawUncached(int codepoint, int size, bool asText)
         {
             // Room for an emoji that overhangs its em either side; the crop below takes the margin back off.
             var pad = (size + 3) / 4;
@@ -77,7 +98,14 @@ namespace ManaGraphics.Code.Graphics.Browser
             double advance;
             try
             {
-                advance = DrawEmoji(codepoint, size, width, height, baseline, pixels);
+                if (asText)
+                {
+                    advance = DrawTextGlyph(codepoint, size, width, height, baseline, pixels);
+                }
+                else
+                {
+                    advance = DrawEmoji(codepoint, size, width, height, baseline, pixels);
+                }
             }
             catch (Exception ex)
             {

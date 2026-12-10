@@ -48,6 +48,9 @@ namespace ManaUI
         /// </summary>
         public IManaColorGlyphSource? ColorEmoji { get; set; }
 
+        /// <summary>Last resort for a codepoint no font in the chain has (the browser's own fonts).</summary>
+        public IManaTextGlyphSource? PlatformGlyphs { get; set; }
+
         /// <summary>True when this font can supply colour glyphs, from its own tables or the emoji font.</summary>
         public bool HasColorGlyphs => ColorBitmaps != null || ColorEmoji != null;
 
@@ -233,6 +236,12 @@ namespace ManaUI
                     var borrowed = fallback.GetGlyph(codepoint);
                     _glyphs[codepoint] = borrowed;
                     return borrowed;
+                }
+
+                if (TryRasterizePlatform(codepoint, out var platformGlyph))
+                {
+                    _glyphs[codepoint] = platformGlyph;
+                    return platformGlyph;
                 }
             }
 
@@ -442,6 +451,34 @@ namespace ManaUI
                 isMissing: false,
                 isColor: true);
 
+            return true;
+        }
+
+        /// <summary>Draws a codepoint with the platform's fonts into the text atlas, as coverage.</summary>
+        private bool TryRasterizePlatform(int codepoint, out ManaGlyph glyph)
+        {
+            glyph = default;
+
+            var image = PlatformGlyphs?.DrawText(codepoint, PixelSize * RenderScale);
+            if (image == null || !_atlas.TryPack(image.Width, image.Height, out var atlasX, out var atlasY))
+            {
+                return false;
+            }
+
+            var coverage = new byte[image.Width * image.Height];
+            for (var i = 0; i < coverage.Length; i++)
+            {
+                coverage[i] = image.Pixels[i * 4 + 3];
+            }
+
+            _atlas.Blit(coverage, image.Width, atlasX, atlasY, image.Width, image.Height);
+            glyph = new ManaGlyph(
+                _atlas.ToUv(atlasX, atlasY, image.Width, image.Height),
+                new Vector2(image.BearingX / RenderScale, -image.BearingY / RenderScale),
+                new Vector2(image.Width / RenderScale, image.Height / RenderScale),
+                image.Advance / RenderScale,
+                hasPixels: true,
+                isMissing: false);
             return true;
         }
 
