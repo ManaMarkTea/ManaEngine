@@ -20,6 +20,25 @@ C# .NET 11 renderer / game engine using Silk.NET for windows, input, audio and O
 
 **Runnable entry point:** `ManaEditor`
 
+## Design in the editor first
+
+Games and levels are made in the editor; code supplies the rules and behaviour. Before writing code that decides
+*what is in a level* or *what something looks like*, ask whether a person could place or tune it in the editor -- if so,
+it belongs in the level or a prefab, not in code.
+
+- **Layout is level content.** Paths, routes, spawn points, gates, checkpoints, scenery placement and per-level numbers a
+  designer would change are nodes in the `.manalevel` carrying scripts (a `ManaComponent` whose public properties the
+  Inspector shows and the level saves), registered with `ManaLevelComponentScripts`. A game mode reads its own level's
+  nodes (the scene whose `GameModes` holds the mode) -- Contour's waypoints and Rally's route are the examples.
+- **Looks are prefabs** (see Code Style): code places them and moves named parts.
+- **Code that builds from authored data previews it.** When a mode turns authored nodes into geometry (a road from route
+  points, a forest from its settings, a board from a seed), override `EditorPreview` so the level shows the result while
+  it is edited and rebuilds as markers move -- no blind edits that only show on F5.
+- **Generators are tools, not the source.** A procedural layout is fine as a one-off to make a starting point, saved into
+  the level and edited from there; never regenerate a level the user has edited.
+- **Settings over constants.** A file's tuning constants are for engine feel; anything one level might want different
+  is a script or mode property instead.
+
 ## Build & Run
 
 Needs the **.NET 11 SDK** (11.0.100 or later); the web build also needs its `wasm-tools` workload
