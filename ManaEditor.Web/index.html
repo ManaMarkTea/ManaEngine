@@ -325,7 +325,15 @@
       position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--mana-pad-base, 0px) + 26px);
       gap: 14px;
     }
-    #manaTouch #manaDriveSteer button { width: 88px; height: 88px; border-radius: 50%; font-size: 30px; }
+    #manaTouch #manaDriveSteer button { width: 72px; height: 72px; border-radius: 50%; font-size: 28px; }
+    /* Driving, a phone held upright has no room for triggers beside a diamond: RT at the edge under the thumb, LT
+       inside it, the handbrake (A) and reset (Y) small and stacked inside those -- clear of the steering on the left. */
+    #manaTouch[data-scheme="drive"] #manaDriveSteer { gap: 10px; }
+    #manaTouch[data-scheme="drive"] #manaShoulders { right: max(18px, env(safe-area-inset-right)); }
+    #manaTouch[data-scheme="drive"] #manaPad { right: calc(max(18px, env(safe-area-inset-right)) + 156px); width: 44px; height: 100px; bottom: calc(var(--mana-pad-base, 0px) + 20px); }
+    #manaTouch[data-scheme="drive"] #manaPad button { width: 44px; height: 44px; font-size: 18px; }
+    #manaTouch[data-scheme="drive"] #manaPad .pad-a { left: 0; bottom: 0; }
+    #manaTouch[data-scheme="drive"] #manaPad .pad-y { left: 0; top: 0; }
     #manaAim {
       position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(var(--mana-pad-base, 0px) + 14px); width: 112px; height: 112px;
       border-radius: 50% !important; border-color: rgba(255, 150, 120, 0.6) !important;

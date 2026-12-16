@@ -37,7 +37,17 @@ public sealed class TouchControlsView : View
     private Vector2 _stickHome;
 
     /// <summary>The screen's edges the system keeps (cutout, gesture bar), in points.</summary>
-    public ManaUI.Thickness Insets { get; set; }
+    public ManaUI.Thickness Insets
+    {
+        get => _insets;
+        set
+        {
+            _insets = value;
+            Layout();
+        }
+    }
+
+    private ManaUI.Thickness _insets;
 
     /// <summary>False while a menu is up: the stick and buttons hide, a tap clicks and a drag scrolls.</summary>
     public Func<bool> GameControls { get; set; } = () => true;
@@ -116,19 +126,39 @@ public sealed class TouchControlsView : View
     private void Layout()
     {
         var middle = BarTop + BarContent / 2;
-        _stickHome = new Vector2((float)Insets.Left + 28 + StickRadius, middle);
+        // In from the edge, so a thumb has room to push left as well as right.
+        _stickHome = new Vector2(StickMinimumX + 28, middle);
+        var right = WidthPoints - (float)Insets.Right;
+        if (Scheme() == ManaTouchControls.Drive)
+        {
+            // A phone held upright has no room for triggers beside a diamond: RT at the edge under the thumb, LT
+            // inside it, and the handbrake (A) and reset (Y) small, stacked inside those -- all on the right half.
+            var gas = right - 52;
+            var brake = gas - 78;
+            var stack = brake - 66;
+            Place(_buttons[4], gas, middle, 68, 84);
+            Place(_buttons[5], brake, middle, 68, 84);
+            Place(_buttons[0], stack, middle + 26, 44, 44);
+            Place(_buttons[3], stack, middle - 26, 44, 44);
+            Place(_buttons[1], -100, -100, 0, 0);
+            Place(_buttons[2], -100, -100, 0, 0);
+            return;
+        }
         // The diamond at the bar's right, as on a pad: A at the bottom under the thumb, Y at the top, X left, B right.
         const float size = 48;
         const float step = 40;
-        var centre = WidthPoints - (float)Insets.Right - 22 - size / 2 - step;
+        var centre = right - 22 - size / 2 - step;
         Place(_buttons[0], centre, middle + step, size, size);
         Place(_buttons[1], centre + step, middle, size, size);
         Place(_buttons[2], centre - step, middle, size, size);
         Place(_buttons[3], centre, middle - step, size, size);
-        // The triggers left of the diamond, RT nearer the thumb.
+        // The triggers left of the diamond (the twin-stick modes), RT nearer the thumb.
         Place(_buttons[4], centre - step - size / 2 - 52, middle, 68, 84);
         Place(_buttons[5], centre - step - size / 2 - 132, middle, 68, 84);
     }
+
+    // The stick's centre is never nearer the left edge than this: a thumb landing at the edge still has room to steer left.
+    private float StickMinimumX => (float)Insets.Left + StickRadius + 12;
 
     private static void Place(TouchButton button, float x, float y, float width, float height)
     {
@@ -206,7 +236,16 @@ public sealed class TouchControlsView : View
         else if (at.Y >= BarTop - 12 && at.X < WidthPoints * 0.5f && !_fingers.Values.Any(f => f.Kind == "stick"))
         {
             finger.Kind = "stick";
-            ShowStick(at, at);
+            if (at.X < StickMinimumX)
+            {
+                // Landing at the edge already means left: the stick centres inside it, so the thumb reads as pushed.
+                finger.Start = new Vector2(StickMinimumX, at.Y);
+                MoveStick(finger, at);
+            }
+            else
+            {
+                ShowStick(at, at);
+            }
         }
         else if (at.Y >= BarTop)
         {
@@ -422,6 +461,8 @@ public sealed class TouchControlsView : View
         {
             Reset();
         }
+        // The scheme picks the layout too (driving moves the triggers).
+        shown += Scheme().ToString();
         if (shown != _shown)
         {
             _shown = shown;

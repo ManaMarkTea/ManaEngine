@@ -121,20 +121,38 @@ public sealed class TouchControlsView : UIView
         var middle = BarTop + BarContent / 2;
         CATransaction.Begin();
         CATransaction.DisableActions = true;
-        _stickHome.Position = new CGPoint(insets.Left + 28 + StickRadius, middle);
+        // In from the edge, so a thumb has room to push left as well as right.
+        _stickHome.Position = new CGPoint(StickMinimumX + 28, middle);
         CATransaction.Commit();
+        var right = Bounds.Width - insets.Right;
+        if (Scheme() == ManaTouchControls.Drive)
+        {
+            // A phone held upright has no room for triggers beside a diamond: RT at the edge under the thumb, LT
+            // inside it, and the handbrake (A) and reset (Y) small, stacked inside those -- all on the right half.
+            var gas = right - 52;
+            var brake = gas - 78;
+            var stack = brake - 66;
+            Place(_buttons[4].View, gas, middle, 68, 84);
+            Place(_buttons[5].View, brake, middle, 68, 84);
+            Place(_buttons[0].View, stack, middle + 26, 44, 44);
+            Place(_buttons[3].View, stack, middle - 26, 44, 44);
+            return;
+        }
         // The diamond at the bar's right, as on a pad: A at the bottom under the thumb, Y at the top, X left, B right.
         const float size = 48;
         const float step = 40;
-        var centre = Bounds.Width - insets.Right - 22 - size / 2 - step;
+        var centre = right - 22 - size / 2 - step;
         Place(_buttons[0].View, centre, middle + step, size, size);
         Place(_buttons[1].View, centre + step, middle, size, size);
         Place(_buttons[2].View, centre - step, middle, size, size);
         Place(_buttons[3].View, centre, middle - step, size, size);
-        // The triggers left of the diamond, RT nearer the thumb.
+        // The triggers left of the diamond (the twin-stick modes), RT nearer the thumb.
         Place(_buttons[4].View, centre - step - size / 2 - 52, middle, 68, 84);
         Place(_buttons[5].View, centre - step - size / 2 - 132, middle, 68, 84);
     }
+
+    // The stick's centre is never nearer the left edge than this: a thumb landing at the edge still has room to steer left.
+    private nfloat StickMinimumX => SafeAreaInsets.Left + StickRadius + 12;
 
     private static void Place(UIView view, nfloat x, nfloat y, nfloat width, nfloat height)
     {
@@ -180,7 +198,16 @@ public sealed class TouchControlsView : UIView
             else if (at.Y >= BarTop - 12 && at.X < Bounds.Width * 0.5 && !_fingers.Values.Any(f => f.Kind == "stick"))
             {
                 finger.Kind = "stick";
-                ShowStick(at, at);
+                if (at.X < StickMinimumX)
+                {
+                    // Landing at the edge already means left: the stick centres inside it, so the thumb reads as pushed.
+                    finger.Start = new CGPoint(StickMinimumX, at.Y);
+                    MoveStick(finger, at);
+                }
+                else
+                {
+                    ShowStick(at, at);
+                }
             }
             else if (at.Y >= BarTop)
             {
@@ -389,6 +416,8 @@ public sealed class TouchControlsView : UIView
             button.View.Hidden = !buttons || key == null;
             shown += button.View.Hidden ? "0" : "1";
         }
+        // The scheme picks the layout too (driving moves the triggers).
+        shown += Scheme().ToString();
         if (shown != _shown)
         {
             // A button came or went: the row closes up.
