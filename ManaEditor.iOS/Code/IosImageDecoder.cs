@@ -22,7 +22,7 @@ public static class IosImageDecoder
         catch (Exception ex)
         {
             // Says where, and leaves the picture to the managed decoder rather than ending the game.
-            AppDelegate.Trace($"Image decode failed while {step} ({bytes.Length} bytes): {ex.GetType().Name}: {ex.Message}");
+            AppDelegate.Trace($"Image decode failed while {step} ({bytes.Length} bytes): {ex.GetType().Name}: {ex.Message}; {AppDelegate.MemoryReport()}");
             return null;
         }
     }

@@ -24,6 +24,17 @@ public sealed class AppDelegate : UIApplicationDelegate
     /// <summary>A startup step on the console, which `deploy-ios-from-windows.ps1 -Console` shows.</summary>
     public static void Trace(string message) => Console.WriteLine($"[ManaEditor.iOS] {message}");
 
+    // How much more the app may use before iOS stops it: GPU memory counts here too, unlike the GC's figures.
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+    private static extern nuint os_proc_available_memory();
+
+    public static string MemoryReport()
+    {
+        var info = GC.GetGCMemoryInfo();
+        return $"heap {info.HeapSizeBytes / 1048576} MB, committed {info.TotalCommittedBytes / 1048576} MB, "
+            + $"left to the app {(ulong)os_proc_available_memory() / 1048576} MB, process {Environment.WorkingSet / 1048576} MB";
+    }
+
     public override void WillTerminate(UIApplication application) => Trace("WillTerminate");
 
     public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions) => true;

@@ -108,14 +108,12 @@ public sealed class GameViewController : UIViewController
             var memoryClock = System.Diagnostics.Stopwatch.StartNew();
             _window.Render += _ =>
             {
-                if (memoryClock.Elapsed.TotalSeconds < 10)
+                if (memoryClock.Elapsed.TotalSeconds < 2)
                 {
                     return;
                 }
                 memoryClock.Restart();
-                var info = GC.GetGCMemoryInfo();
-                AppDelegate.Trace($"[Memory] managed {GC.GetTotalMemory(false) / 1048576} MB, heap {info.HeapSizeBytes / 1048576} MB, committed {info.TotalCommittedBytes / 1048576} MB, "
-                    + $"available {info.TotalAvailableMemoryBytes / 1048576} MB, process {Environment.WorkingSet / 1048576} MB");
+                AppDelegate.Trace($"[Memory] {AppDelegate.MemoryReport()}");
             };
             _game.RunWebGpu(null);
             AppDelegate.Trace("Game running");
