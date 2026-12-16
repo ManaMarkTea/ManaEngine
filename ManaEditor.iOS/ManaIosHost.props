@@ -22,6 +22,9 @@
     <!-- Bepu's SIMD generics crash Mono's ahead-of-time compiler (as they did the web's), so only the physics is
          interpreted; everything else is compiled. -->
     <MtouchInterpreter>-all,BepuPhysics,BepuUtilities</MtouchInterpreter>
+    <!-- .NET 11's iOS SDK defaults to CoreCLR, which threw OutOfMemoryException loading the rally stage on an
+         iPhone; the app is built and tested on Mono, which the interpreter setting above is for. -->
+    <UseMonoRuntime>true</UseMonoRuntime>
     <ManaIosHostDirectory>$(MSBuildThisFileDirectory)</ManaIosHostDirectory>
   </PropertyGroup>
 
