@@ -54,8 +54,9 @@ namespace Mana.Code.Shapes
             }
             MinSize = builder.Min;
             MaxSize = builder.Max;
-            // CPU data only: the WebGPU backend uploads from it.
-            SetCpuData(DynamicGeometryContainer.CreateCpuData());
+            // CPU data only: the WebGPU backend uploads from it. The build graph (an object per vertex) is dropped: a
+            // rally stage's forest kept ~900 MB of it alive, and an iPhone ran out of memory loading it.
+            PublishGeneratedGeometry();
         }
     }
 

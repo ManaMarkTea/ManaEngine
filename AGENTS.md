@@ -172,6 +172,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `bow` | `name` (`hold`, `hold_up`, `release`) | Holds or lets go of the Bow's fire key while playing, so a script can shoot |
 | `import_filter` | `name` | Types into the Import panel's filter (e.g. a pack name) to bring its models into view |
 | `profile_reset` / `profile_dump` | `path` | Frame profiler: start fresh; write the per-scope report |
+| `log_memory` | `name` | Logs live managed memory after a full collection, the GC heap and committed bytes -- compare a level against another, or before and after a change |
 | `gpu_report` | `path` (optional) | Live GPU object counts by kind from wgpu-native's registry (buffers, textures, views, bind groups, pipelines, command buffers), and what moved since the last call; desktop/mobile only. Run it twice with a still scene between: a climbing count is a leak. Blind to wrapper handles such as pass encoders. `Tools/Automation/Checks/gpu-leak.json` |
 | `audio_test` / `audio_status` | | Plays a diagnostic tone and logs device availability/volume; reports source, playing-loop and loading-error counts. Pass `-Sound` to the automation runner to hear playback. Startup logs the selected desktop output device. |
 | `terrain` | `name`, `position`, `target` ([radius, strength, layer]), `count` | `sculpt`/`off` turns sculpting on the selected (or first) terrain on and off; a brush name (`raise`, `lower`, `smooth`, `flatten`, `noise`, `paint`) dabs it `count` times at a world `position` (flatten levels to its y), one undo step. Fixture: `Tools/Automation/Checks/terrain.json` |
@@ -416,7 +417,7 @@ are baked from; the live editor draws new ones with the GPU instead.
   instanced: the material pass draws opaque PBR meshes with the same geometry (`ManaMeshCpuData.GeometryHash`) and
   textures as one draw (`pbr_irradiance.wgsl` built with `MANA_INSTANCED` reads each one's object uniform from an
   array), and the shadow pass does the same for opaque casters (`shadow_depth_instanced.wgsl`); per-frame instance data
-  goes through `ManaWebGpuInstanceBuffer`. `ManaWgslPreprocessor` takes `#if NAME` blocks for such variants. Every owner of GPU objects derives from
+  goes through `ManaWebGpuInstanceBuffer`. Copies of one mesh share its GPU vertex and index buffers (`ManaWebGpuSharedGeometry`, by CPU mesh data; `Unshared` data keeps its own), and a mesh's environment-capture bindings are made only when the capture first draws it. Procedural meshes publish with `PublishGeneratedGeometry` so their build-time vertex objects are dropped. `ManaWgslPreprocessor` takes `#if NAME` blocks for such variants. Every owner of GPU objects derives from
   `ManaWebGpuDeviceObject` (borrowed `Api`/`Device`/`Queue`, `Dispose`); handles their owner releases do not. Folders are
   namespaces: frame stages in `WebGPU/Pipelines/` (`.Pipelines`, overlays `.Pipelines.Overlays`), GPU data in `Resources/`
   (`.Resources`), things that draw or compute on request in `Renderers/` (`.Renderers`); browser interop is in

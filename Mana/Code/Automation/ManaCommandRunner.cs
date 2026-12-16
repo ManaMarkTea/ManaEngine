@@ -259,6 +259,14 @@ namespace Mana.Code.Automation
                     ManaLog.WriteDiagnostic($"Command file: audio error {source.Owner.Name}: {source.LoadError}");
             });
 
+            // Live managed memory after a full collection: what a level holds, comparable across GC modes and machines.
+            Register("log_memory", command =>
+            {
+                var live = GC.GetTotalMemory(true);
+                var info = GC.GetGCMemoryInfo();
+                ManaLog.WriteDiagnostic($"Command file: memory {command.Name} live {live / 1048576} MB, heap {info.HeapSizeBytes / 1048576} MB, committed {info.TotalCommittedBytes / 1048576} MB, allocated {GC.GetTotalAllocatedBytes() / 1048576} MB");
+            });
+
             Register("set_theme", command =>
             {
                 if (!Enum.TryParse<ManaUI.UiThemeKind>(command.Name?.Replace("Windows 3.1", "Windows31", StringComparison.OrdinalIgnoreCase).Replace("Windows 11", "Windows11", StringComparison.OrdinalIgnoreCase), true, out var kind) || !Enum.IsDefined(kind))

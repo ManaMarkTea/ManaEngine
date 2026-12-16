@@ -15,6 +15,9 @@ namespace ManaGraphics.Code.Graphics.Resources
         private readonly ManaWebGpuEnvironment _environment;
         private readonly List<ManaWebGpuSceneMesh> _sceneMeshes = new();
         private readonly Dictionary<string, ManaWebGpuSceneMesh> _sceneMeshMap = new();
+        private ManaWebGpuSharedGeometry? _sharedGeometry;
+        // Copies of one mesh share its buffers (created with the first scene mesh: the device is ready by then).
+        private ManaWebGpuSharedGeometry SharedGeometry => _sharedGeometry ??= new ManaWebGpuSharedGeometry(Gpu);
         private readonly Queue<DeferredSceneMeshDisposal> _deferredSceneMeshDisposals = new();
         private ulong _frameSerial;
 
@@ -40,7 +43,7 @@ namespace ManaGraphics.Code.Graphics.Resources
         {
             try
             {
-                return ManaWebGpuSceneMesh.Create(Gpu, _textures, bindings, _environment.EnsureMap(scene), instance);
+                return ManaWebGpuSceneMesh.Create(Gpu, _textures, bindings, _environment.EnsureMap(scene), instance, SharedGeometry);
             }
             catch (OutOfMemoryException)
             {
@@ -214,7 +217,8 @@ namespace ManaGraphics.Code.Graphics.Resources
 
                     // Same mesh with new vertices (skinned characters, every frame): rewrite geometry, keep the bindings.
                     // Under the same budget as new meshes: streamed terrain rewrites dozens of patches in place at once.
-                    if (CanUpdateSceneMeshGeometryInPlace(existing.Instance, instance))
+                    if (CanUpdateSceneMeshGeometryInPlace(existing.Instance, instance)
+                        && SharedGeometry.CanRewrite(existing.Mesh, instance.MeshData))
                     {
                         // Small ones (a character's skin) always go, or animation would stutter a frame behind.
                         if ((ulong)instance.MeshData.Indexes.Length >= BudgetedInPlaceIndexes
@@ -232,6 +236,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                         }
                         if (updated)
                         {
+                            SharedGeometry.Rewritten(existing.Mesh, instance.MeshData);
                             existing.Instance = instance;
                             existing.InvalidateDerivedGeometry();
                             nextSceneMeshes.Add(existing);

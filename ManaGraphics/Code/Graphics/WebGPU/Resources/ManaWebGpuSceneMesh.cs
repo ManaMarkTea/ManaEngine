@@ -10,6 +10,9 @@ namespace ManaGraphics.Code.Graphics.Resources
     internal sealed unsafe class ManaWebGpuSceneMesh : ManaWebGpuDeviceObject
     {
         private readonly Action<ManaWebGpuMeshTexture> _releaseTexture;
+        // Geometry is shared between copies of one mesh (ManaWebGpuSharedGeometry): released, not disposed, here.
+        private readonly ManaWebGpuSharedGeometry? _geometry;
+        private readonly BindGroupLayout* _captureLayout;
 
         public ManaWebGpuSceneMesh(
             ManaWebGpuDevice gpu,
@@ -20,8 +23,8 @@ namespace ManaGraphics.Code.Graphics.Resources
             ManaWebGpuMeshTexture[] materialMaps,
             Action<ManaWebGpuMeshTexture> releaseTexture,
             BindGroup* bindGroup,
-            nint[] sceneCaptureUniformBuffers,
-            nint[] sceneCaptureBindGroups,
+            BindGroupLayout* captureLayout,
+            ManaWebGpuSharedGeometry? geometry,
             WebGpuBuffer* customUniformBuffer = null,
             BindGroup* customBindGroup = null,
             ManaWebGpuCustomUniformSchema? customUniformLayout = null,
@@ -35,8 +38,8 @@ namespace ManaGraphics.Code.Graphics.Resources
             Texture = texture;
             MaterialMaps = materialMaps;
             ObjectBindGroup = bindGroup;
-            SceneCaptureUniformBuffers = sceneCaptureUniformBuffers;
-            SceneCaptureBindGroups = sceneCaptureBindGroups;
+            _captureLayout = captureLayout;
+            _geometry = geometry;
             CustomUniformBuffer = customUniformBuffer;
             CustomBindGroup = customBindGroup;
             CustomUniformLayout = customUniformLayout ?? ManaWebGpuCustomUniformSchema.Empty;
@@ -49,14 +52,23 @@ namespace ManaGraphics.Code.Graphics.Resources
             ManaWebGpuMeshTextureCache meshTextures,
             ManaWebGpuSceneBindings bindings,
             ManaWebGpuEnvironmentReflectionMap environmentReflectionMap,
-            ManaRenderMeshInstance instance)
+            ManaRenderMeshInstance instance,
+            ManaWebGpuSharedGeometry? geometry = null)
         {
             var api = gpu.Api;
             var device = gpu.Device;
             var queue = gpu.Queue;
             var textures = meshTextures;
             var meshData = instance.MeshData;
-            var mesh = ManaWebGpuMesh.CreateFromMeshData(gpu, meshData, instance.Name);
+            ManaWebGpuMesh mesh;
+            if (geometry != null)
+            {
+                mesh = geometry.Acquire(meshData, instance.Name);
+            }
+            else
+            {
+                mesh = ManaWebGpuMesh.CreateFromMeshData(gpu, meshData, instance.Name);
+            }
 
             WebGpuBuffer* uniformBuffer = null;
             WebGpuBuffer* customUniformBuffer = null;
@@ -64,8 +76,6 @@ namespace ManaGraphics.Code.Graphics.Resources
             BindGroup* customBindGroup = null;
             ManaWebGpuMeshTexture? textureResource = null;
             ManaWebGpuMeshTexture[] materialMaps = [];
-            var sceneCaptureUniformBuffers = new nint[6];
-            var sceneCaptureBindGroups = new nint[6];
             var transferred = false;
             try
             {
@@ -173,55 +183,6 @@ namespace ManaGraphics.Code.Graphics.Resources
                     throw new InvalidOperationException($"Failed to create WebGPU bind group for mesh '{instance.Name}'.");
                 }
 
-                // Capture uses its own, larger uniform layout (ManaWebGpuSceneCaptureUniform).
-                var sceneCaptureBufferDescriptor = new BufferDescriptor
-                {
-                    Usage = BufferUsage.Uniform | BufferUsage.CopyDst,
-                    Size = (ulong)sizeof(ManaWebGpuSceneCaptureUniform)
-                };
-
-                for (var face = 0; face < 6; face++)
-                {
-                    var sceneCaptureUniformBuffer = api.DeviceCreateBuffer(device, &sceneCaptureBufferDescriptor);
-                    if (sceneCaptureUniformBuffer == null)
-                    {
-                        throw new InvalidOperationException($"Failed to create WebGPU scene capture uniform buffer for mesh '{instance.Name}'.");
-                    }
-
-                    sceneCaptureUniformBuffers[face] = (nint)sceneCaptureUniformBuffer;
-                    var sceneCaptureBufferBindGroupEntry = new BindGroupEntry
-                    {
-                        Binding = 0,
-                        Buffer = sceneCaptureUniformBuffer,
-                        Offset = 0,
-                        Size = (ulong)sizeof(ManaWebGpuSceneCaptureUniform)
-                    };
-
-                    var sceneCaptureBindGroupEntries = new BindGroupEntry[3];
-                    sceneCaptureBindGroupEntries[0] = sceneCaptureBufferBindGroupEntry;
-                    sceneCaptureBindGroupEntries[1] = samplerBindGroupEntry;
-                    sceneCaptureBindGroupEntries[2] = textureBindGroupEntry;
-
-                    BindGroup* sceneCaptureBindGroup = null;
-                    fixed (BindGroupEntry* sceneCaptureBindGroupEntriesPointer = sceneCaptureBindGroupEntries)
-                    {
-                        var sceneCaptureBindGroupDescriptor = new BindGroupDescriptor
-                        {
-                            Layout = bindings.SceneCaptureGroupLayout,
-                            EntryCount = 3,
-                            Entries = sceneCaptureBindGroupEntriesPointer
-                        };
-                        sceneCaptureBindGroup = api.DeviceCreateBindGroup(device, &sceneCaptureBindGroupDescriptor);
-                    }
-
-                    if (sceneCaptureBindGroup == null)
-                    {
-                        throw new InvalidOperationException($"Failed to create WebGPU scene capture bind group for mesh '{instance.Name}'.");
-                    }
-
-                    sceneCaptureBindGroups[face] = (nint)sceneCaptureBindGroup;
-                }
-
                 // Group 1: generic per-material custom uniform buffer, built for every mesh regardless of
                 // shader (unused shaders simply never declare @group(1) in their .wgsl source).
                 var customUniformLayout = ManaWebGpuCustomUniforms.Layout(instance.ShaderName);
@@ -278,8 +239,8 @@ namespace ManaGraphics.Code.Graphics.Resources
                     materialMaps,
                     textures.ReleaseMeshTexture,
                     bindGroup,
-                    sceneCaptureUniformBuffers,
-                    sceneCaptureBindGroups,
+                    bindings.SceneCaptureGroupLayout,
+                    geometry,
                     customUniformBuffer,
                     customBindGroup,
                     customUniformLayout,
@@ -294,7 +255,6 @@ namespace ManaGraphics.Code.Graphics.Resources
             {
                 if (!transferred)
                 {
-                    ReleaseCaptureResources(api, sceneCaptureUniformBuffers, sceneCaptureBindGroups);
                     if (customBindGroup != null) { api.BindGroupRelease(customBindGroup); }
                     if (bindGroup != null) { api.BindGroupRelease(bindGroup); }
                     if (customUniformBuffer != null) { api.BufferRelease(customUniformBuffer); }
@@ -307,26 +267,14 @@ namespace ManaGraphics.Code.Graphics.Resources
                     {
                         textures.ReleaseMeshTexture(textureResource);
                     }
-                    mesh.Dispose();
-                }
-            }
-        }
-
-        private static void ReleaseCaptureResources(WebGPU api, IReadOnlyList<nint> uniformBuffers, IReadOnlyList<nint> bindGroups)
-        {
-            foreach (var bindGroup in bindGroups)
-            {
-                if (bindGroup != 0)
-                {
-                    api.BindGroupRelease((BindGroup*)bindGroup);
-                }
-            }
-
-            foreach (var uniformBuffer in uniformBuffers)
-            {
-                if (uniformBuffer != 0)
-                {
-                    api.BufferRelease((WebGpuBuffer*)uniformBuffer);
+                    if (geometry != null)
+                    {
+                        geometry.Release(mesh);
+                    }
+                    else
+                    {
+                        mesh.Dispose();
+                    }
                 }
             }
         }
@@ -339,8 +287,10 @@ namespace ManaGraphics.Code.Graphics.Resources
         /// <summary>Normal, emission, metallic, roughness, occlusion and opacity, in binding order.</summary>
         public ManaWebGpuMeshTexture[] MaterialMaps { get; }
         public BindGroup* ObjectBindGroup { get; }
-        public nint[] SceneCaptureUniformBuffers { get; private set; }
-        public nint[] SceneCaptureBindGroups { get; private set; }
+        // Made the first time the environment capture draws this mesh: most never are, and six buffers and bind
+        // groups each were most of a scattered forest's GPU objects.
+        public nint[] SceneCaptureUniformBuffers { get; private set; } = new nint[6];
+        public nint[] SceneCaptureBindGroups { get; private set; } = new nint[6];
         public WebGpuBuffer* CustomUniformBuffer { get; private set; }
         public BindGroup* CustomBindGroup { get; private set; }
         public ManaWebGpuCustomUniformSchema CustomUniformLayout { get; private set; }
@@ -674,17 +624,64 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         public WebGpuBuffer* GetSceneCaptureUniformBuffer(int face)
         {
+            EnsureCaptureResources();
             return (WebGpuBuffer*)SceneCaptureUniformBuffers[Math.Clamp(face, 0, SceneCaptureUniformBuffers.Length - 1)];
         }
 
         public BindGroup* GetSceneCaptureBindGroup(int face)
         {
+            EnsureCaptureResources();
             return (BindGroup*)SceneCaptureBindGroups[Math.Clamp(face, 0, SceneCaptureBindGroups.Length - 1)];
+        }
+
+        private void EnsureCaptureResources()
+        {
+            if (SceneCaptureBindGroups.Length != 6 || SceneCaptureBindGroups[0] != 0)
+            {
+                return;
+            }
+            // Capture uses its own, larger uniform layout (ManaWebGpuSceneCaptureUniform), with the object's sampler and picture.
+            var bufferDescriptor = new BufferDescriptor
+            {
+                Usage = BufferUsage.Uniform | BufferUsage.CopyDst,
+                Size = (ulong)sizeof(ManaWebGpuSceneCaptureUniform)
+            };
+            for (var face = 0; face < 6; face++)
+            {
+                var buffer = Api.DeviceCreateBuffer(Device, &bufferDescriptor);
+                if (buffer == null)
+                {
+                    throw new InvalidOperationException($"Failed to create WebGPU scene capture uniform buffer for mesh '{Instance.Name}'.");
+                }
+                SceneCaptureUniformBuffers[face] = (nint)buffer;
+                var entries = new BindGroupEntry[3];
+                entries[0] = new BindGroupEntry { Binding = 0, Buffer = buffer, Offset = 0, Size = (ulong)sizeof(ManaWebGpuSceneCaptureUniform) };
+                entries[1] = ObjectEntries[1];
+                entries[2] = ObjectEntries[2];
+                BindGroup* group;
+                fixed (BindGroupEntry* entriesPointer = entries)
+                {
+                    var descriptor = new BindGroupDescriptor { Layout = _captureLayout, EntryCount = 3, Entries = entriesPointer };
+                    group = Api.DeviceCreateBindGroup(Device, &descriptor);
+                }
+                if (group == null)
+                {
+                    throw new InvalidOperationException($"Failed to create WebGPU scene capture bind group for mesh '{Instance.Name}'.");
+                }
+                SceneCaptureBindGroups[face] = (nint)group;
+            }
         }
 
         public override void Dispose()
         {
-            Mesh.Dispose();
+            if (_geometry != null)
+            {
+                _geometry.Release(Mesh);
+            }
+            else
+            {
+                Mesh.Dispose();
+            }
 
             if (_instancedGroup != null)
             {
