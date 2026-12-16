@@ -29,6 +29,11 @@ and `ManaParticleMesh.cs` (hand-built meshes), `ManaEditor/Code/Levels/` (captur
 
 ### 2. Marching-cubes volume (caves and cliffs)
 
+Started 2026-12-16: `ManaVoxelVolume` (`ManaCore/Graphics/`) is the data and mesher -- density in sparse 16^3 chunks,
+`Fill` from a function, `Add`/`Carve` brushes (sphere, capsule), surface nets per chunk (seamless, outward-wound,
+gradient normals), `Dirty` chunks after an edit. Rally's Kestrel Caverns stage carves its cave with it. Still to do: a
+level node kind with saving and sculpting brushes in the editor, collision from the chunk meshes.
+
 A second node kind over a density grid (signed distance), meshed per chunk with marching cubes or dual contouring:
 
 - Reuse the voxel node's chunking and its edit tools' shape (sphere add/subtract brushes).
