@@ -56,6 +56,7 @@ public sealed class AppDelegate : UIApplicationDelegate
     public static unsafe string AddressSpaceReport()
     {
         var byTag = new Dictionary<uint, ulong>();
+        var untaggedSizes = new Dictionary<ulong, int>();
         ulong address = 0;
         var info = stackalloc uint[16];
         while (true)
@@ -70,9 +71,15 @@ public sealed class AppDelegate : UIApplicationDelegate
             }
             byTag.TryGetValue(info[1], out var total);
             byTag[info[1]] = total + size;
+            if (info[1] == 0)
+            {
+                untaggedSizes.TryGetValue(size, out var seen);
+                untaggedSizes[size] = seen + 1;
+            }
             address += size;
         }
-        return string.Join(", ", byTag.OrderByDescending(pair => pair.Value).Take(8).Select(pair => $"tag {pair.Key} {pair.Value / 1048576} MB"));
+        return string.Join(", ", byTag.OrderByDescending(pair => pair.Value).Take(8).Select(pair => $"tag {pair.Key} {pair.Value / 1048576} MB"))
+            + "; tag 0 by size: " + string.Join(", ", untaggedSizes.OrderByDescending(pair => pair.Key * (ulong)pair.Value).Take(8).Select(pair => $"{pair.Value} x {pair.Key / 1024} KB"));
     }
 
     // Whether the system will still map memory at all, when the GC says it is out.
