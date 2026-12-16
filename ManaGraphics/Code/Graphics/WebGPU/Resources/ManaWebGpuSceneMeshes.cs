@@ -38,7 +38,20 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         private ManaWebGpuSceneMesh Create(ManaRenderMeshInstance instance, ManaRenderScene scene, ManaWebGpuSceneBindings bindings)
         {
-            return ManaWebGpuSceneMesh.Create(Gpu, _textures, bindings, _environment.EnsureMap(scene), instance);
+            try
+            {
+                return ManaWebGpuSceneMesh.Create(Gpu, _textures, bindings, _environment.EnsureMap(scene), instance);
+            }
+            catch (OutOfMemoryException)
+            {
+                // Says which mesh and how full the heap was: an iPhone threw this on the rally stage.
+                var data = instance.MeshData;
+                var gc = GC.GetGCMemoryInfo();
+                Console.WriteLine($"[WebGPU] Out of memory uploading '{instance.Name}': {data.Positions.Length} vertices, {data.Indexes.Length} indexes, " +
+                    $"albedo {data.AlbedoTexturePath}; heap {GC.GetTotalMemory(false) / 1048576} MB, committed {gc.TotalCommittedBytes / 1048576} MB, " +
+                    $"available {gc.TotalAvailableMemoryBytes / 1048576} MB, resident meshes {_sceneMeshMap.Count}");
+                throw;
+            }
         }
 
         private const ulong SceneMeshDeferredDisposeFrameDelay = 6;
