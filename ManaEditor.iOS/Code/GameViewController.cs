@@ -113,7 +113,7 @@ public sealed class GameViewController : UIViewController
                     return;
                 }
                 memoryClock.Restart();
-                AppDelegate.Trace($"[Memory] {AppDelegate.MemoryReport()}");
+                AppDelegate.Trace($"[Memory] {AppDelegate.MemoryReport()}; {AppDelegate.AddressSpaceReport()}");
             };
             _game.RunWebGpu(null);
             AppDelegate.Trace("Game running");

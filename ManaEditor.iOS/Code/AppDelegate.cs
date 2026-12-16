@@ -49,6 +49,32 @@ public sealed class AppDelegate : UIApplicationDelegate
         return report;
     }
 
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+    private static extern unsafe int mach_vm_region(uint task, ulong* address, ulong* size, int flavor, uint* info, uint* count, uint* objectName);
+
+    // The address space by VM tag (1-4 malloc, 0 plain mmap such as the GC's), largest first: who reserves it.
+    public static unsafe string AddressSpaceReport()
+    {
+        var byTag = new Dictionary<uint, ulong>();
+        ulong address = 0;
+        var info = stackalloc uint[16];
+        while (true)
+        {
+            ulong size = 0;
+            uint count = 16;
+            uint objectName = 0;
+            // VM_REGION_EXTENDED_INFO (13): its second field is the region's user tag.
+            if (mach_vm_region(mach_task_self(), &address, &size, 13, info, &count, &objectName) != 0)
+            {
+                break;
+            }
+            byTag.TryGetValue(info[1], out var total);
+            byTag[info[1]] = total + size;
+            address += size;
+        }
+        return string.Join(", ", byTag.OrderByDescending(pair => pair.Value).Take(8).Select(pair => $"tag {pair.Key} {pair.Value / 1048576} MB"));
+    }
+
     // Whether the system will still map memory at all, when the GC says it is out.
     public static unsafe string NativeProbe()
     {
