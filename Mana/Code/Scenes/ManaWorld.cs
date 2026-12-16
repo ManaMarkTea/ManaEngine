@@ -410,6 +410,9 @@ namespace Mana
         /// </summary>
         public ManaRetroFilterSettings? RetroFilterOverride { get; set; }
 
+        /// <summary>No retro filter at all while set, whatever the scripts say -- a game's intro fading its look away. Never saved.</summary>
+        public bool SuppressRetroFilter { get; set; }
+
         /// <summary>The world's retro filter, as <see cref="FindPostEffects"/> finds it.</summary>
         public ManaRetroFilterSettings? FindRetroFilter() => FindPostEffects(null, out _);
 
@@ -522,6 +525,11 @@ namespace Mana
                         if (RetroFilterOverride != null)
                         {
                             retroFilter = RetroFilterOverride;
+                            scopedPostEffects &= (byte)~ManaPostEffects.Bit(ManaPostEffects.Retro);
+                        }
+                        if (SuppressRetroFilter)
+                        {
+                            retroFilter = null;
                             scopedPostEffects &= (byte)~ManaPostEffects.Bit(ManaPostEffects.Retro);
                         }
                     }
