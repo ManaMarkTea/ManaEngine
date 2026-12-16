@@ -27,8 +27,8 @@
 
   <ItemGroup>
     <!-- CoreCLR's GC reserves its address range for a desktop; on an iPhone (a few GB of address space) large arrays
-         failed with OutOfMemoryException at a 330 MB heap. A hard limit makes it reserve to fit. -->
-    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="2147483648" />
+         failed with OutOfMemoryException at a 330 MB heap. A region range it can get fixes that (a hard limit reserves too much to start). -->
+    <RuntimeHostConfigurationOption Include="System.GC.RegionRange" Value="1610612736" />
   </ItemGroup>
 
   <ItemGroup>
