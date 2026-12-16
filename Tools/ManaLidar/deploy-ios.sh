@@ -52,7 +52,8 @@ rm -rf "$repo/Artifacts/Obj/$app_project/$config/net11.0-ios/ios-arm64/nativelib
 # A fresh bundle: the build adds files to an existing .app but never takes away one no longer in it (old section
 # prefabs lingered on the phone and the runner laid them).
 rm -rf "$repo/Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app
-dotnet build "$repo/$app_project" -c "$config" --nologo -v:q -nodeReuse:false
+# The Mac updates Xcode by itself, often ahead of .NET for iOS, whose check refuses even a minor step.
+dotnet build "$repo/$app_project" -c "$config" --nologo -v:q -nodeReuse:false -p:ValidateXcodeVersion=false
 app="$(ls -d "$repo/Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app | head -1)"
 xcrun devicectl device install app --device "$device" "$app"
 if [ -n "${CONSOLE:-}" ]; then
