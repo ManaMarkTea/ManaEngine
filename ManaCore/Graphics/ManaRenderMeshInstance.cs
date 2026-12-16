@@ -61,6 +61,9 @@ namespace ManaCore.Graphics
         /// <summary>Each side lit as the side facing the camera: a thin sheet seen from both sides.</summary>
         public bool TwoSidedLighting { get; init; }
 
+        /// <summary>The share of its pixels drawn, picked by an ordered dither: below 1 it dissolves in or out of view (scenery at the draw distance). Shadows ignore it.</summary>
+        public float Fade { get; init; } = 1.0f;
+
         /// <summary>A textured terrain: drawn by the PBR shader's MANA_TERRAIN build, its vertex colour four layer weights.</summary>
         public bool TerrainLayers { get; init; }
 

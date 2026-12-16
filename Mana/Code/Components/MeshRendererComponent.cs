@@ -37,6 +37,9 @@ namespace Mana
         /// <summary>Each side lit as the side facing the camera -- a thin sheet seen from both sides (cloth).</summary>
         public bool TwoSidedLighting { get; set; }
 
+        /// <summary>The share of its pixels drawn, by an ordered dither (0 none, 1 all): to dissolve something in or out of view rather than pop it.</summary>
+        public float Fade { get; set; } = 1.0f;
+
         /// <summary>A textured terrain: the vertex colour is four layer weights, the maps a 2 x 2 atlas (ManaTerrainNode).</summary>
         public bool TerrainLayers { get; set; }
 
