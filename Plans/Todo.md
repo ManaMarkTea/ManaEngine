@@ -12,6 +12,9 @@ What is still to do in the engine. Finished work, with notes on how it was built
 [ ] - Terrain (Plans/Terrain.md): the path spline tool (flatten + paint along a draggable curve); caves and cliffs (a
     marching-cubes node over a density grid, reusing the voxel chunking). (Scatter instancing, fade and tree colliders
     done 2026-12-03, see Todo-Finished.md.)
+    - 2026-12-16: the density volume exists -- `ManaVoxelVolume` (ManaCore/Graphics: sparse chunks, fill/add/carve,
+      surface nets), used by Rally's Kestrel Caverns Stage in ManaGames. Still open: a level node with sculpt brushes
+      (add/carve in the Terrain window), saving its density, and cutting the heightfield where it meets one.
 
 [ ] - Project code cleanup (Plans/CodeCleanup.md): specify binding-wrapper lifetime and extract reviewed renderer resource
     owners (section 7); other mutable test hooks; register wasm-tools for SDK 10.0.402 (needs administrator rights).
