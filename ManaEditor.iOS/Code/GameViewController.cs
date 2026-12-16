@@ -108,7 +108,7 @@ public sealed class GameViewController : UIViewController
             var memoryClock = System.Diagnostics.Stopwatch.StartNew();
             _window.Render += _ =>
             {
-                if (memoryClock.Elapsed.TotalSeconds < 2)
+                if (memoryClock.Elapsed.TotalSeconds < 10)
                 {
                     return;
                 }
