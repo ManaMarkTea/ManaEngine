@@ -100,6 +100,23 @@ public sealed class GameViewController : UIViewController
             };
             _controls.SideOn = () => level.SideOn;
             _window.Render += _ => _controls.Refresh();
+            // The runtime's limits once, then the heap every 10 s: the phone's .NET ran out of memory well short of its RAM.
+            foreach (var (name, value) in GC.GetConfigurationVariables().Where(pair => pair.Key.Contains("Heap") || pair.Key.Contains("Region")))
+            {
+                AppDelegate.Trace($"GC {name} = {value}");
+            }
+            var memoryClock = System.Diagnostics.Stopwatch.StartNew();
+            _window.Render += _ =>
+            {
+                if (memoryClock.Elapsed.TotalSeconds < 10)
+                {
+                    return;
+                }
+                memoryClock.Restart();
+                var info = GC.GetGCMemoryInfo();
+                AppDelegate.Trace($"[Memory] managed {GC.GetTotalMemory(false) / 1048576} MB, heap {info.HeapSizeBytes / 1048576} MB, committed {info.TotalCommittedBytes / 1048576} MB, "
+                    + $"available {info.TotalAvailableMemoryBytes / 1048576} MB, process {Environment.WorkingSet / 1048576} MB");
+            };
             _game.RunWebGpu(null);
             AppDelegate.Trace("Game running");
         }
