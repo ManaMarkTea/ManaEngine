@@ -20,6 +20,9 @@ namespace Mana
         private static readonly ConcurrentDictionary<string, string> Zips = new(StringComparer.OrdinalIgnoreCase);
         private static readonly object WriteLock = new();
 
+        /// <summary>Another checkout whose Assets/ holds the packs (an app in another repo, set by its project folder).</summary>
+        public static string? ExtraRoot { get; set; }
+
         public static string CacheFolder { get; set; } = Path.Combine(Path.GetTempPath(), "ManaRenderer", "SpritePictures");
 
         /// <summary>A file holding the picture, or null when it cannot be found.</summary>
@@ -202,7 +205,12 @@ namespace Mana
         private static IEnumerable<string> PackFiles()
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
+            var starts = new List<string> { Environment.CurrentDirectory, AppContext.BaseDirectory };
+            if (ExtraRoot != null)
+            {
+                starts.Add(ExtraRoot);
+            }
+            foreach (var start in starts)
             {
                 for (var folder = new DirectoryInfo(start); folder != null; folder = folder.Parent)
                 {

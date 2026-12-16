@@ -69,7 +69,18 @@ namespace ManaEditor.Code.Assets
         }
 
         /// <summary>The checkout whose Content, Library and Assets this app uses, when the app lives in another repo (the games repo's engine submodule).</summary>
-        public static string? RootOverride { get; set; }
+        public static string? RootOverride
+        {
+            get => _rootOverride;
+            set
+            {
+                _rootOverride = value;
+                // Mana's pack-picture lookup cannot see this class; tell it where the packs are too.
+                global::Mana.ManaSpritePictures.ExtraRoot = value;
+            }
+        }
+
+        private static string? _rootOverride;
 
         private static IEnumerable<string> Roots(string folderName)
         {
