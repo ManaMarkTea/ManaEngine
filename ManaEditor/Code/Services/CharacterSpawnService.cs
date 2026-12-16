@@ -244,6 +244,8 @@ namespace ManaEditor.Code.Services
                 // feet planted at them. Adopting them instead left the character walking at whatever
                 // pace its clips happened to be authored at, which is what made it feel slow.
                 LastStrideMeasurements = pawn.CalibrateLocomotionClips();
+                pawn.TryGetBindPoseHeight(out var spawnedHeight);
+                Console.WriteLine($"Character: {asset.PackName}/{asset.DisplayName}, {spawnedHeight * pawn.Scale.Y:0.00} m tall (scale {pawn.Scale.Y:0.###}), walk {pawn.WalkSpeed:0.0} m/s, run {pawn.RunSpeed:0.0}, jump {pawn.JumpHeight:0.0} m");
 
                 // Physics last: the capsule is sized from the pawn's final rendered height and spawned
                 // at its final position, so both have to be settled first.

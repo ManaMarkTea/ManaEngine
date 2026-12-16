@@ -60,13 +60,7 @@ namespace Mana.Code.Nodes
 
             foreach (var skinnedMesh in skinnedMeshes)
             {
-                var toActor = GetNodeToActorTransform(skinnedMesh.Owner);
-                foreach (var bindPosition in skinnedMesh.Binding.BindPositions)
-                {
-                    var local = Vector3.Transform(bindPosition, toActor);
-                    min = Vector3.Min(min, local);
-                    max = Vector3.Max(max, local);
-                }
+                Accumulate(skinnedMesh.Binding.BindPositions, GetNodeToActorTransform(skinnedMesh.Owner), ref min, ref max);
             }
 
             if (skinnedMeshes.Count == 0)
@@ -75,6 +69,29 @@ namespace Mana.Code.Nodes
             }
 
             return min.X <= max.X;
+        }
+
+        // Plain floats, not Vector3 maths over the array: the phones' ahead-of-time code has misread vector arrays,
+        // and this measure sets the player's size, speed and camera.
+        private static void Accumulate(Vector3[] positions, Matrix4x4 m, ref Vector3 min, ref Vector3 max)
+        {
+            var xyz = System.Runtime.InteropServices.MemoryMarshal.Cast<Vector3, float>(positions.AsSpan());
+            float minX = min.X, minY = min.Y, minZ = min.Z, maxX = max.X, maxY = max.Y, maxZ = max.Z;
+            for (var i = 0; i + 2 < xyz.Length; i += 3)
+            {
+                float x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
+                var tx = x * m.M11 + y * m.M21 + z * m.M31 + m.M41;
+                var ty = x * m.M12 + y * m.M22 + z * m.M32 + m.M42;
+                var tz = x * m.M13 + y * m.M23 + z * m.M33 + m.M43;
+                minX = MathF.Min(minX, tx);
+                minY = MathF.Min(minY, ty);
+                minZ = MathF.Min(minZ, tz);
+                maxX = MathF.Max(maxX, tx);
+                maxY = MathF.Max(maxY, ty);
+                maxZ = MathF.Max(maxZ, tz);
+            }
+            min = new Vector3(minX, minY, minZ);
+            max = new Vector3(maxX, maxY, maxZ);
         }
 
         private void AccumulateRigidBounds(ManaSceneNode node, ref Vector3 min, ref Vector3 max)
@@ -96,13 +113,7 @@ namespace Mana.Code.Nodes
                     continue;
                 }
 
-                var toActor = GetNodeToActorTransform(node);
-                foreach (var position in cpuData.Positions)
-                {
-                    var local = Vector3.Transform(position, toActor);
-                    min = Vector3.Min(min, local);
-                    max = Vector3.Max(max, local);
-                }
+                Accumulate(cpuData.Positions, GetNodeToActorTransform(node), ref min, ref max);
             }
 
             foreach (var child in node.Children)

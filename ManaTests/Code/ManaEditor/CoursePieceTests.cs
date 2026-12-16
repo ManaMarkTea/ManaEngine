@@ -804,8 +804,8 @@ public static class CoursePieceChecks
 
         // ---------------------------------------------------------------- spring pads
         var reference = CreateCourse();
-        Check("the speed that reaches a height is sqrt(2 g h)",
-            MathF.Abs(reference.Player.VelocityForHeight(9.0f) - MathF.Sqrt(2.0f * 64.0f * 9.0f)) < 0.01f);
+        Check("the speed that reaches a height is sqrt(2 g h), g the pawn's own",
+            MathF.Abs(reference.Player.VelocityForHeight(9.0f) - MathF.Sqrt(2.0f * 64.0f * reference.Player.GravityScale * 9.0f)) < 0.01f);
         // Close to, not equal: a held jump hangs at its top and is topped up for the frame stepping (PawnJumpChecks plays it out).
         Check("a jump leaves at about the speed of a launch to its height",
             MathF.Abs(reference.Player.GetJumpVelocity() / reference.Player.VelocityForHeight(reference.Player.JumpHeight) - 1.0f) < 0.1f);

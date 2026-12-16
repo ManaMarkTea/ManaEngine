@@ -12,12 +12,16 @@ ASSET_ROOTS = [ROOT]
 BOOT = [
     "Assets/Textures/DebugTexture_Grid.png", "Assets/Textures/Sky/moon_lroc_1k.jpg",
     "Assets/Fonts/Roboto/Roboto-Regular.ttf", "Assets/Fonts/Roboto/Roboto-Medium.ttf",
-    "Assets/kenney_mini-characters.zip", "Assets/kenney_mini-dungeon.zip",
+    # Every character pack the desktop finds first, so a Player Start that names none gets the same character
+    # (CharacterSpawnService takes the first pack by name): without the blocky one the phone's was another model.
+    "Assets/kenney_blocky-characters_20.zip", "Assets/kenney_mini-characters.zip", "Assets/kenney_mini-dungeon.zip",
     # The start screen's music (GameViewController.MenuMusic).
     "Assets/Audio/Music/Monkeys Spinning Monkeys.wav",
 ]
 CONTENT_KINDS = (".manalevel", ".manaprefab", ".managridpreset", ".manasheet", ".manaslice", ".manawfc", ".manaui")
 REFERENCE = re.compile(r'"(?:zip:([^"/]+\.zip)/[^"]*|((?:Mana/)?Assets/[^";]+\.\w+))"|;((?:Mana/)?Assets/[^";]+\.\w+)')
+# A Player Start's character: {"pack": "kenney_mini-characters", ...}.
+CHARACTER_PACK = re.compile(r'"character"\s*:\s*\{[^}]*?"pack"\s*:\s*"([^"]+)"')
 # Pictures and sounds kept in Content itself, named by a sheet or a level (the bows' frames).
 CONTENT_FILE = re.compile(r'"(Content/[^"]+\.(?:png|jpe?g|wav|ogg|mp3|glb))"', re.IGNORECASE)
 
@@ -80,6 +84,9 @@ def main():
                 source = find(asset)
             if asset not in files:
                 files[asset] = source
+        for pack in CHARACTER_PACK.findall(text):
+            asset, source = find_pack(pack + ".zip")
+            files.setdefault(asset, source)
         for asset in CONTENT_FILE.findall(text):
             source = ROOT / asset
             files.setdefault(asset, source if source.is_file() else None)

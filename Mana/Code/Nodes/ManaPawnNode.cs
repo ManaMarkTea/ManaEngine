@@ -48,6 +48,10 @@ namespace Mana.Code.Nodes
         public const float DefaultWalkSpeed = 7.0f;
         public const float DefaultRunSpeed = 11.0f;
         public const float DefaultJumpHeight = 3.0f;
+        /// <summary>The share of the world's gravity a <see cref="ReferenceHeight"/> character falls by: well under 1, for a floaty jump.</summary>
+        public const float DefaultGravityScale = 0.45f;
+        public const float DefaultApexSpeed = 4.0f;
+        public const float DefaultMaxFallSpeed = 24.0f;
 
         /// <summary>The character height the default speeds and jump were tuned for.</summary>
         public const float ReferenceHeight = 2.0f;
@@ -350,6 +354,11 @@ namespace Mana.Code.Nodes
             WalkSpeed = DefaultWalkSpeed * ratio;
             RunSpeed = DefaultRunSpeed * ratio;
             JumpHeight = DefaultJumpHeight * ratio;
+            // Gravity shrinks with the character too, so a jump takes as long at any size (sqrt(h / g) unchanged):
+            // a metre-tall player under full gravity was over and down again in a blink.
+            GravityScale = DefaultGravityScale * ratio;
+            ApexSpeed = DefaultApexSpeed * ratio;
+            MaxFallSpeed = DefaultMaxFallSpeed * ratio;
         }
 
         public bool TryNormalizeHeight(float targetHeight)
@@ -509,16 +518,19 @@ namespace Mana.Code.Nodes
         public float ReleasedGravityMultiplier { get; set; } = 3.0f;
 
         /// <summary>Gravity times this near the top of a held jump -- the moment of hang that makes a landing easy to aim.</summary>
-        public float ApexGravityMultiplier { get; set; } = 0.5f;
+        public float ApexGravityMultiplier { get; set; } = 0.4f;
+
+        /// <summary>The share of the world's gravity this pawn falls by in the air (see <see cref="ScaleLocomotionToHeight"/>).</summary>
+        public float GravityScale { get; set; } = DefaultGravityScale;
 
         /// <summary>How slow, up or down, counts as the top of the jump for <see cref="ApexGravityMultiplier"/>.</summary>
-        public float ApexSpeed { get; set; } = 4.0f;
+        public float ApexSpeed { get; set; } = DefaultApexSpeed;
 
         // Falling faster than you rose is what stops a jump feeling floaty.
-        public float FallGravityMultiplier { get; set; } = 1.9f;
+        public float FallGravityMultiplier { get; set; } = 1.4f;
 
         /// <summary>The fastest a fall gets, so a long drop stays readable and a landing stays catchable.</summary>
-        public float MaxFallSpeed { get; set; } = 30.0f;
+        public float MaxFallSpeed { get; set; } = DefaultMaxFallSpeed;
 
         /// <summary>How much higher a jump from a full run goes than one from standing (0.25: a quarter higher).</summary>
         public float RunJumpBonus { get; set; } = 0.25f;
@@ -527,17 +539,17 @@ namespace Mana.Code.Nodes
         /// Steering in the air as a share of the ground's acceleration. Momentum carries -- letting go mid-air keeps
         /// the speed you jumped with, as in Mario -- and turning round takes a moment rather than a frame.
         /// </summary>
-        public float AirControl { get; set; } = 0.75f;
+        public float AirControl { get; set; } = 0.9f;
 
         /// <summary>
         /// Seconds from standstill to full speed on the ground. Expressed as a time, not an acceleration, so
         /// a smaller or larger character (whose speeds are scaled to its height) still takes as long to get
         /// going -- the feel is the same at any size.
         /// </summary>
-        public float AccelerationSeconds { get; set; } = 0.22f;
+        public float AccelerationSeconds { get; set; } = 0.28f;
 
         /// <summary>Seconds from full speed to a stop when the drive is released. Shorter than the run-up: stopping should feel crisp.</summary>
-        public float DecelerationSeconds { get; set; } = 0.1f;
+        public float DecelerationSeconds { get; set; } = 0.16f;
 
         // Grace period after walking off a ledge during which a jump still counts, and how long a jump
         // pressed just before landing is remembered. Both are the standard forgiveness windows -- input
@@ -609,7 +621,7 @@ namespace Mana.Code.Nodes
         /// </summary>
         public float JumpVelocityFor(float height)
         {
-            var gravity = Context?.Physics != null ? MathF.Abs(Context.Physics.Gravity.Y) : DefaultGravity;
+            var gravity = OwnGravity();
             var apexGravity = gravity * Math.Clamp(ApexGravityMultiplier, 0.05f, 1.0f);
             var apexSpeed = MathF.Min(MathF.Max(ApexSpeed, 0.0f), MathF.Sqrt(2.0f * apexGravity * MathF.Max(height, 0.0f)));
             var hangHeight = apexSpeed * apexSpeed / (2.0f * apexGravity);
@@ -624,7 +636,8 @@ namespace Mana.Code.Nodes
         // The vertical speed after a step in the air. The simulation applies plain gravity; this adds the rest.
         private float AirborneVerticalSpeed(float verticalSpeed, float deltaSeconds)
         {
-            var gravity = MathF.Abs(Context.Physics.Gravity.Y);
+            var world = MathF.Abs(Context.Physics.Gravity.Y);
+            var gravity = OwnGravity();
             var multiplier = 1.0f;
             if (inJumpArc && IsJumpHeld && MathF.Abs(verticalSpeed) < ApexSpeed)
             {
@@ -639,9 +652,9 @@ namespace Mana.Code.Nodes
                 multiplier = FallGravityMultiplier;
             }
 
-            verticalSpeed -= gravity * (multiplier - 1.0f) * deltaSeconds;
-            // The simulation still adds this step's plain gravity after us, so the limit leaves room for it.
-            return MathF.Max(verticalSpeed, -MathF.Max(MaxFallSpeed - gravity * deltaSeconds, 0.1f));
+            // The simulation still adds the world's gravity after us: this is the difference to our own.
+            verticalSpeed -= (gravity * multiplier - world) * deltaSeconds;
+            return MathF.Max(verticalSpeed, -MathF.Max(MaxFallSpeed - world * deltaSeconds, 0.1f));
         }
 
         /// <summary>
@@ -651,8 +664,14 @@ namespace Mana.Code.Nodes
         /// </summary>
         public float VelocityForHeight(float height)
         {
-            var gravity = Context?.Physics != null ? MathF.Abs(Context.Physics.Gravity.Y) : DefaultGravity;
-            return MathF.Sqrt(2.0f * gravity * MathF.Max(height, 0.0f));
+            return MathF.Sqrt(2.0f * OwnGravity() * MathF.Max(height, 0.0f));
+        }
+
+        /// <summary>The gravity this pawn falls by in the air: the world's times <see cref="GravityScale"/>.</summary>
+        private float OwnGravity()
+        {
+            var world = Context?.Physics != null ? MathF.Abs(Context.Physics.Gravity.Y) : DefaultGravity;
+            return world * MathF.Max(GravityScale, 0.01f);
         }
 
         private const float DefaultGravity = 64.0f;
@@ -762,6 +781,8 @@ namespace Mana.Code.Nodes
                 var runShare = Math.Clamp(horizontal.Length() / MathF.Max(RunSpeed * SpeedScale, 0.01f), 0.0f, 1.0f);
                 velocity.Y = JumpVelocityFor(JumpHeight * (1.0f + MathF.Max(RunJumpBonus, 0.0f) * runShare));
                 inJumpArc = true;
+                // The take-off step is already in the air: our own gravity, not the world's full pull.
+                velocity.Y = AirborneVerticalSpeed(velocity.Y, deltaSeconds);
                 JumpsUsed = canGroundJump ? 1 : JumpsUsed + 1;
                 jumpBufferTimer = 0.0f;
                 coyoteTimer = 0.0f;

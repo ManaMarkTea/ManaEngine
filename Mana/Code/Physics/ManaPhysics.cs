@@ -43,6 +43,12 @@ namespace Mana.Code
         /// <summary>The length of the step <see cref="Update"/> last took, seconds (frame time, clamped); 0 before the first.</summary>
         public float LastTimestep { get; private set; }
 
+        /// <summary>The longest single step: stable for the character and stacked boxes.</summary>
+        public const float MaxStepSeconds = 1.0f / 30.0f;
+
+        /// <summary>The most time one frame simulates; a hitch longer than this slows the world rather than tunnelling it.</summary>
+        public const float MaxFrameSeconds = 0.125f;
+
         // Shared with the narrow phase so character capsules can get their own contact material.
         public ManaCharacterRegistry Characters { get; } = new();
 
@@ -344,11 +350,17 @@ namespace Mana.Code
             }
             else
             {
-                dtSeconds = Math.Clamp(dtSeconds, 1.0f / 240.0f, 1.0f / 30.0f);
+                dtSeconds = Math.Clamp(dtSeconds, 1.0f / 240.0f, MaxFrameSeconds);
             }
 
+            // A slow frame is several steps, not one capped step: capping alone ran a phone at 15 fps at half speed.
+            var steps = Math.Max(1, (int)MathF.Ceiling(dtSeconds / MaxStepSeconds - 0.001f));
+            var step = dtSeconds / steps;
             LastTimestep = dtSeconds;
-            Simulation.Timestep(dtSeconds, ThreadDispatcher);
+            for (var i = 0; i < steps; i++)
+            {
+                Simulation.Timestep(step, ThreadDispatcher);
+            }
         }
 
         public void LoadSampleWorld()
