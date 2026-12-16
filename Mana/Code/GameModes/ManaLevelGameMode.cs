@@ -56,6 +56,12 @@ namespace Mana.Code.GameModes
             }
         }
 
+        /// <summary>
+        /// A button a touch device shows over whichever controls are up, for what one key does just now ("Get in" for E
+        /// beside a car), or null for none. Read every few frames, so it can come and go with the game.
+        /// </summary>
+        public virtual ManaTouchAction? TouchAction => null;
+
         /// <summary>The window this mode's HUD was laid out for; smaller ones draw it scaled to fit. Null lays it out at any size.</summary>
         public virtual Vector2? UiDesignSize => null;
 
@@ -155,8 +161,16 @@ namespace Mana.Code.GameModes
         Pointer,
 
         /// <summary>A stick to move, a stick that aims and fires (<see cref="ManaPlaySession.TouchAim"/>) and buttons -- a twin-stick shooter.</summary>
-        TwinStick
+        TwinStick,
+
+        /// <summary>Steer left and right (A/D) under the left thumb; Gas (W), Brake (S), Handbrake (Space) and Reset (R) under the right -- a car.</summary>
+        Drive
     }
+
+    /// <summary>A touch button for one key, labelled for what it does now (<see cref="ManaLevelGameMode.TouchAction"/>).</summary>
+    /// <param name="Label">What the button says.</param>
+    /// <param name="KeyCode">The key it presses, as the browser names keys ("KeyE", "Space").</param>
+    public sealed record ManaTouchAction(string Label, string KeyCode);
 
     /// <summary>What a running mode is given: the world, the host's view of input, and a way out.</summary>
     public sealed class ManaPlaySession
@@ -219,7 +233,7 @@ namespace Mana.Code.GameModes
         /// <summary>The most specific any mode asks for; with no mode at all, the stick that flies the free camera.</summary>
         public static ManaTouchControls TouchControlsFor(IReadOnlyCollection<ManaLevelGameMode> modes)
         {
-            foreach (var scheme in new[] { ManaTouchControls.Swipe, ManaTouchControls.TwinStick, ManaTouchControls.Stick })
+            foreach (var scheme in new[] { ManaTouchControls.Swipe, ManaTouchControls.Drive, ManaTouchControls.TwinStick, ManaTouchControls.Stick })
             {
                 if (modes.Any(mode => mode.TouchControls == scheme))
                 {
@@ -236,6 +250,9 @@ namespace Mana.Code.GameModes
         }
 
         public Vector2? UiDesignSize => _running.Select(mode => mode.UiDesignSize).FirstOrDefault(size => size != null);
+
+        /// <summary>The first running mode's context button, or null.</summary>
+        public ManaTouchAction? TouchAction => _running.Select(mode => mode.TouchAction).FirstOrDefault(action => action != null);
 
         /// <summary>Asks the running modes to start over; true when one did, so the host need not.</summary>
         public bool Restart()

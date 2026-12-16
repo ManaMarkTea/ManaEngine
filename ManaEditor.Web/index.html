@@ -289,6 +289,26 @@
     #manaTouch[data-scheme="stick"] #manaTouchActions { display: flex; }
     #manaTouch[data-scheme="twin"] #manaMove, #manaTouch[data-scheme="twin"] #manaAim { display: block; bottom: 104px; }
     #manaTouch[data-scheme="twin"] #manaTwinButtons { display: grid; }
+    #manaTouch #manaDrive { display: none; }
+    #manaTouch[data-scheme="drive"] #manaDrive { display: block; }
+    #manaDriveSteer {
+      position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: max(40px, env(safe-area-inset-bottom));
+      display: flex; gap: 14px;
+    }
+    #manaDriveSteer button { width: 92px; height: 92px; border-radius: 50% !important; font-size: 30px !important; }
+    #manaDrivePedals {
+      position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom));
+      display: grid; grid-template-columns: auto auto; gap: 12px; align-items: end;
+    }
+    #manaDrivePedals button[data-key="KeyW"] { width: 96px; height: 130px; border-radius: 22px !important; border-color: rgba(120, 230, 140, 0.7) !important; }
+    #manaDrivePedals button[data-key="KeyS"] { width: 96px; height: 96px; border-radius: 22px !important; border-color: rgba(255, 130, 110, 0.7) !important; }
+    #manaDrivePedals button[data-key="Space"], #manaDrivePedals button[data-key="KeyR"] { min-height: 44px; }
+    #manaTouchUse[hidden] { display: none; }
+    #manaTouchUse {
+      position: absolute; left: 50%; transform: translateX(-50%); bottom: max(190px, calc(env(safe-area-inset-bottom) + 150px));
+      min-width: 140px !important; min-height: 56px !important; font-size: 18px !important;
+      border-color: rgba(255, 190, 70, 0.85) !important;
+    }
     #manaAim {
       position: absolute; right: max(20px, env(safe-area-inset-right)); width: 128px; height: 128px;
       border-radius: 50% !important; border-color: rgba(255, 150, 120, 0.6) !important;
@@ -459,6 +479,14 @@
       <button data-key="KeyE">Weapon</button><button data-key="KeyT">Turret</button>
       <button data-key="Enter">Launch</button>
     </div>
+    <div id="manaDrive">
+      <div id="manaDriveSteer"><button data-key="KeyA" aria-label="Steer left">&#9664;</button><button data-key="KeyD" aria-label="Steer right">&#9654;</button></div>
+      <div id="manaDrivePedals">
+        <button data-key="KeyR">Reset</button><button data-key="Space">Handbrake</button>
+        <button data-key="KeyS">Brake</button><button data-key="KeyW">Gas</button>
+      </div>
+    </div>
+    <button id="manaTouchUse" hidden></button>
     <div id="manaTouchTop"><button id="manaTouchCamera">Camera</button><button id="manaTouchMenu">Menu</button></div>
   </div>
   <div id="manaRotate" hidden>Turn your phone sideways to play</div>

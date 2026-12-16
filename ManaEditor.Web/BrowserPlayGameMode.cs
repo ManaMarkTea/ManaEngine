@@ -33,8 +33,22 @@ namespace ManaEditor.Web
             Mana.Code.GameModes.ManaTouchControls.Swipe => "swipe",
             Mana.Code.GameModes.ManaTouchControls.Pointer => "pointer",
             Mana.Code.GameModes.ManaTouchControls.TwinStick => "twin",
+            Mana.Code.GameModes.ManaTouchControls.Drive => "drive",
             _ => "stick"
         };
+
+        /// <summary>The modes' context button as "label|key code", or empty for none.</summary>
+        public string TouchActionText
+        {
+            get
+            {
+                if (_gameModes.TouchAction is not { } action)
+                {
+                    return "";
+                }
+                return $"{action.Label}|{action.KeyCode}";
+            }
+        }
 
         public bool PrefersLandscape => _gameModes.UiDesignSize != null;
 
@@ -62,6 +76,11 @@ namespace ManaEditor.Web
         /// <summary>Back to the start of the level, as R does.</summary>
         public void Restart()
         {
+            // The level's modes first, as desktop play does: a rally resets to its last gate rather than the Player Start.
+            if (_gameModes.Restart())
+            {
+                return;
+            }
             if (_player != null)
             {
                 Context.World.GameState.Restart(Context.World, _spawnPosition, _spawnYaw);

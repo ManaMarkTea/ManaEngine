@@ -3,6 +3,8 @@
 //   swipe   nothing on screen; a swipe taps that arrow key, a tap is a click -- a runner
 //   pointer nothing on screen; a finger is the mouse, a pinch the wheel -- menus and boards
 //   twin    a stick to move, a stick that aims and fires, and the mode's own buttons -- a twin-stick shooter
+//   drive   steer left/right under the left thumb, Gas, Brake, Handbrake and Reset under the right -- a car
+// Over any of them, a mode may put up one labelled button for a key ("Get in" for E), shown while it asks.
 // Pointer capture keeps independent fingers on movement, look and action buttons.
 const SWIPE_DISTANCE = 26;
 const PINCH_PIXELS_PER_NOTCH = 40;
@@ -197,14 +199,16 @@ export function installTouchControls(graphics, openMenu, game) {
             }
             event.preventDefault();
             element.setPointerCapture(event.pointerId);
-            pointers.set(event.pointerId, {element, kind, code, x:event.clientX, y:event.clientY, since:performance.now()});
+            // Read at the press: the context button's key changes with the game.
+            const pressed = element.dataset.key || code;
+            pointers.set(event.pointerId, {element, kind, code: pressed, x:event.clientX, y:event.clientY, since:performance.now()});
             if (kind === 'move') updateMove(event);
             else if (kind === 'aim') updateAim(event);
             else if (kind === 'look') {
                 const rect = canvas.getBoundingClientRect();
                 graphics.OnMouseMove(event.clientX - rect.left, event.clientY - rect.top);
                 graphics.OnMouseDown(2);
-            } else key(code, true);
+            } else key(pressed, true);
         });
         element.addEventListener('pointermove', event => {
             const pointer = pointers.get(event.pointerId);
@@ -225,9 +229,11 @@ export function installTouchControls(graphics, openMenu, game) {
     bind(document.getElementById('manaTouchJump'), 'key', 'Space');
     bind(document.getElementById('manaTouchRun'), 'key', 'ShiftLeft');
     bind(document.getElementById('manaTouchCamera'), 'key', 'KeyC');
-    for (const button of document.querySelectorAll('#manaTwinButtons button')) {
+    for (const button of document.querySelectorAll('#manaTwinButtons button, #manaDrive button')) {
         bind(button, 'key', button.dataset.key);
     }
+    const use = document.getElementById('manaTouchUse');
+    bind(use, 'key', '');
     document.getElementById('manaTouchMenu').addEventListener('click', () => {
         reset();
         // A mode with a pause of its own has its own way out; Escape is how it is asked.
@@ -249,6 +255,15 @@ export function installTouchControls(graphics, openMenu, game) {
             scheme = wanted;
         }
         root.dataset.scheme = scheme;
+        const [label, code] = (game?.TouchAction?.() ?? '').split('|');
+        if (!code) {
+            if (!use.hidden) { for (const [id, p] of [...pointers]) { if (p.element === use) release(id); } }
+            use.hidden = true;
+        } else {
+            use.hidden = false;
+            use.textContent = label;
+            use.dataset.key = code;
+        }
         rotate.hidden = !(game?.PrefersLandscape() && innerHeight > innerWidth);
     };
     return () => {

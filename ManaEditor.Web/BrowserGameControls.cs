@@ -21,9 +21,13 @@ namespace ManaEditor.Web
         [JSExport]
         internal static bool ModeHandlesEscape() => BrowserPlayGameMode.Current?.ModeHandlesEscape == true;
 
-        /// <summary>The on-screen controls the level's modes want now: stick, swipe, pointer or twin.</summary>
+        /// <summary>The on-screen controls the level's modes want now: stick, swipe, pointer, twin or drive.</summary>
         [JSExport]
         internal static string TouchControls() => BrowserPlayGameMode.Current?.TouchControlsName ?? "stick";
+
+        /// <summary>The context button the modes want now, as "label|key code"; empty for none.</summary>
+        [JSExport]
+        internal static string TouchAction() => BrowserPlayGameMode.Current?.TouchActionText ?? "";
 
         /// <summary>The layout only fits on its side, so a phone held upright should be asked to turn.</summary>
         [JSExport]
