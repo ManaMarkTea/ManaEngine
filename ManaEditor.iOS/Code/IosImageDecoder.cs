@@ -14,6 +14,21 @@ public static class IosImageDecoder
 
     private static ManaImage? Decode(byte[] bytes)
     {
+        var step = "reading";
+        try
+        {
+            return Decode(bytes, ref step);
+        }
+        catch (Exception ex)
+        {
+            // Says where, and leaves the picture to the managed decoder rather than ending the game.
+            AppDelegate.Trace($"Image decode failed while {step} ({bytes.Length} bytes): {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static ManaImage? Decode(byte[] bytes, ref string step)
+    {
         using var data = NSData.FromArray(bytes);
         using var source = CGImageSource.FromData(data);
         using var image = source?.CreateImage(0, new CGImageOptions());
@@ -24,7 +39,9 @@ public static class IosImageDecoder
 
         var width = (int)image.Width;
         var height = (int)image.Height;
+        step = $"allocating {width} x {height}";
         var pixels = new byte[width * height * 4];
+        step = $"drawing {width} x {height}";
         using (var colorSpace = CGColorSpace.CreateSrgb())
         using (var context = new CGBitmapContext(pixels, width, height, 8, width * 4, colorSpace, CGImageAlphaInfo.PremultipliedLast))
         {
@@ -32,6 +49,7 @@ public static class IosImageDecoder
             context.DrawImage(new CGRect(0, 0, width, height), image);
         }
 
+        step = "unpremultiplying";
         // CoreGraphics draws premultiplied; ManaImage is straight alpha.
         for (var i = 0; i < pixels.Length; i += 4)
         {
