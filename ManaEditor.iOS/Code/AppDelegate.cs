@@ -28,11 +28,43 @@ public sealed class AppDelegate : UIApplicationDelegate
     [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
     private static extern nuint os_proc_available_memory();
 
-    public static string MemoryReport()
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+    private static extern uint mach_task_self();
+
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+    private static extern unsafe int task_info(uint task, int flavor, ulong* info, ref uint count);
+
+    public static unsafe string MemoryReport()
     {
         var info = GC.GetGCMemoryInfo();
-        return $"heap {info.HeapSizeBytes / 1048576} MB, committed {info.TotalCommittedBytes / 1048576} MB, "
-            + $"left to the app {(ulong)os_proc_available_memory() / 1048576} MB, process {Environment.WorkingSet / 1048576} MB";
+        var report = $"heap {info.HeapSizeBytes / 1048576} MB, committed {info.TotalCommittedBytes / 1048576} MB, "
+            + $"left to the app {(ulong)os_proc_available_memory() / 1048576} MB";
+        // TASK_VM_INFO (22): virtual size, footprint and the address range the app may map in.
+        var vm = stackalloc ulong[64];
+        uint count = 128;
+        if (task_info(mach_task_self(), 22, vm, ref count) == 0)
+        {
+            report += $", virtual {vm[0] / 1048576} MB, regions {(uint)vm[1]}, footprint {vm[18] / 1048576} MB, address range {(vm[20] - vm[19]) / 1048576} MB";
+        }
+        return report;
+    }
+
+    // Whether the system will still map memory at all, when the GC says it is out.
+    public static unsafe string NativeProbe()
+    {
+        var result = "";
+        foreach (var megabytes in new[] { 4, 64, 512 })
+        {
+            var block = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)megabytes * 1048576);
+            var outcome = "ok";
+            if (block == null)
+            {
+                outcome = "failed";
+            }
+            result += $" native {megabytes} MB {outcome};";
+            System.Runtime.InteropServices.NativeMemory.Free(block);
+        }
+        return result;
     }
 
     public override void WillTerminate(UIApplication application) => Trace("WillTerminate");
