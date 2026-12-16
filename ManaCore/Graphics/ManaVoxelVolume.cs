@@ -126,6 +126,31 @@ namespace ManaCore.Graphics
             Touch(chunk);
         }
 
+        /// <summary>Sets many chunks from <paramref name="density"/> at once, across the machine's cores (it must be safe to call from several threads).</summary>
+        public void FillChunks(IReadOnlyCollection<(int X, int Y, int Z)> chunks, Func<Vector3, float> density)
+        {
+            var list = chunks.ToArray();
+            var arrays = list.Select(GetOrAdd).ToArray();
+            Parallel.For(0, list.Length, i =>
+            {
+                var samples = arrays[i];
+                for (var z = 0; z < ChunkCells; z++)
+                {
+                    for (var y = 0; y < ChunkCells; y++)
+                    {
+                        for (var x = 0; x < ChunkCells; x++)
+                        {
+                            samples[Index(x, y, z)] = density(SamplePoint(list[i], x, y, z));
+                        }
+                    }
+                }
+            });
+            foreach (var chunk in list)
+            {
+                Touch(chunk);
+            }
+        }
+
         /// <summary>Adds rock where <paramref name="shape"/> is positive (a signed distance, positive inside).</summary>
         public void Add(Vector3 min, Vector3 max, Func<Vector3, float> shape) => Apply(min, max, (d, s) => MathF.Max(d, s), shape);
 
