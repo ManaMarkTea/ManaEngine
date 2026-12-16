@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
-# Builds an iOS app -- ManaLidar, or APP=ManaEditor.iOS -- and installs + launches it on the connected iPhone or iPad
+# Builds an iOS app -- ManaLidar, APP=ManaEditor.iOS, or APP=ManaGames.iOS with GAMES=<games repo> -- and installs + launches it on the connected iPhone or iPad
 # (Mac only). Usage: Tools/ManaLidar/deploy-ios.sh [Debug|Release]    DEVICE=<udid or name> picks one when several are paired.
 # Installs with devicectl: `dotnet build -t:Run` hangs in mlaunch's install step here.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 config="${1:-Debug}"
 app_project="${APP:-ManaLidar}"
+# Where the project and its build output live: this repo, or the games repo for its app.
+repo="$(pwd)"
 case "$app_project" in
   ManaLidar) bundle_id="com.manarenderer.manalidar" ;;
   ManaEditor.iOS) bundle_id="com.manarenderer.manavoxel" ;;
-  *) echo "Unknown app $app_project (ManaLidar or ManaEditor.iOS)." >&2; exit 1 ;;
+  ManaGames.iOS) bundle_id="com.mana.games"; repo="${GAMES:?GAMES=<games repo> is needed for ManaGames.iOS}" ;;
+  *) echo "Unknown app $app_project (ManaLidar, ManaEditor.iOS or ManaGames.iOS)." >&2; exit 1 ;;
 esac
+# A .NET installed for this user (~/.dotnet) wins over the system one, which may be older than the projects need.
+if [ -x "$HOME/.dotnet/dotnet" ]; then
+  export DOTNET_ROOT="$HOME/.dotnet" PATH="$HOME/.dotnet:$PATH"
+fi
 
 device="${DEVICE:-}"
 if [ -z "$device" ]; then
@@ -41,12 +48,12 @@ dotnet build-server shutdown >/dev/null 2>&1 || true
 # The iOS SDK's incremental AOT can keep stale code, and Mono aborts at launch on the mismatch: a changed assembly
 # changes what the trimmer keeps of .NET itself, so even the framework's cached code goes stale. Compiled fresh
 # each build until the cache can be kept safely.
-rm -rf "Artifacts/Obj/$app_project/$config/net11.0-ios/ios-arm64/nativelibraries"
+rm -rf "$repo/Artifacts/Obj/$app_project/$config/net11.0-ios/ios-arm64/nativelibraries"
 # A fresh bundle: the build adds files to an existing .app but never takes away one no longer in it (old section
 # prefabs lingered on the phone and the runner laid them).
-rm -rf "Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app
-dotnet build "$app_project" -c "$config" --nologo -v:q -nodeReuse:false
-app="$(ls -d "Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app | head -1)"
+rm -rf "$repo/Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app
+dotnet build "$repo/$app_project" -c "$config" --nologo -v:q -nodeReuse:false
+app="$(ls -d "$repo/Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app | head -1)"
 xcrun devicectl device install app --device "$device" "$app"
 if [ -n "${CONSOLE:-}" ]; then
   # The app's own output (Console.WriteLine, crashes) for CONSOLE seconds, then the app is left running.

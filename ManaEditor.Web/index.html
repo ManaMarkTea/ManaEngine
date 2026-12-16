@@ -282,48 +282,62 @@
       user-select: none; -webkit-user-select: none;
     }
     #manaTouch button, #manaLook { pointer-events: auto; touch-action: none; }
-    /* What each scheme puts up; touch-controls.js has the list. Menu is always there. */
-    #manaTouch #manaMove, #manaTouch #manaLook, #manaTouch #manaAim, #manaTouch #manaTouchActions, #manaTouch #manaTwinButtons, #manaTouch #manaTouchCamera { display: none; }
-    #manaTouch[data-scheme="stick"] #manaMove, #manaTouch[data-scheme="stick"] #manaTouchCamera { display: block; }
-    #manaTouch[data-scheme="stick"] #manaLook { display: grid; }
-    #manaTouch[data-scheme="stick"] #manaTouchActions { display: flex; }
-    #manaTouch[data-scheme="twin"] #manaMove, #manaTouch[data-scheme="twin"] #manaAim { display: block; bottom: 104px; }
-    #manaTouch[data-scheme="twin"] #manaTwinButtons { display: grid; }
-    #manaTouch #manaDrive { display: none; }
-    #manaTouch[data-scheme="drive"] #manaDrive { display: block; }
+    /* A gamepad: the left stick, an A/B/X/Y diamond on the right, RT/LT where a scheme uses them; letters, never
+       words. What each button presses per scheme is touch-controls.js's PAD table. The pad has a bar of its own under
+       the game (body[data-pad]): the canvas, and the HUD drawn in it, end above it, so nothing is played under a thumb. */
+    body.mana-touch-play[data-pad] { --mana-pad-bar: calc(140px + env(safe-area-inset-bottom)); --mana-pad-base: env(safe-area-inset-bottom); }
+    body.mana-touch-play[data-pad] #manaCanvas { height: calc(100% - var(--mana-pad-bar)); }
+    body.mana-touch-play[data-pad] #manaTouch::before {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--mana-pad-bar);
+      background: linear-gradient(#15171E, #0B0C10); border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    #manaTouch #manaMove, #manaTouch #manaLook, #manaTouch #manaAim, #manaTouch #manaPad, #manaTouch #manaDriveSteer,
+    #manaTouch #manaShoulders { display: none; }
+    #manaTouch[data-scheme="stick"] #manaMove, #manaTouch[data-scheme="stick"] #manaLook { display: block; }
+    #manaTouch[data-scheme="stick"] #manaPad, #manaTouch[data-scheme="drive"] #manaPad, #manaTouch[data-scheme="twin"] #manaPad { display: block; }
+    #manaTouch[data-scheme="twin"] #manaMove, #manaTouch[data-scheme="twin"] #manaAim { display: block; }
+    #manaTouch[data-scheme="drive"] #manaDriveSteer, #manaTouch[data-scheme="drive"] #manaShoulders,
+    #manaTouch[data-scheme="twin"] #manaShoulders { display: flex; }
+    #manaTouch #manaPad button[hidden], #manaTouch #manaShoulders button[hidden] { display: none; }
+    #manaPad {
+      position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(var(--mana-pad-base, 0px) + 4px);
+      width: 132px; height: 132px;
+    }
+    #manaTouch[data-scheme="twin"] #manaPad { right: calc(max(18px, env(safe-area-inset-right)) + 124px); transform: scale(0.85); transform-origin: bottom right; }
+    #manaTouch #manaPad button {
+      position: absolute; width: 50px; height: 50px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%;
+      font: 800 21px system-ui, sans-serif; border-width: 2.5px;
+    }
+    #manaPad .pad-a { left: 41px; bottom: 0; color: #7EE08A; border-color: rgba(110, 220, 120, 0.85) !important; }
+    #manaPad .pad-b { right: 0; top: 41px; color: #FF8A7A; border-color: rgba(255, 110, 95, 0.85) !important; }
+    #manaPad .pad-x { left: 0; top: 41px; color: #78B4FF; border-color: rgba(100, 160, 255, 0.85) !important; }
+    #manaPad .pad-y { left: 41px; top: 0; color: #FFD866; border-color: rgba(255, 210, 80, 0.85) !important; }
+    /* The context button, while a mode offers one ("Get in"): it pulses so it is found without a word. */
+    #manaPad .pad-x.pad-offer { animation: manaPadOffer 1.1s ease-in-out infinite; }
+    @keyframes manaPadOffer { 50% { box-shadow: 0 0 18px 4px rgba(100, 160, 255, 0.7); } }
+    #manaShoulders {
+      position: absolute; right: calc(max(18px, env(safe-area-inset-right)) + 146px); bottom: calc(var(--mana-pad-base, 0px) + 26px);
+      gap: 10px; flex-direction: row-reverse;
+    }
+    #manaTouch[data-scheme="twin"] #manaShoulders { right: calc(max(18px, env(safe-area-inset-right)) + 250px); }
+    #manaTouch #manaShoulders button { width: 68px; min-height: 84px; padding: 0; border-radius: 14px 14px 24px 24px; font: 800 18px system-ui, sans-serif; }
     #manaDriveSteer {
-      position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: max(40px, env(safe-area-inset-bottom));
-      display: flex; gap: 14px;
+      position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: calc(var(--mana-pad-base, 0px) + 26px);
+      gap: 14px;
     }
-    #manaDriveSteer button { width: 92px; height: 92px; border-radius: 50% !important; font-size: 30px !important; }
-    #manaDrivePedals {
-      position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(40px, env(safe-area-inset-bottom));
-      display: grid; grid-template-columns: auto auto; gap: 12px; align-items: end;
-    }
-    #manaDrivePedals button[data-key="KeyW"] { width: 96px; height: 130px; border-radius: 22px !important; border-color: rgba(120, 230, 140, 0.7) !important; }
-    #manaDrivePedals button[data-key="KeyS"] { width: 96px; height: 96px; border-radius: 22px !important; border-color: rgba(255, 130, 110, 0.7) !important; }
-    #manaDrivePedals button[data-key="Space"], #manaDrivePedals button[data-key="KeyR"] { min-height: 44px; }
-    #manaTouchUse[hidden] { display: none; }
-    #manaTouchUse {
-      position: absolute; left: 50%; transform: translateX(-50%); bottom: max(190px, calc(env(safe-area-inset-bottom) + 150px));
-      min-width: 140px !important; min-height: 56px !important; font-size: 18px !important;
-      border-color: rgba(255, 190, 70, 0.85) !important;
-    }
+    #manaTouch #manaDriveSteer button { width: 88px; height: 88px; border-radius: 50%; font-size: 30px; }
     #manaAim {
-      position: absolute; right: max(20px, env(safe-area-inset-right)); width: 128px; height: 128px;
+      position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(var(--mana-pad-base, 0px) + 14px); width: 112px; height: 112px;
       border-radius: 50% !important; border-color: rgba(255, 150, 120, 0.6) !important;
     }
     #manaAimKnob {
-      position: absolute; width: 44px; height: 44px; top: 41px; left: 41px;
+      position: absolute; width: 44px; height: 44px; top: 33px; left: 33px;
       border-radius: 50%; background: rgba(255, 150, 120, 0.45); pointer-events: none;
     }
-    #manaTwinButtons {
-      position: absolute; right: calc(max(20px, env(safe-area-inset-right)) + 140px); bottom: 104px;
-      grid-template-columns: repeat(2, auto); gap: 6px;
-    }
-    #manaTwinButtons button { min-height: 40px; min-width: 62px; }
     /* Games with their own panels in the top right corner keep Menu clear of them, and a phone has no room for the build stamp. */
-    #manaTouch:not([data-scheme="stick"]) #manaTouchTop { right: auto; left: max(12px, env(safe-area-inset-left)); top: 90px; }
+    #manaTouch:not([data-scheme="stick"]):not([data-scheme="drive"]) #manaTouchTop { right: auto; left: max(12px, env(safe-area-inset-left)); top: 90px; }
+    /* With the pad's bar up, Menu sits in its middle, as Start does on a pad. */
+    body[data-pad] #manaTouch #manaTouchTop { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--mana-pad-base, 0px) + 46px); }
     .mana-touch-play #manaEngineVersion, .mana-touch-play #manaGpuInfo { display: none !important; }
     #manaRotate[hidden] { display: none; }
     #manaRotate {
@@ -337,22 +351,17 @@
     }
     #manaMove {
       position: absolute; left: max(20px, env(safe-area-inset-left));
-      bottom: max(56px, env(safe-area-inset-bottom)); width: 128px; height: 128px;
+      bottom: calc(var(--mana-pad-base, 0px) + 14px); width: 112px; height: 112px;
       border-radius: 50% !important;
     }
     #manaMoveKnob {
-      position: absolute; width: 44px; height: 44px; top: 41px; left: 41px;
+      position: absolute; width: 44px; height: 44px; top: 33px; left: 33px;
       border-radius: 50%; background: rgba(220, 225, 235, 0.4); pointer-events: none;
     }
     #manaLook {
-      position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: 132px;
-      width: 128px; height: 104px; display: grid; place-items: center;
-      color: #DFE1E5; font-size: 12px; border-radius: 50%;
+      position: absolute; right: calc(max(18px, env(safe-area-inset-right)) + 150px); bottom: calc(var(--mana-pad-base, 0px) + 22px);
+      width: 96px; height: 96px; border-radius: 50%;
       background: rgba(25, 28, 36, 0.35); border: 1px dashed rgba(255, 255, 255, 0.35);
-    }
-    #manaTouchActions {
-      position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: 56px;
-      display: flex; gap: 10px;
     }
     #manaTouchTop {
       position: absolute; top: max(52px, env(safe-area-inset-top));
@@ -366,9 +375,6 @@
       user-select: none;
     }
     body.mana-touch-play { overscroll-behavior: none; }
-    @media (max-height: 400px) {
-      #manaLook { bottom: 110px; height: 76px; width: 112px; }
-    }
 
     /* ---- Pause menu: Escape while playing ------------------------------------------------------------ */
     #manaMenu {
@@ -471,23 +477,15 @@
   </div>
   <div id="manaTouch" hidden aria-label="Touch game controls">
     <button id="manaMove" aria-label="Move: drag in the direction you want to walk"><span id="manaMoveKnob"></span></button>
-    <div id="manaLook" aria-label="Drag to look around">Drag to look</div>
-    <div id="manaTouchActions"><button id="manaTouchRun">Run</button><button id="manaTouchJump">Jump</button></div>
+    <div id="manaLook" aria-label="Drag to look around"></div>
     <button id="manaAim" aria-label="Aim and fire: drag in the direction you want to shoot"><span id="manaAimKnob"></span></button>
-    <div id="manaTwinButtons">
-      <button data-key="ShiftLeft">Boost</button><button data-key="Space">Lock</button>
-      <button data-key="KeyE">Weapon</button><button data-key="KeyT">Turret</button>
-      <button data-key="Enter">Launch</button>
+    <div id="manaDriveSteer"><button data-key="KeyA" aria-label="Steer left">&#9664;</button><button data-key="KeyD" aria-label="Steer right">&#9654;</button></div>
+    <div id="manaShoulders"><button data-pad="rt">RT</button><button data-pad="lt">LT</button></div>
+    <div id="manaPad">
+      <button class="pad-y" data-pad="y">Y</button><button class="pad-x" data-pad="x">X</button>
+      <button class="pad-b" data-pad="b">B</button><button class="pad-a" data-pad="a">A</button>
     </div>
-    <div id="manaDrive">
-      <div id="manaDriveSteer"><button data-key="KeyA" aria-label="Steer left">&#9664;</button><button data-key="KeyD" aria-label="Steer right">&#9654;</button></div>
-      <div id="manaDrivePedals">
-        <button data-key="KeyR">Reset</button><button data-key="Space">Handbrake</button>
-        <button data-key="KeyS">Brake</button><button data-key="KeyW">Gas</button>
-      </div>
-    </div>
-    <button id="manaTouchUse" hidden></button>
-    <div id="manaTouchTop"><button id="manaTouchCamera">Camera</button><button id="manaTouchMenu">Menu</button></div>
+    <div id="manaTouchTop"><button id="manaTouchMenu" aria-label="Menu">&#9776;</button></div>
   </div>
   <div id="manaRotate" hidden>Turn your phone sideways to play</div>
 

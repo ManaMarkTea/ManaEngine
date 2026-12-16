@@ -1,6 +1,8 @@
 """Lists the files the mobile game carries: the engine's boot set (as the web build's) plus everything the bundled
 levels and the prefabs they place refer to -- model packs, models, sounds, pictures. One repo-relative path a line,
-"source|bundled path". Run from anywhere: python Tools/Mobile/game_assets.py [--sizes]"""
+"source|bundled path". Run from anywhere: python Tools/Mobile/game_assets.py [--sizes] [--games <games repo>]
+--games bundles another repo's Games/<Name>/Content whole (the games read their own files by path from code) beside
+Content, where the engine mounts them, and scans its game code for the packs and sounds it names."""
 import json, os, re, sys
 from pathlib import Path
 
@@ -37,8 +39,15 @@ def find_pack(name):
     return f"Assets/{name}", None
 
 
+def games_repo():
+    if "--games" in sys.argv:
+        return Path(sys.argv[sys.argv.index("--games") + 1]).resolve()
+    return None
+
+
 def main():
     files = {}
+    games = games_repo()
     for asset in BOOT:
         files[asset] = find(asset)
     for shader in sorted((ROOT / "ManaGraphics/Assets/Shaders/WebGpu").rglob("*.wgsl")):
@@ -46,12 +55,22 @@ def main():
     # Content/ and each game's own (Games/<Name>/Content, its content mount), bundled where they sit in the repo.
     folders = [ROOT / "Content"] + sorted(p for p in (ROOT / "Games").glob("*/Content") if p.is_dir())
     content = [p for folder in folders for p in sorted(folder.rglob("*")) if p.suffix in CONTENT_KINDS and "Tests" not in p.parts]
+    scanned = []
+    if games:
+        for folder in sorted(p for p in (games / "Games").glob("*/Content") if p.is_dir()):
+            for item in sorted(folder.rglob("*")):
+                if item.is_file() and "Tests" not in item.relative_to(folder).parts:
+                    files[item.relative_to(games).as_posix()] = item
+                    if item.suffix in CONTENT_KINDS:
+                        scanned.append(item)
+        scanned += sorted((games / "Games").glob("*/Code/**/*.cs"))
     # The start screen's level pictures.
     for folder in folders:
         for picture in sorted((folder / "Levels/Pictures").glob("*.jpg")):
             files[picture.relative_to(ROOT).as_posix()] = picture
-    for document in content:
-        files[document.relative_to(ROOT).as_posix()] = document
+    for document in content + scanned:
+        if document.is_relative_to(ROOT):
+            files[document.relative_to(ROOT).as_posix()] = document
         text = document.read_text(encoding="utf-8-sig")
         for pack, path, listed in REFERENCE.findall(text):
             if pack:

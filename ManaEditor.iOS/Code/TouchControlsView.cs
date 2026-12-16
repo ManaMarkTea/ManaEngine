@@ -8,11 +8,13 @@ using Silk.NET.Input;
 namespace ManaEditor.iOS;
 
 /// <summary>
-/// On-screen controls over the game, in two schemes the level's modes choose (<see cref="ManaTouchControls"/>):
+/// On-screen controls over the game, drawn as a gamepad (letters, never words), in the scheme the level's modes choose
+/// (<see cref="ManaTouchControls"/>):
 /// <list type="bullet">
 /// <item>Stick: along the bottom, on the bar the game's UI draws for them (<see cref="BarHeight"/>), a thumbstick
-/// wherever a thumb lands on its left that holds W/A/S/D and a row of coloured buttons on its right that light up and
-/// tick under the thumb; over the game, a drag holds the right mouse button to look round.</item>
+/// wherever a thumb lands on its left that holds W/A/S/D and an A/B/X/Y diamond on its right (A jump, B run, Y camera,
+/// X the mode's context key or the bow); over the game, a drag holds the right mouse button to look round.</item>
+/// <item>Drive: the same, with RT gas and LT brake beside the diamond, A the handbrake and Y reset.</item>
 /// <item>Swipe (the runner): nothing on screen; a swipe left, right, up or down taps that arrow key.</item>
 /// </list>
 /// In both, a finger that barely moves is a tap that clicks (the HUD's buttons), and while a menu is up a drag scrolls.
@@ -44,7 +46,10 @@ public sealed class TouchControlsView : UIView
     /// <summary>Which controls the level's modes want: the stick and buttons, or swipes.</summary>
     public Func<ManaTouchControls> Scheme { get; set; } = () => ManaTouchControls.Stick;
 
-    /// <summary>The player has a bow: the Shoot button shows.</summary>
+    /// <summary>The key a mode offers on its context button now (X), or null.</summary>
+    public Func<ManaTouchAction?> Action { get; set; } = () => null;
+
+    /// <summary>The player has a bow: X shoots, when no mode offers it another key.</summary>
     public Func<bool> ShowsShoot { get; set; } = () => false;
 
     /// <summary>A side-on level: the camera is fixed, so the Cam button (which orbits it) is hidden.</summary>
@@ -71,15 +76,16 @@ public sealed class TouchControlsView : UIView
         public CGPoint Last;
     }
 
-    /// <summary>A round button with a colour of its own that brightens and sinks while held.</summary>
+    /// <summary>A gamepad button with a colour of its own that fills and sinks while held; its key follows the scheme.</summary>
     private sealed class TouchButton
     {
-        public required Key Key { get; init; }
+        public required string Name { get; init; }
+        public Key? Key;
         public required UIView View { get; init; }
         public required UIColor Color { get; init; }
         public int Holds;
         /// <summary>A tap turns it on and the next off (Run), rather than holding it only while pressed.</summary>
-        public bool Toggle { get; init; }
+        public bool Toggle;
         public bool Latched;
     }
 
@@ -95,12 +101,12 @@ public sealed class TouchControlsView : UIView
         Layer.AddSublayer(_stickKnob);
         _buttons = new[]
         {
-            MakeButton("⬆︎\nJump", Key.Space, UIColor.FromRGB(0.22f, 0.78f, 0.45f)),
-            // A toggle: holding it down with a thumb that also wants Jump was the hard part of running.
-            MakeButton("»\nRun", Key.ShiftLeft, UIColor.FromRGB(0.24f, 0.55f, 1.0f), toggle: true),
-            MakeButton("◎\nCam", Key.C, UIColor.FromRGB(0.62f, 0.38f, 0.95f)),
-            // The Bow's fire key: hold to draw, let go to loose (stick up aims high, as W does).
-            MakeButton("🏹\nShoot", Key.F, UIColor.FromRGB(0.95f, 0.55f, 0.18f)),
+            MakeButton("A", UIColor.FromRGB(0.35f, 0.85f, 0.42f)),
+            MakeButton("B", UIColor.FromRGB(1.0f, 0.38f, 0.33f)),
+            MakeButton("X", UIColor.FromRGB(0.35f, 0.6f, 1.0f)),
+            MakeButton("Y", UIColor.FromRGB(1.0f, 0.82f, 0.3f)),
+            MakeButton("RT", UIColor.FromWhiteAlpha(0.85f, 1)),
+            MakeButton("LT", UIColor.FromWhiteAlpha(0.85f, 1)),
         };
         foreach (var button in _buttons)
         {
@@ -117,21 +123,31 @@ public sealed class TouchControlsView : UIView
         CATransaction.DisableActions = true;
         _stickHome.Position = new CGPoint(insets.Left + 28 + StickRadius, middle);
         CATransaction.Commit();
-        // In a row across the bar's right: Jump biggest under the thumb, the rest leftwards from it.
-        var x = Bounds.Width - insets.Right - 20 - 88;
-        Place(_buttons[0].View, x, middle - 44, 88);
-        foreach (var button in _buttons.Skip(1).Where(b => !b.View.Hidden))
-        {
-            x -= 14 + 66;
-            Place(button.View, x, middle - 33, 66);
-        }
+        // The diamond at the bar's right, as on a pad: A at the bottom under the thumb, Y at the top, X left, B right.
+        const float size = 48;
+        const float step = 40;
+        var centre = Bounds.Width - insets.Right - 22 - size / 2 - step;
+        Place(_buttons[0].View, centre, middle + step, size, size);
+        Place(_buttons[1].View, centre + step, middle, size, size);
+        Place(_buttons[2].View, centre - step, middle, size, size);
+        Place(_buttons[3].View, centre, middle - step, size, size);
+        // The triggers left of the diamond, RT nearer the thumb.
+        Place(_buttons[4].View, centre - step - size / 2 - 52, middle, 68, 84);
+        Place(_buttons[5].View, centre - step - size / 2 - 132, middle, 68, 84);
     }
 
-    private static void Place(UIView view, nfloat x, nfloat y, nfloat size)
+    private static void Place(UIView view, nfloat x, nfloat y, nfloat width, nfloat height)
     {
         view.Transform = CGAffineTransform.MakeIdentity();
-        view.Frame = new CGRect(x, y, size, size);
-        view.Layer.CornerRadius = size / 2;
+        view.Frame = new CGRect(x - width / 2, y - height / 2, width, height);
+        if (width == height)
+        {
+            view.Layer.CornerRadius = width / 2;
+        }
+        else
+        {
+            view.Layer.CornerRadius = 16;
+        }
     }
 
     private bool Swiping => Scheme() == ManaTouchControls.Swipe;
@@ -301,12 +317,16 @@ public sealed class TouchControlsView : UIView
     /// <summary>Holds a button's key, and shows it: brighter, a little sunk, a tick under the thumb.</summary>
     private void Press(TouchButton button, bool down)
     {
+        if (button.Key is not { } key)
+        {
+            return;
+        }
         if (button.Toggle)
         {
             if (down)
             {
                 button.Latched = !button.Latched;
-                _input.Keyboard.Set(button.Key, button.Latched);
+                _input.Keyboard.Set(key, button.Latched);
                 ManaRumble.Play(ManaRumbleStrength.Tap);
             }
             // Lit while on; sunk only under the thumb.
@@ -315,7 +335,7 @@ public sealed class TouchControlsView : UIView
         }
         button.Holds = Math.Max(0, button.Holds + (down ? 1 : -1));
         var held = button.Holds > 0;
-        _input.Keyboard.Set(button.Key, held);
+        _input.Keyboard.Set(key, held);
         if (down)
         {
             ManaRumble.Play(ManaRumbleStrength.Tap);
@@ -328,8 +348,9 @@ public sealed class TouchControlsView : UIView
         UIView.Animate(sunk ? 0.06 : 0.14, () =>
         {
             button.View.Transform = sunk ? CGAffineTransform.MakeScale(0.88f, 0.88f) : CGAffineTransform.MakeIdentity();
-            button.View.BackgroundColor = lit ? Brighter(button.Color) : button.Color.ColorWithAlpha(0.82f);
-            button.View.Layer.BorderColor = UIColor.FromWhiteAlpha(1, lit ? 1.0f : 0.75f).CGColor;
+            // Dark with a coloured ring and letter, as pad buttons are; filled with its colour while held or on.
+            button.View.BackgroundColor = lit ? button.Color.ColorWithAlpha(0.9f) : UIColor.FromRGBA(0.1f, 0.11f, 0.14f, 0.72f);
+            button.View.Layer.BorderColor = (lit ? UIColor.White : button.Color).CGColor;
             button.View.Layer.BorderWidth = lit && button.Toggle ? 4.0f : 2.5f;
         });
     }
@@ -340,7 +361,10 @@ public sealed class TouchControlsView : UIView
         foreach (var button in _buttons.Where(b => b.Latched))
         {
             button.Latched = false;
-            _input.Keyboard.Set(button.Key, false);
+            if (button.Key is { } key)
+            {
+                _input.Keyboard.Set(key, false);
+            }
             Show(button, false, false);
         }
     }
@@ -350,10 +374,19 @@ public sealed class TouchControlsView : UIView
     {
         var game = GameControls();
         var buttons = game && !Swiping;
+        var driving = Scheme() == ManaTouchControls.Drive;
         var shown = string.Empty;
         foreach (var button in _buttons)
         {
-            button.View.Hidden = !buttons || (button.Key == Key.F && !ShowsShoot()) || (button.Key == Key.C && SideOn());
+            var key = KeyFor(button.Name, driving);
+            if (key != button.Key)
+            {
+                // Its key changed under a thumb (the context key came or went): let the old one go first.
+                ReleaseButton(button);
+                button.Key = key;
+                button.Toggle = button.Name == "B" && !driving;
+            }
+            button.View.Hidden = !buttons || key == null;
             shown += button.View.Hidden ? "0" : "1";
         }
         if (shown != _shown)
@@ -370,6 +403,88 @@ public sealed class TouchControlsView : UIView
         {
             Reset();
         }
+    }
+
+    /// <summary>What a pad button presses in this scheme, or null to hide it.</summary>
+    private Key? KeyFor(string name, bool driving)
+    {
+        switch (name)
+        {
+            case "A":
+                return Key.Space;
+            case "B":
+                // Run is a toggle: holding it down with a thumb that also wants Jump was the hard part of running.
+                if (driving)
+                {
+                    return null;
+                }
+                return Key.ShiftLeft;
+            case "X":
+                if (Action() is { } action && ParseKey(action.KeyCode) is { } offered)
+                {
+                    return offered;
+                }
+                // The Bow's fire key: hold to draw, let go to loose (stick up aims high, as W does).
+                if (ShowsShoot() && !driving)
+                {
+                    return Key.F;
+                }
+                return null;
+            case "Y":
+                if (driving)
+                {
+                    return Key.R;
+                }
+                // A side-on level's camera is fixed, so the camera button (which orbits it) is not there.
+                if (SideOn())
+                {
+                    return null;
+                }
+                return Key.C;
+            case "RT":
+                if (driving)
+                {
+                    return Key.W;
+                }
+                return null;
+            case "LT":
+                if (driving)
+                {
+                    return Key.S;
+                }
+                return null;
+        }
+        return null;
+    }
+
+    /// <summary>A browser key code ("KeyE", "Space", "Enter") as the keyboard's key.</summary>
+    private static Key? ParseKey(string code)
+    {
+        var name = code;
+        if (code.StartsWith("Key", StringComparison.Ordinal) && code.Length == 4)
+        {
+            name = code.Substring(3);
+        }
+        if (Enum.TryParse<Key>(name, out var key))
+        {
+            return key;
+        }
+        return null;
+    }
+
+    private void ReleaseButton(TouchButton button)
+    {
+        if (button.Key is { } key && (button.Holds > 0 || button.Latched))
+        {
+            _input.Keyboard.Set(key, false);
+        }
+        button.Holds = 0;
+        button.Latched = false;
+        foreach (var finger in _fingers.Values.Where(f => f.Button == button))
+        {
+            finger.Button = null;
+        }
+        Show(button, false, false);
     }
 
     /// <summary>Everything let go, when the app leaves the foreground with fingers down.</summary>
@@ -415,11 +530,6 @@ public sealed class TouchControlsView : UIView
 
     private static double Distance(CGPoint a, CGPoint b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
-    private static UIColor Brighter(UIColor color)
-    {
-        color.GetRGBA(out var r, out var g, out var b, out _);
-        return UIColor.FromRGBA((nfloat)Math.Min(1.0, r + 0.25), (nfloat)Math.Min(1.0, g + 0.25), (nfloat)Math.Min(1.0, b + 0.25), 1.0f);
-    }
 
     private static CAShapeLayer Circle(float radius, UIColor fill, UIColor stroke) => new()
     {
@@ -433,14 +543,14 @@ public sealed class TouchControlsView : UIView
         ShadowOffset = new CGSize(0, 2),
     };
 
-    private static TouchButton MakeButton(string label, Key key, UIColor color, bool toggle = false)
+    private static TouchButton MakeButton(string label, UIColor color)
     {
         var view = new UIView
         {
-            BackgroundColor = color.ColorWithAlpha(0.82f),
+            BackgroundColor = UIColor.FromRGBA(0.1f, 0.11f, 0.14f, 0.72f),
             UserInteractionEnabled = false,
         };
-        view.Layer.BorderColor = UIColor.FromWhiteAlpha(1, 0.75f).CGColor;
+        view.Layer.BorderColor = color.CGColor;
         view.Layer.BorderWidth = 2.5f;
         view.Layer.ShadowColor = UIColor.Black.CGColor;
         view.Layer.ShadowOpacity = 0.35f;
@@ -449,17 +559,17 @@ public sealed class TouchControlsView : UIView
         var text = new UILabel
         {
             Text = label,
-            TextColor = UIColor.White,
+            TextColor = color,
             TextAlignment = UITextAlignment.Center,
-            Lines = 2,
+            Lines = 1,
             AutoresizingMask = UIViewAutoresizing.FlexibleDimensions,
         };
-        if (UIFont.BoldSystemFontOfSize(14) is { } bold)
+        if (UIFont.SystemFontOfSize(label.Length == 1 ? 22 : 17, UIFontWeight.Heavy) is { } bold)
         {
             text.Font = bold;
         }
         view.AddSubview(text);
         text.Frame = view.Bounds;
-        return new TouchButton { Key = key, View = view, Color = color, Toggle = toggle };
+        return new TouchButton { Name = label, View = view, Color = color };
     }
 }

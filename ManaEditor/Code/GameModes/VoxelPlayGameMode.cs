@@ -130,6 +130,9 @@ namespace Mana.Code.GameModes
         /// <summary>The on-screen controls the level's modes want on a touch device.</summary>
         public ManaTouchControls TouchControls => _gameModes.TouchControls;
 
+        /// <summary>The key a mode offers on its context button now (X on the touch pad), or null.</summary>
+        public ManaTouchAction? TouchAction => _gameModes.TouchAction;
+
         /// <summary>The pause panel is up; nothing in the world moves.</summary>
         public bool IsPaused => _paused;
 

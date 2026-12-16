@@ -1,16 +1,24 @@
-// On-screen controls, in the scheme the level's game modes ask for (ManaTouchControls):
-//   stick   a stick for W/A/S/D, drag to look, Run, Jump and Camera -- a character walking about
+// On-screen controls drawn as a gamepad (letters, never words), in the scheme the level's game modes ask for
+// (ManaTouchControls):
+//   stick   left stick W/A/S/D, a pad to drag-look, A jump, B run, Y camera -- a character walking about
 //   swipe   nothing on screen; a swipe taps that arrow key, a tap is a click -- a runner
 //   pointer nothing on screen; a finger is the mouse, a pinch the wheel -- menus and boards
-//   twin    a stick to move, a stick that aims and fires, and the mode's own buttons -- a twin-stick shooter
-//   drive   steer left/right under the left thumb, Gas, Brake, Handbrake and Reset under the right -- a car
-// Over any of them, a mode may put up one labelled button for a key ("Get in" for E), shown while it asks.
+//   twin    a stick to move, a stick that aims and fires, A/B/X/Y and RT for the mode's keys -- a twin-stick shooter
+//   drive   steer left/right, RT gas, LT brake, A handbrake, Y reset -- a car
+// X is a mode's context button when it offers one ("Get in" for E): it pulses while offered.
 // Pointer capture keeps independent fingers on movement, look and action buttons.
 const SWIPE_DISTANCE = 26;
 const PINCH_PIXELS_PER_NOTCH = 40;
 
 // A press shorter than a frame is one that game code reading held keys and buttons never sees.
 const MINIMUM_HOLD_MS = 60;
+
+// What each pad button presses in each scheme; a missing one is hidden.
+const PAD = {
+    stick: {a: 'Space', b: 'ShiftLeft', y: 'KeyC'},
+    drive: {a: 'Space', y: 'KeyR', rt: 'KeyW', lt: 'KeyS'},
+    twin: {a: 'Space', b: 'ShiftLeft', x: 'KeyE', y: 'KeyT', rt: 'Enter'},
+};
 
 export function installTouchControls(graphics, openMenu, game) {
     const enabled = new URLSearchParams(location.search).get('rendering') === 'mobile' ||
@@ -226,14 +234,13 @@ export function installTouchControls(graphics, openMenu, game) {
         for (const name of ['pointerup','pointercancel','lostpointercapture']) element.addEventListener(name, end);
     };
     bind(move, 'move'); bind(look, 'look'); bind(aim, 'aim');
-    bind(document.getElementById('manaTouchJump'), 'key', 'Space');
-    bind(document.getElementById('manaTouchRun'), 'key', 'ShiftLeft');
-    bind(document.getElementById('manaTouchCamera'), 'key', 'KeyC');
-    for (const button of document.querySelectorAll('#manaTwinButtons button, #manaDrive button')) {
+    for (const button of document.querySelectorAll('#manaDriveSteer button')) {
         bind(button, 'key', button.dataset.key);
     }
-    const use = document.getElementById('manaTouchUse');
-    bind(use, 'key', '');
+    const padButtons = [...document.querySelectorAll('#manaPad button, #manaShoulders button')];
+    for (const button of padButtons) {
+        bind(button, 'key', '');
+    }
     document.getElementById('manaTouchMenu').addEventListener('click', () => {
         reset();
         // A mode with a pause of its own has its own way out; Escape is how it is asked.
@@ -255,14 +262,22 @@ export function installTouchControls(graphics, openMenu, game) {
             scheme = wanted;
         }
         root.dataset.scheme = scheme;
-        const [label, code] = (game?.TouchAction?.() ?? '').split('|');
-        if (!code) {
-            if (!use.hidden) { for (const [id, p] of [...pointers]) { if (p.element === use) release(id); } }
-            use.hidden = true;
-        } else {
-            use.hidden = false;
-            use.textContent = label;
-            use.dataset.key = code;
+        // The pad's schemes get a bar under the game; the canvas ends above it (index.html).
+        if (PAD[scheme]) { document.body.dataset.pad = scheme; }
+        else { delete document.body.dataset.pad; }
+        const [label, action] = (game?.TouchAction?.() ?? '').split('|');
+        for (const button of padButtons) {
+            const name = button.dataset.pad;
+            let code = PAD[scheme]?.[name] ?? '';
+            const offered = name === 'x' && Boolean(action);
+            if (offered) { code = action; }
+            button.classList.toggle('pad-offer', offered);
+            button.setAttribute('aria-label', offered ? label : name.toUpperCase());
+            if (!code && !button.hidden) {
+                for (const [id, p] of [...pointers]) { if (p.element === button) release(id); }
+            }
+            button.hidden = !code;
+            button.dataset.key = code;
         }
         rotate.hidden = !(game?.PrefersLandscape() && innerHeight > innerWidth);
     };

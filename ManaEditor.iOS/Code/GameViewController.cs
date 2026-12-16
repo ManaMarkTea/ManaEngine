@@ -86,6 +86,7 @@ public sealed class GameViewController : UIViewController
             var game = _game;
             _controls!.GameControls = () => !game.IsLevelSelectOpen && !game.IsPaused && !game.IsLoading;
             _controls.Scheme = () => game.TouchControls;
+            _controls.Action = () => game.TouchAction;
             // Looked for twice a second, not every frame: it walks the level.
             var frames = 0;
             var level = (Bow: false, SideOn: false);

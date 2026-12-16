@@ -25,8 +25,10 @@ param(
     # The checkout on the Mac; found by itself (and remembered) when not given.
     [string] $Repo = $env:MANA_MAC_REPO,
     [ValidateSet("Debug", "Release")] [string] $Configuration = "Release",
-    # Which app: the scanner, or Mana itself (the engine on the phone or iPad).
-    [ValidateSet("ManaLidar", "ManaEditor.iOS")] [string] $App = "ManaLidar",
+    # Which app: the scanner, Mana itself (the engine on the phone or iPad), or the games repo's app (-Games).
+    [ValidateSet("ManaLidar", "ManaEditor.iOS", "ManaGames.iOS")] [string] $App = "ManaLidar",
+    # The games repo (ManaGames) whose committed HEAD is sent too and built against this engine, for ManaGames.iOS.
+    [string] $Games = "",
     # An iPhone or iPad by name or UDID, when several are paired with the Mac.
     [string] $Device = $env:MANA_IOS_DEVICE,
     # Seconds of the app's own output (its log, a crash) to show after it launches.
@@ -132,6 +134,30 @@ if ($LASTEXITCODE -ne 0) {
     throw "Could not send the commit to the Mac."
 }
 
+# The games repo likewise, into a copy of its own; its build finds the engine through Directory.Build.local.props.
+$gamesArgs = ""
+if ($App -eq "ManaGames.iOS") {
+    if (-not $Games) { throw "ManaGames.iOS needs -Games <path to the ManaGames checkout>." }
+    $gamesDeploy = ".mana-deploy/ManaGames"
+    ssh @sshOptions -o BatchMode=yes $Mac "test -d ~/$gamesDeploy/.git || git init --quiet ~/$gamesDeploy"
+    $gamesCommit = (git -C $Games rev-parse --short HEAD).Trim()
+    if (git -C $Games status --porcelain -- ManaGames.iOS ManaGames Games) {
+        Write-Host "Uncommitted changes to the games are not sent: building their last commit, $gamesCommit." -ForegroundColor Yellow
+    }
+    Write-Host "Sending games $gamesCommit to the Mac..."
+    git -C $Games push --quiet --force "$($Mac):$gamesDeploy" HEAD:refs/heads/incoming
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not send the games commit to the Mac."
+    }
+    $props = '<Project><PropertyGroup><ManaRendererRoot>$(HOME)/' + $deploy + '/</ManaRendererRoot></PropertyGroup></Project>'
+    ssh @sshOptions -o BatchMode=yes $Mac "cd ~/$gamesDeploy && git checkout --quiet --force --detach incoming && printf '%s
+' '$props' > Directory.Build.local.props"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not check out the games on the Mac."
+    }
+    $gamesArgs = "GAMES=`$HOME/$gamesDeploy "
+}
+
 # ---------------------------------------------------------------- build and install, on the Mac
 # Signing needs a keychain an SSH session can unlock. The first run copies the signing identity into a keychain of
 # its own on the Mac (setup-mac-signing.sh), locked with a random password kept only there; every run after unlocks
@@ -165,7 +191,7 @@ if ($LASTEXITCODE -ne 0 -or $ResetSigning) {
 
 # A login shell (zsh -l), or dotnet is not on the PATH: a plain SSH command skips the Mac's profile.
 $steps = "security unlock-keychain -p `"`$(cat $signing/password)`" $signing/mana-signing.keychain-db 2>~/.mana-deploy/unlock.err || exit 77; " +
-    "cd ~/$deploy && GIT_LFS_SKIP_SMUDGE=1 git checkout --quiet --force --detach incoming && APP=$App DEVICE=`"$Device`" CONSOLE=$(if ($Console -gt 0) { $Console } else { '' }) Tools/ManaLidar/deploy-ios.sh $Configuration"
+    "cd ~/$deploy && GIT_LFS_SKIP_SMUDGE=1 git checkout --quiet --force --detach incoming && $($gamesArgs)APP=$App DEVICE=`"$Device`" CONSOLE=$(if ($Console -gt 0) { $Console } else { '' }) Tools/ManaLidar/deploy-ios.sh $Configuration"
 ssh @sshOptions -o BatchMode=yes $Mac "zsh -lc '$steps'"
 $code = $LASTEXITCODE
 
