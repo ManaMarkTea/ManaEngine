@@ -74,6 +74,9 @@ namespace Mana.Code.GameModes
         /// <summary>Whether the host's own play HUD (controls hint, coins, health, timer) shows beside this mode's.</summary>
         public virtual bool ShowsPlayHud => WantsPlayerCharacter;
 
+        /// <summary>The mode draws every control hint itself: the engine's play HUD stays hidden even when another mode (the Character) asks for it.</summary>
+        public virtual bool HidesPlayHud => false;
+
         /// <summary>
         /// Whether Escape and R are this mode's to handle. Otherwise Escape stops play (or closes the play window)
         /// and R restarts the level; a mode that pauses on Escape, say, takes them.
@@ -266,7 +269,7 @@ namespace Mana.Code.GameModes
         }
 
         // With no modes the host's HUD carries the debug camera's hint.
-        public bool ShowsPlayHud => _running.Count == 0 || _running.Any(mode => mode.ShowsPlayHud);
+        public bool ShowsPlayHud => _running.Count == 0 || (_running.Any(mode => mode.ShowsPlayHud) && !_running.Any(mode => mode.HidesPlayHud));
 
         public bool HandlesExitKeys => _running.Any(mode => mode.HandlesExitKeys);
 

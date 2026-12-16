@@ -66,6 +66,12 @@ namespace Mana.Code
         // mouse flick and deliberately so -- it is meant to be a steady aim, not a snap.
         public float KeyboardTurnDegreesPerSecond { get; set; } = 180.0f;
 
+        /// <summary>Right stick fully over turns the camera this fast.</summary>
+        public float PadTurnDegreesPerSecond { get; set; } = 160.0f;
+
+        /// <summary>Stick travel ignored round the centre (pads rest a little off it).</summary>
+        public const float PadDeadZone = 0.15f;
+
         /// <summary>
         /// Turns on the play-mode mouse scheme: a left-drag orbits the camera without turning the
         /// character and the pointer is grabbed for a look drag (see
@@ -406,9 +412,49 @@ namespace Mana.Code
                 turnInput -= 1.0f;
             }
 
+            // A pad walks too: left stick moves (pushed home runs), right stick turns the camera, A jumps.
+            var pad = Context.Input?.Gamepads.FirstOrDefault(g => g.IsConnected);
+            var padRun = false;
+            var padJump = false;
+            var padTurning = false;
+            if (pad != null)
+            {
+                if (pad.Thumbsticks.Count > 0)
+                {
+                    var stick = pad.Thumbsticks[0];
+                    var length = MathF.Sqrt(stick.X * stick.X + stick.Y * stick.Y);
+                    if (length > PadDeadZone)
+                    {
+                        var scale = MathF.Min(1.0f, (length - PadDeadZone) / (1.0f - PadDeadZone)) / length;
+                        strafeInput = Math.Clamp(strafeInput + stick.X * scale, -1.0f, 1.0f);
+                        // Pads report up as negative.
+                        forwardInput = Math.Clamp(forwardInput - stick.Y * scale, -1.0f, 1.0f);
+                        padRun = length > 0.92f;
+                    }
+                }
+                if (pad.Thumbsticks.Count > 1 && springArm != null && MathF.Abs(pad.Thumbsticks[1].X) > PadDeadZone)
+                {
+                    var look = pad.Thumbsticks[1].X;
+                    var amount = MathF.Sign(look) * (MathF.Abs(look) - PadDeadZone) / (1.0f - PadDeadZone);
+                    springArm.AddYawTurn(-amount * PadTurnDegreesPerSecond.ToRadians() * (float)ManaTime.GlobalTime.DeltaTime.TotalSeconds);
+                    padTurning = true;
+                }
+                foreach (var button in pad.Buttons)
+                {
+                    if (button.Pressed && button.Name == ButtonName.A)
+                    {
+                        padJump = true;
+                    }
+                    if (button.Pressed && button.Name == ButtonName.LeftStick)
+                    {
+                        padRun = true;
+                    }
+                }
+            }
+
             // Turning the rig is the boom's job, so the character can keep following it the one way it
             // already does. Only a pawn with no boom at all turns itself.
-            var turningRig = turnInput != 0.0f && springArm != null;
+            var turningRig = (turnInput != 0.0f && springArm != null) || padTurning;
             if (turningRig)
             {
                 var deltaSeconds = (float)ManaTime.GlobalTime.DeltaTime.TotalSeconds;
@@ -429,11 +475,11 @@ namespace Mana.Code
                 springArm.FollowTargetYaw = CameraMode == ManaCameraMode.Follow && !characterIsLed;
             }
 
-            pawn.WantsToRun = keyboard.IsKeyPressed(Key.ShiftLeft) || keyboard.IsKeyPressed(Key.ShiftRight);
+            pawn.WantsToRun = keyboard.IsKeyPressed(Key.ShiftLeft) || keyboard.IsKeyPressed(Key.ShiftRight) || padRun;
 
             // Edge-triggered on both sides: the press is what gets buffered, and the release is what
             // cuts the jump short for a variable-height hop.
-            var jumpKeyDown = keyboard.IsKeyPressed(Key.Space);
+            var jumpKeyDown = keyboard.IsKeyPressed(Key.Space) || padJump;
             if (jumpKeyDown && !jumpKeyWasDown)
             {
                 pawn.PressJump();
