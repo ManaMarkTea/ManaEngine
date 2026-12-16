@@ -1,0 +1,80 @@
+<Project>
+
+  <!-- The engine on Android phones as an app: build settings, the game files and wgpu-native. Imported by
+       ManaEditor.Android and by apps elsewhere that carry its Code/ with games of their own (the ManaGames repo's
+       ManaGames.Android), which set ManaGameAssetsArguments to bundle their games' content too. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>true</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- ManaEditor is an executable too (the desktop editor); here it is only the game's code. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <!-- Levels, prefabs, the Inspector and UiMarkup reach types by reflection and JSON. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <!-- A standalone apk: installed with adb install -r, so the app keeps its unpacked files between deploys. -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <ManaAndroidHostDirectory>$(MSBuildThisFileDirectory)</ManaAndroidHostDirectory>
+  </PropertyGroup>
+
+  <!-- The engine projects are plain net11.0 libraries, built once for every platform: the Android runtime is not
+       handed down to them (nor to the transitive references the SDK adds), or each would need restoring for it. -->
+  <ItemDefinitionGroup>
+    <ProjectReference>
+      <GlobalPropertiesToRemove>RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Mana" />
+    <TrimmerRootAssembly Include="ManaEditor" />
+    <TrimmerRootAssembly Include="ManaUI" />
+    <TrimmerRootAssembly Include="ManaGraphics" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ManaPython Condition="'$(ManaPython)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">python</ManaPython>
+    <ManaPython Condition="'$(ManaPython)' == ''">python3</ManaPython>
+  </PropertyGroup>
+
+  <!-- What the game reads, as assets under Game/ laid out as the repo is (Tools/Mobile/game_assets.py, as on iOS), with
+       Game/files.txt listing them: the app unpacks them into its files folder once per install (GameFiles.cs). -->
+  <Target Name="ManaGameAssets" BeforeTargets="BeforeBuild">
+    <Exec Command="&quot;$(ManaPython)&quot; &quot;$(ManaAndroidHostDirectory)../Tools/Mobile/game_assets.py&quot; $(ManaGameAssetsArguments)" ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" ItemName="_ManaGameAsset" />
+    </Exec>
+    <ItemGroup>
+      <_ManaGameFile Include="$([System.String]::Copy('%(_ManaGameAsset.Identity)').Split('|')[0])" LogicalName="$([System.String]::Copy('%(_ManaGameAsset.Identity)').Split('|')[1])" />
+      <AndroidAsset Include="@(_ManaGameFile)" LogicalName="%(_ManaGameFile.LogicalName)" Link="%(_ManaGameFile.LogicalName)" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)game-files.txt" Lines="@(_ManaGameFile->'%(LogicalName)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <AndroidAsset Include="$(IntermediateOutputPath)game-files.txt" LogicalName="Game/files.txt" Link="Game/files.txt" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The engine projects copy their whole Assets and Content folders beside a desktop build; the app carries only its
+       Game/ selection above, and no desktop FBX reader. -->
+  <Target Name="ManaDropDesktopAssets" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Filename)' == 'mana_fbx' Or '%(ReferenceCopyLocalPaths.Filename)' == 'libmana_fbx'" />
+    </ItemGroup>
+  </Target>
+
+  <!-- wgpu-native for Android: its official arm64 release, fetched and checked once (Tools/Mobile/fetch_wgpu_android.py). -->
+  <Target Name="ManaWgpuForAndroid" BeforeTargets="BeforeBuild">
+    <Exec Command="&quot;$(ManaPython)&quot; &quot;$(ManaAndroidHostDirectory)../Tools/Mobile/fetch_wgpu_android.py&quot;" ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_ManaWgpuAndroid" />
+    </Exec>
+    <ItemGroup>
+      <AndroidNativeLibrary Include="$(_ManaWgpuAndroid)" Abi="arm64-v8a" />
+    </ItemGroup>
+  </Target>
+
+</Project>

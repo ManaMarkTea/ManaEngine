@@ -95,6 +95,23 @@ namespace ManaGraphics.Code.Graphics
 #endif
 
         /// <summary>The window surface's preferred format, as the sRGB variant everything renders through.</summary>
+#if !MANA_BROWSER
+        /// <summary>Lets go of the surface and makes a new one on the platform's current view (see <see cref="ManaWebGpuNativeHost.SurfaceGeneration"/>).</summary>
+        public unsafe Surface* ReplaceSurface()
+        {
+            if (ManaWebGpuNativeHost.Current is not { } host)
+            {
+                return Surface;
+            }
+            if (Surface != null)
+            {
+                _api.SurfaceRelease(Surface);
+            }
+            Surface = host.CreateSurface(_api, Instance);
+            return Surface;
+        }
+#endif
+
         public unsafe TextureFormat PreferredSurfaceFormat()
         {
             var format = ManaWebGpuSurfaceSource.PreferredFormat(_api, Surface, Adapter);

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Mana on Android phones, natively: the engine's WebGPU renderer on Vulkan through wgpu-native. Builds on Windows
+       or a Mac with the android workload (Tools/Mobile/deploy-android.ps1). The build settings are ManaAndroidHost.props,
+       shared with the games repo's app. -->
+  <PropertyGroup>
+    <ApplicationTitle>Mana</ApplicationTitle>
+    <ApplicationId>com.manarenderer.mana</ApplicationId>
+  </PropertyGroup>
+
+<ItemGroup>
+    <ProjectReference Include="..\ManaEditor\ManaEditor.csproj" />
+  </ItemGroup>
+
+  <Import Project="ManaAndroidHost.props" />
+
+</Project>

@@ -37,6 +37,7 @@ namespace ManaGraphics.Code.Graphics
         private readonly string? _requestedBackend;
         // Made first and released last; null only if its own construction failed.
         private ManaWebGpuNativeDevice? _native;
+        private int _surfaceGeneration;
         private ManaWebGpuDiagnostics? _diagnostics;
 #if !MANA_BROWSER
         private ManaWebGpuResourceReport? _resourceReport;
@@ -823,6 +824,14 @@ namespace ManaGraphics.Code.Graphics
         {
             // Before the early returns, so a minimized window never stalls a readback.
             _native!.PumpCallbacks();
+#if !MANA_BROWSER
+            if (_surfaceGeneration != ManaWebGpuNativeHost.SurfaceGeneration && _windowSurface != null)
+            {
+                _surfaceGeneration = ManaWebGpuNativeHost.SurfaceGeneration;
+                _windowSurface.Replace(_native.ReplaceSurface());
+                _windowSurface.Configure(_window.FramebufferSize);
+            }
+#endif
             _meshes?.BeginFrame();
 
             // Before the early return, so deferred work progresses while minimized; before this frame's submit, so it never races it.

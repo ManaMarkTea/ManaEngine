@@ -26,6 +26,12 @@ namespace ManaGraphics.Code.Graphics
     public static class ManaWebGpuNativeHost
     {
         public static IManaWebGpuNativeHost? Current { get; set; }
+
+        /// <summary>
+        /// Bumped by the platform when its view gets a new surface (Android makes one each time the app comes back to
+        /// the front): the renderer makes its wgpu surface again, through <see cref="IManaWebGpuNativeHost.CreateSurface"/>, before the next frame.
+        /// </summary>
+        public static int SurfaceGeneration { get; set; }
     }
 }
 #endif

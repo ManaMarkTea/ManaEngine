@@ -9,7 +9,7 @@ namespace ManaGraphics.Code.Graphics.Resources
     /// </summary>
     internal sealed unsafe class ManaWebGpuWindowSurface : ManaWebGpuDeviceObject, IManaWebGpuSceneTarget
     {
-        private readonly Surface* _surface;
+        private Surface* _surface;
         private ManaWebGpuDepthTarget? _depth;
         private ManaWebGpuDepthTarget? _handleDepth;
 
@@ -34,6 +34,13 @@ namespace ManaGraphics.Code.Graphics.Resources
         public TextureView* HandleDepth => _handleDepth == null ? null : _handleDepth.View;
 
         /// <summary>(Re)configures for <paramref name="size"/>; false for an empty size, which leaves it as it was.</summary>
+        /// <summary>Moves onto a new surface (the old one is gone with its view); configured again by the next <see cref="Configure"/>.</summary>
+        public void Replace(Surface* surface)
+        {
+            _surface = surface;
+            IsConfigured = false;
+        }
+
         public bool Configure(Vector2D<int> size)
         {
             if (size.X <= 0 || size.Y <= 0)
@@ -63,6 +70,11 @@ namespace ManaGraphics.Code.Graphics.Resources
                 PresentMode = presentMode,
                 AlphaMode = CompositeAlphaMode.Opaque
             };
+            if (OperatingSystem.IsAndroid())
+            {
+                // Android's Vulkan surfaces offer only Inherit, and wgpu aborts on a mode the surface lacks.
+                configuration.AlphaMode = CompositeAlphaMode.Auto;
+            }
 
 #if MANA_BROWSER
             // A canvas takes only the plain formats (and FIFO); the sRGB one everything renders through is a view of it.
