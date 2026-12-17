@@ -95,6 +95,17 @@ namespace ManaGraphics.Code.Graphics
             }
 
             _window = Window.Create(options);
+            if (!ManaWebGpuDevice.Uncapped)
+            {
+                // Once open (its monitor is known then): pace to the display -- a 90 cap held a 120 or 144 Hz screen short.
+                _window.Load += () =>
+                {
+                    var rate = LimiterRate(_window.Monitor?.VideoMode.RefreshRate);
+                    _window.FramesPerSecond = rate;
+                    _window.UpdatesPerSecond = rate;
+                    ManaConsole.WriteDiagnostic($"Frame limiter: {rate} fps.");
+                };
+            }
             _window.Load += Load;
             _window.Render += Render;
             _window.FramebufferResize += Resize;
@@ -102,6 +113,16 @@ namespace ManaGraphics.Code.Graphics
             ManaConsole.WriteDiagnostic("Running WebGPU Silk window.");
             _window.Run();
 #endif
+        }
+
+        /// <summary>The frame limiter's rate for a display refreshing <paramref name="refresh"/> times a second (unknown: 120).</summary>
+        internal static int LimiterRate(int? refresh)
+        {
+            if (refresh is not { } hertz || hertz < 30)
+            {
+                return 120;
+            }
+            return Math.Min(hertz, 360);
         }
 
 #if MANA_BROWSER

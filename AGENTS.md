@@ -248,7 +248,7 @@ ORCA site's renders (`Downloaded/Bistro reference/`, the 2017 Lumberyard ones, l
 `Tools/Benchmarks/bistro-benchmark.ps1` imports it if need be, builds Release and reports load time, GPU memory and fps
 with the profiler's top scopes from pbrt-v4's three Bistro cameras and an overview (`-NoBlockCompression` for the RGBA
 comparison, `-Capped` for the editor's normal pacing, `-Night` for the night level).
-`MANA_UNCAPPED=1` turns off vsync and the 90 fps limiter; `MANA_NO_BC=1` decodes DDS as a GPU without BC would.
+`MANA_UNCAPPED=1` turns off vsync and the frame limiter (which otherwise paces to the display's refresh rate, 120 when unknown); `MANA_NO_BC=1` decodes DDS as a GPU without BC would.
 A Mesh node's `mergeParts` keeps the imported hierarchy editable while the renderer caches merged geometry per
 compatible opaque material (`ManaStaticMeshBatcher`); edits to imported parts are saved as `meshParts` overrides.
 
