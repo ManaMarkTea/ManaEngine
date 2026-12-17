@@ -59,6 +59,8 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         /// <summary>An extra view (<see cref="ManaRenderScene.Views"/>): passes that keep world state (the environment, the
         /// probes) or history at the main picture's size (occlusion, post-effect masks) leave it alone.</summary>
         public bool ExtraView;
+        /// <summary>An extra view that wants its flat background, not the sky, past what it draws.</summary>
+        public bool SkyOff;
         public TextureView* Depth;
         public TextureView* HandleDepth;
         /// <summary>The HDR post-processor's outline mask; null without HDR post.</summary>

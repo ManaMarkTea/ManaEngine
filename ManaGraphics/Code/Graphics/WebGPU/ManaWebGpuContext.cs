@@ -647,7 +647,12 @@ namespace ManaGraphics.Code.Graphics
                     var target = _views[i];
                     target.Ensure(new Vector2D<int>(pixels.Width, pixels.Height));
                     scene.Camera = views[i].Camera;
-                    EncodeView(renderer, scene, target, clearColor, seconds);
+                    var clear = clearColor;
+                    if (views[i].Background is { } background)
+                    {
+                        clear = new Color { R = background.X, G = background.Y, B = background.Z, A = 1.0 };
+                    }
+                    EncodeView(renderer, scene, target, clear, seconds, views[i].Background != null);
                 }
             }
             finally
@@ -659,7 +664,8 @@ namespace ManaGraphics.Code.Graphics
             return views.Count;
         }
 
-        private void EncodeView(ManaWebGpuSceneRenderer renderer, ManaRenderScene scene, ManaWebGpuViewTarget target, Color clearColor, float seconds)
+        private void EncodeView(ManaWebGpuSceneRenderer renderer, ManaRenderScene scene, ManaWebGpuViewTarget target, Color clearColor, float seconds,
+            bool skyOff)
         {
             CommandEncoder* encoder = null;
             CommandBuffer* commands = null;
@@ -667,7 +673,7 @@ namespace ManaGraphics.Code.Graphics
             {
                 var encoderDescriptor = new CommandEncoderDescriptor();
                 encoder = _api.DeviceCreateCommandEncoder(_native!.Device, &encoderDescriptor);
-                renderer.EncodeView(encoder, scene, target, clearColor, seconds);
+                renderer.EncodeView(encoder, scene, target, clearColor, seconds, skyOff);
                 var bufferDescriptor = new CommandBufferDescriptor();
                 commands = _api.CommandEncoderFinish(encoder, &bufferDescriptor);
                 _api.QueueSubmit(_native.Queue, 1, &commands);

@@ -399,7 +399,8 @@ are baked from; the live editor draws new ones with the GPU instead.
 - **Extra views:** `ManaWorld.Views` holds `ManaView`s -- more cameras, each drawn into a `Rect` of the window (shares,
   from the top left) over the main picture: picture-in-picture, a mirror, debugging close-ups, a split screen's other
   half. A view has its own `Position`/`Rotation` (`LookAt`), `FieldOfViewDegrees`, clip planes, or a `Rig`
-  (`IManaCameraRig`, evaluated after the scene moves, as the main camera's is). `CreateRenderScene` hands them over as
+  (`IManaCameraRig`, evaluated after the scene moves, as the main camera's is). `Background` (a flat linear colour) stands in for the sky
+  past a short far clip -- inside a cave the sky would show through the cut-off rock. `CreateRenderScene` hands them over as
   `ManaRenderScene.Views` (`ManaRenderView`, projection made for the rectangle's shape); the context draws each before
   the main picture into a `ManaWebGpuViewTarget` of its own size (HDR, bloom, depth; kept between frames), submitted on
   its own as the VR eyes are, then tone-maps it into its rectangle under the UI. A view is a whole scene render with

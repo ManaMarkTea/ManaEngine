@@ -658,7 +658,7 @@ namespace Mana
                     continue;
                 }
                 var camera = view.CameraData(window.X, window.Y, MainCamera.NearClipPlane, MainCamera.FarClipPlane);
-                views.Add(new ManaRenderView(camera, view.Rect));
+                views.Add(new ManaRenderView(camera, view.Rect) { Background = view.Background });
             }
             return views;
         }

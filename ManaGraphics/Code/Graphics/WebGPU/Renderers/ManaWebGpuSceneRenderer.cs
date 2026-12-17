@@ -32,6 +32,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         // The main picture's HDR target, or an extra view's while EncodeView draws it.
         private ManaWebGpuHdrPostProcessor _hdr;
         private bool _drawingView;
+        private bool _viewSkyOff;
         private readonly ManaWebGpuParticlePass _particles;
         // In frame order; each owns its pipelines (see ManaWebGpuRenderPass).
         private readonly List<ManaWebGpuRenderPass> _passes = new();
@@ -182,8 +183,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// own HDR target, ready for <see cref="DrawView"/>. Call before the main picture's <see cref="UpdateFrame"/> and
         /// submit it on its own: the two share the frame uniform, which a queue write updates between submits.
         /// </summary>
-        public void EncodeView(CommandEncoder* encoder, ManaRenderScene scene, ManaWebGpuViewTarget target, Color clearColor, float seconds)
+        public void EncodeView(CommandEncoder* encoder, ManaRenderScene scene, ManaWebGpuViewTarget target, Color clearColor, float seconds,
+            bool skyOff = false)
         {
+            _viewSkyOff = skyOff;
             var mainHdr = _hdr;
             var mainSize = _size;
             _hdr = target.Hdr;
@@ -199,6 +202,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 _hdr = mainHdr;
                 _size = mainSize;
                 _drawingView = false;
+                _viewSkyOff = false;
             }
         }
 
@@ -414,6 +418,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _frame.EnvironmentMap = environment == null ? null : environment.EnvironmentMapResource.TextureView;
             _frame.SceneSuspended = suspended;
             _frame.ExtraView = _drawingView;
+            _frame.SkyOff = _viewSkyOff;
             _frame.Width = (uint)Math.Max(surface.Size.X, 0);
             _frame.Height = (uint)Math.Max(surface.Size.Y, 0);
             return _frame;

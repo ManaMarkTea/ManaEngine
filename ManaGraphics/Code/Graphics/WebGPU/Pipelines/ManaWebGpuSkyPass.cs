@@ -48,7 +48,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
 
         public void DrawSky(ManaWebGpuFrame frame, RenderPassEncoder* pass)
         {
-            if (frame.EnvironmentMap == null)
+            if (frame.EnvironmentMap == null || frame.SkyOff)
             {
                 return;
             }

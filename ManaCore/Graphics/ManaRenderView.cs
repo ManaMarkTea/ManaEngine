@@ -8,6 +8,9 @@ namespace ManaCore.Graphics
     /// </summary>
     public readonly record struct ManaRenderView(ManaCameraData Camera, Vector4 Rect)
     {
+        /// <summary>A flat colour (linear, as the HDR target holds it) in place of the sky past what the view draws; null draws the sky.</summary>
+        public Vector3? Background { get; init; }
+
         /// <summary>The rectangle in whole window pixels, at least one pixel each way, kept inside the window.</summary>
         public (int X, int Y, int Width, int Height) Pixels(int windowWidth, int windowHeight)
         {

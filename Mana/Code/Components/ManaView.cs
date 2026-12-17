@@ -25,6 +25,12 @@ namespace Mana
 
         public bool Visible { get; set; } = true;
 
+        /// <summary>
+        /// A flat colour (linear) in place of the sky past what the view draws -- for a short far clip inside a cave,
+        /// where the sky would show through the cut-off rock. Null draws the sky.
+        /// </summary>
+        public Vector3? Background { get; set; }
+
         /// <summary>When set, the view takes its pose (and field of view) from this rig each frame, after the scene has moved.</summary>
         public IManaCameraRig? Rig { get; set; }
 
