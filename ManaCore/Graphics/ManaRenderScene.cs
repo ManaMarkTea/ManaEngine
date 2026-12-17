@@ -56,6 +56,9 @@ namespace ManaCore.Graphics
         /// <summary>The post effects on this frame that cover only some meshes, a bit per slot: each gets a mask drawn.</summary>
         public byte ScopedPostEffects { get; init; }
 
+        /// <summary>Extra cameras, each drawn after the main picture into its rectangle of the window.</summary>
+        public IReadOnlyList<ManaRenderView> Views { get; init; } = [];
+
         /// <summary>The level's baked light probes, when it has a ProbeVolume; null otherwise.</summary>
         public ManaProbeVolumeSettings? ProbeVolume { get; init; }
 

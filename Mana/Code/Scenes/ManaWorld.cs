@@ -82,6 +82,9 @@ namespace Mana
         public ManaSceneNode CameraNode = null!;
         public CameraComponent MainCamera = null!;
 
+        /// <summary>Extra cameras drawn into rectangles of the window over the main picture (see <see cref="ManaView"/>).</summary>
+        public List<ManaView> Views { get; } = new();
+
         /// <summary>True between <see cref="BeginPlay"/> and <see cref="EndPlay"/>.</summary>
         public bool IsPlaying { get; private set; }
 
@@ -290,6 +293,11 @@ namespace Mana
             {
                 MainCamera.ApplyAttachedPose((float)ManaTime.GlobalTime.DeltaTime.TotalSeconds);
                 ViewMatrix = MainCamera._ViewMatrix;
+            }
+            // Views on rigs frame this frame's positions too.
+            foreach (var view in Views)
+            {
+                view.Evaluate((float)ManaTime.GlobalTime.DeltaTime.TotalSeconds);
             }
         }
 
@@ -634,8 +642,25 @@ namespace Mana
                 SunCastsShadows = sun.Found && sun.CastsShadows,
                 ProbeVolume = FindProbeVolume(),
                 RetroFilter = retroFilter,
-                ScopedPostEffects = scopedPostEffects
+                ScopedPostEffects = scopedPostEffects,
+                Views = CollectViews()
             };
+        }
+
+        private List<ManaRenderView> CollectViews()
+        {
+            var views = new List<ManaRenderView>();
+            var window = Context.Window.Size;
+            foreach (var view in Views)
+            {
+                if (!view.Visible || view.Rect.Z <= 0.0f || view.Rect.W <= 0.0f)
+                {
+                    continue;
+                }
+                var camera = view.CameraData(window.X, window.Y, MainCamera.NearClipPlane, MainCamera.FarClipPlane);
+                views.Add(new ManaRenderView(camera, view.Rect));
+            }
+            return views;
         }
 
     }

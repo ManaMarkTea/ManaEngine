@@ -50,6 +50,8 @@ namespace Mana.Code.Automation
         // script holds until the blocking ones finish; background ones run on alongside what follows.
         private readonly List<(Action<float> Apply, int Frames, bool Blocking)> _glides = new();
         private readonly List<int> _glideSteps = new();
+        // Extra views a script made, by name.
+        private readonly Dictionary<string, ManaView> _views = new(StringComparer.OrdinalIgnoreCase);
 
         /// <param name="commandFilePath">Path to the JSON command script to load.</param>
         /// <param name="context">The application context used to execute commands.</param>
@@ -297,6 +299,44 @@ namespace Mana.Code.Automation
                 }
                 ApplyMoveCamera(command);
                 return ManaCommandFlow.Next;
+            });
+
+            Register("view", command =>
+            {
+                // An extra camera in a rectangle of the window; visible false takes it away ("*" all of them).
+                var name = command.Name ?? "view";
+                var views = Context.World.Views;
+                if (command.Visible == false)
+                {
+                    foreach (var key in _views.Keys.ToList())
+                    {
+                        if (name == "*" || string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            views.Remove(_views[key]);
+                            _views.Remove(key);
+                        }
+                    }
+                    return;
+                }
+                if (!_views.TryGetValue(name, out var view))
+                {
+                    view = new ManaView();
+                    _views[name] = view;
+                    views.Add(view);
+                }
+                if (command.Rect is { Length: 4 } rect)
+                {
+                    view.Rect = new Vector4(rect[0], rect[1], rect[2], rect[3]);
+                }
+                if (command.Fov is { } fov)
+                {
+                    view.FieldOfViewDegrees = fov;
+                }
+                if (command.Position is { Length: 3 } eye && command.Target is { Length: 3 } target)
+                {
+                    view.LookAt(new Vector3(eye[0], eye[1], eye[2]), new Vector3(target[0], target[1], target[2]));
+                }
+                ManaLog.WriteDiagnostic($"Command file: view {name} at {view.Position}, rect {view.Rect}");
             });
 
             Register("teleport_player", command =>

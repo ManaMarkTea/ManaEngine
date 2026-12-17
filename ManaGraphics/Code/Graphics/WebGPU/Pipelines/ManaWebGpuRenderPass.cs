@@ -56,6 +56,9 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         public TextureView* SceneTarget;
         /// <summary>A loading frame: the scene was neither refreshed nor drawn, so passes drawing over it skip.</summary>
         public bool SceneSuspended;
+        /// <summary>An extra view (<see cref="ManaRenderScene.Views"/>): passes that keep world state (the environment, the
+        /// probes) or history at the main picture's size (occlusion, post-effect masks) leave it alone.</summary>
+        public bool ExtraView;
         public TextureView* Depth;
         public TextureView* HandleDepth;
         /// <summary>The HDR post-processor's outline mask; null without HDR post.</summary>

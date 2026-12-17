@@ -38,6 +38,11 @@ namespace ManaGraphics.Code.Graphics.Pipelines
 
         public override void Prepare(ManaWebGpuFrame frame)
         {
+            // The reflection cubes are the world's, kept for the main camera.
+            if (frame.ExtraView)
+            {
+                return;
+            }
             DrawSky(frame);
             CaptureScene(frame);
         }

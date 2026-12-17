@@ -615,6 +615,101 @@ namespace ManaGraphics.Code.Graphics
             }
         }
 
+        // One target per extra view, kept at its size from frame to frame.
+        private readonly List<ManaWebGpuViewTarget> _views = new();
+
+        /// <summary>The render scene's extra views, each into its own target and submitted on its own. Returns how many.</summary>
+        private int RenderViews(Color clearColor, float seconds, Vector2D<int> window)
+        {
+            if (_scene is not { HoldsScene: true } renderer || _activeRenderScene is not { } scene || SuspendSceneWork
+                || window.X <= 0 || window.Y <= 0)
+            {
+                TrimViews(0);
+                return 0;
+            }
+            var views = scene.Views;
+            if (views.Count == 0)
+            {
+                TrimViews(0);
+                return 0;
+            }
+            var main = scene.Camera;
+            var stopwatch = Stopwatch.StartNew();
+            try
+            {
+                for (var i = 0; i < views.Count; i++)
+                {
+                    var pixels = views[i].Pixels(window.X, window.Y);
+                    if (_views.Count <= i)
+                    {
+                        _views.Add(new ManaWebGpuViewTarget(_gpu));
+                    }
+                    var target = _views[i];
+                    target.Ensure(new Vector2D<int>(pixels.Width, pixels.Height));
+                    scene.Camera = views[i].Camera;
+                    EncodeView(renderer, scene, target, clearColor, seconds);
+                }
+            }
+            finally
+            {
+                scene.Camera = main;
+                ManaFrameProfiler.Record("GPU: Extra Views", stopwatch.Elapsed.TotalMilliseconds);
+            }
+            TrimViews(views.Count);
+            return views.Count;
+        }
+
+        private void EncodeView(ManaWebGpuSceneRenderer renderer, ManaRenderScene scene, ManaWebGpuViewTarget target, Color clearColor, float seconds)
+        {
+            CommandEncoder* encoder = null;
+            CommandBuffer* commands = null;
+            try
+            {
+                var encoderDescriptor = new CommandEncoderDescriptor();
+                encoder = _api.DeviceCreateCommandEncoder(_native!.Device, &encoderDescriptor);
+                renderer.EncodeView(encoder, scene, target, clearColor, seconds);
+                var bufferDescriptor = new CommandBufferDescriptor();
+                commands = _api.CommandEncoderFinish(encoder, &bufferDescriptor);
+                _api.QueueSubmit(_native.Queue, 1, &commands);
+            }
+            finally
+            {
+                if (commands != null)
+                {
+                    _api.CommandBufferRelease(commands);
+                }
+                if (encoder != null)
+                {
+                    _api.CommandEncoderRelease(encoder);
+                }
+            }
+        }
+
+        // Each view tone-mapped into its rectangle: the viewport places the full-screen triangle there and clips it.
+        private void DrawViews(RenderPassEncoder* pass, Vector2D<int> window, int count)
+        {
+            if (count == 0 || _scene == null || _activeRenderScene is not { } scene)
+            {
+                return;
+            }
+            for (var i = 0; i < count && i < _views.Count && i < scene.Views.Count; i++)
+            {
+                var pixels = scene.Views[i].Pixels(window.X, window.Y);
+                _api.RenderPassEncoderSetViewport(pass, pixels.X, pixels.Y, pixels.Width, pixels.Height, 0, 1);
+                _scene.DrawView(pass, _views[i]);
+            }
+            _api.RenderPassEncoderSetViewport(pass, 0, 0, window.X, window.Y, 0, 1);
+        }
+
+        private void TrimViews(int keep)
+        {
+            for (var i = _views.Count - 1; i >= keep; i--)
+            {
+                _views[i].Dispose();
+                _views.RemoveAt(i);
+            }
+        }
+
         // The scene's share of a frame before anything draws: the render scene refreshed, dynamic pictures uploaded.
         private float PrepareScene()
         {
@@ -663,6 +758,7 @@ namespace ManaGraphics.Code.Graphics
         {
             _thumbnails?.Dispose();
             _thumbnails = null;
+            TrimViews(0);
             // Meshes first: they bind the environment and shadow views the owners below release.
             _meshes?.ReleaseAll(immediate: true);
             _scene?.Dispose();
@@ -878,6 +974,12 @@ namespace ManaGraphics.Code.Graphics
 
                 // VR: the eyes first (each submitted on its own), then the window mirrors the last one from the HDR target.
                 var drewEyes = RenderXrEyes(clearColor, seconds);
+                // Extra views next, each submitted before the main picture writes the frame uniform they share.
+                var drewViews = 0;
+                if (!drewEyes)
+                {
+                    drewViews = RenderViews(clearColor, seconds, size);
+                }
 
                 // Without a scene the tone-map pass clears the surface itself.
                 var drewToSurface = false;
@@ -942,6 +1044,7 @@ namespace ManaGraphics.Code.Graphics
                         {
                             _api.RenderPassEncoderSetViewport(toneMapPass, 0, 0, size.X, size.Y, 0, 1);
                         }
+                        DrawViews(toneMapPass, size, drewViews);
                     }
                 }
 

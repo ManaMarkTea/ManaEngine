@@ -141,6 +141,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `open_level` | `path` | Opens a level in the editor, as File > Open does |
 | `wait` | `frames` | Holds that many rendered frames (loading, physics settling, an animation) |
 | `move_camera` | `position`, `target`, `frames`, `background`, `fov` | Puts the editor camera somewhere, facing a point; with `frames`, glides there eased (`background` lets the script go on meanwhile); `fov` sets the vertical field of view in degrees (55 by default) |
+| `view` | `name`, `rect` (x, y, width, height: shares of the window from its top left), `position`, `target`, `fov`, `visible` | An extra camera (`ManaView`) at `position` facing `target`, drawn into `rect` over the main picture; `visible: false` takes it away (`name: "*"` all). Fixture: `Tools/Automation/Checks/extra-views.json` |
 | `select_node` | `name` | Selects a node by name (brings up its Inspector and gizmo), or a scene by name (its level settings and game modes) |
 | `screenshot` | `path`, `clean` | Writes the next frame to a PNG (WebGPU only); `clean` leaves out every panel and the HUD -- the scene across the whole window |
 | `wind` | `position` (speed m/s, direction degrees, gustiness) | Sets the world wind (`ManaWind`): 0 is a glassy pond, 2.5 the default breeze, 4 a fresh one, 12+ chop |
@@ -395,6 +396,16 @@ are baked from; the live editor draws new ones with the GPU instead.
   let go with `DetachRig(rig)`. The character's `ManaSpringArmComponent` is one (`IManaCameraLookRig`: it takes mouse look);
   a game mode that frames the shot itself uses `ManaComputedCameraRig` (the ManaGames repo's Train Yard Wars and Yacht Jousting) or its own rig
   (`RunnerCamera`), and detaches it on `Suspend` (F8) -- never by borrowing `ShouldCapture*Input`.
+- **Extra views:** `ManaWorld.Views` holds `ManaView`s -- more cameras, each drawn into a `Rect` of the window (shares,
+  from the top left) over the main picture: picture-in-picture, a mirror, debugging close-ups, a split screen's other
+  half. A view has its own `Position`/`Rotation` (`LookAt`), `FieldOfViewDegrees`, clip planes, or a `Rig`
+  (`IManaCameraRig`, evaluated after the scene moves, as the main camera's is). `CreateRenderScene` hands them over as
+  `ManaRenderScene.Views` (`ManaRenderView`, projection made for the rectangle's shape); the context draws each before
+  the main picture into a `ManaWebGpuViewTarget` of its own size (HDR, bloom, depth; kept between frames), submitted on
+  its own as the VR eyes are, then tone-maps it into its rectangle under the UI. A view is a whole scene render with
+  shadows and lights but no ambient occlusion, reflection capture, probe bake or post-effect masks (`ManaWebGpuFrame.ExtraView`)
+  and FXAA in place of SMAA, so keep them few and small. Off while VR draws. The main camera still fills the window, so
+  true split screen (the main camera in half) is not there yet.
 - **Engine pieces for games** (use these before writing a game's own): `ManaModelLibrary`/`ManaModel` (models and
   prefabs, read once, placed as shared copies, "Owner" parts painted -- the look only), `ManaPrefabs` (`Spawn` a prefab
   with its scripts, colliders and sounds, `Find` a named part, `Despawn`; the app sets the spawner, the editor does),

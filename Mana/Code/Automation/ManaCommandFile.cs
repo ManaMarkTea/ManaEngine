@@ -95,6 +95,9 @@ namespace Mana.Code.Automation
 
         /// <summary>animate, walk: animation playback speed (1 as authored).</summary>
         public float? Speed { get; set; }
+
+        /// <summary>view: x, y, width and height as shares of the window, from its top left.</summary>
+        public float[]? Rect { get; set; }
     }
 
     public static class ManaCommandFile

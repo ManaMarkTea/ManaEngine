@@ -44,6 +44,10 @@ namespace ManaGraphics.Code.Graphics.Pipelines
 
         public override void AfterScene(ManaWebGpuFrame frame)
         {
+            if (frame.ExtraView)
+            {
+                return;
+            }
             _drawn = 0;
             var scoped = frame.Scene.ScopedPostEffects;
             if (scoped == 0 || frame.SceneSuspended || frame.Depth == null || frame.Width == 0 || frame.Height == 0)

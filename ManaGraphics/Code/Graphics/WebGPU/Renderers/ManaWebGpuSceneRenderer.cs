@@ -29,7 +29,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private bool _retroActive;
         private ManaWebGpuLightClusters? _lights;
         private Vector2D<int> _size;
-        private readonly ManaWebGpuHdrPostProcessor _hdr;
+        // The main picture's HDR target, or an extra view's while EncodeView draws it.
+        private ManaWebGpuHdrPostProcessor _hdr;
+        private bool _drawingView;
         private readonly ManaWebGpuParticlePass _particles;
         // In frame order; each owns its pipelines (see ManaWebGpuRenderPass).
         private readonly List<ManaWebGpuRenderPass> _passes = new();
@@ -162,16 +164,48 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 _lights!.Update(scene, new System.Numerics.Vector2(_size.X, _size.Y));
             }
             var uniform = ManaWebGpuFrameUniform.For(scene, _shadowMap, _lights.Clusters, seconds);
+            // Extra views draw without occlusion: its history is the main picture's.
             uniform.ProbeVolumeMin = _probes.Volume.FrameMin;
             uniform.ProbeVolumeExtent = _probes.Volume.FrameExtent;
             // x on when the occlusion is drawn this frame (the pass decides the same way); zw the viewport to read it by.
             var occlusion = 0.0f;
-            if (scene.IrradianceSettings.AmbientOcclusion > 0.0f && !ManaWebGpuDevice.UseMobileRendering)
+            if (scene.IrradianceSettings.AmbientOcclusion > 0.0f && !ManaWebGpuDevice.UseMobileRendering && !_drawingView)
             {
                 occlusion = 1.0f;
             }
             uniform.AmbientOcclusion = new System.Numerics.Vector4(occlusion, 0.0f, _size.X, _size.Y);
             _bindings!.WriteFrame(Queue, uniform);
+        }
+
+        /// <summary>
+        /// One extra view: the scene from <paramref name="scene"/>'s camera (the view's) into <paramref name="target"/>'s
+        /// own HDR target, ready for <see cref="DrawView"/>. Call before the main picture's <see cref="UpdateFrame"/> and
+        /// submit it on its own: the two share the frame uniform, which a queue write updates between submits.
+        /// </summary>
+        public void EncodeView(CommandEncoder* encoder, ManaRenderScene scene, ManaWebGpuViewTarget target, Color clearColor, float seconds)
+        {
+            var mainHdr = _hdr;
+            var mainSize = _size;
+            _hdr = target.Hdr;
+            _size = target.Size;
+            _drawingView = true;
+            try
+            {
+                UpdateFrame(scene, seconds);
+                Encode(encoder, scene, target, null, clearColor, false, seconds);
+            }
+            finally
+            {
+                _hdr = mainHdr;
+                _size = mainSize;
+                _drawingView = false;
+            }
+        }
+
+        /// <summary>Tone-maps an extra view drawn by <see cref="EncodeView"/> into the pass, at whatever viewport is set.</summary>
+        public void DrawView(RenderPassEncoder* pass, ManaWebGpuViewTarget target)
+        {
+            target.Hdr.Draw(pass, fxaa: true);
         }
 
         /// <summary>
@@ -187,8 +221,12 @@ namespace ManaGraphics.Code.Graphics.Renderers
             var useHdr = hdrView != null;
             var sceneTarget = useHdr ? hdrView : surfaceView;
             var frame = FillFrame(encoder, scene, surface, sceneTarget, useHdr, suspended, seconds);
-            _antiAliasing = scene.IrradianceSettings.AntiAliasing;
-            var msaa = useHdr && !suspended && _antiAliasing == ManaAntiAliasing.Msaa && frame.Width > 0 && frame.Height > 0;
+            // An extra view keeps out of the main picture's anti-aliasing and filter state, and its sized targets.
+            if (!_drawingView)
+            {
+                _antiAliasing = scene.IrradianceSettings.AntiAliasing;
+            }
+            var msaa = useHdr && !suspended && !_drawingView && _antiAliasing == ManaAntiAliasing.Msaa && frame.Width > 0 && frame.Height > 0;
             frame.SampleCount = 1;
             if (msaa)
             {
@@ -276,6 +314,15 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 pass.AfterScene(frame);
             }
             LastDrawMs = drawStopwatch.Elapsed.TotalMilliseconds;
+
+            if (_drawingView)
+            {
+                if (useHdr)
+                {
+                    _hdr.Process(encoder);
+                }
+                return !useHdr;
+            }
 
             _retroActive = false;
             if (useHdr)
@@ -366,6 +413,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             var environment = _environment.Map;
             _frame.EnvironmentMap = environment == null ? null : environment.EnvironmentMapResource.TextureView;
             _frame.SceneSuspended = suspended;
+            _frame.ExtraView = _drawingView;
             _frame.Width = (uint)Math.Max(surface.Size.X, 0);
             _frame.Height = (uint)Math.Max(surface.Size.Y, 0);
             return _frame;

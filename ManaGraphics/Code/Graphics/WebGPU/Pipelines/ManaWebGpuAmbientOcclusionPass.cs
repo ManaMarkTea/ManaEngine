@@ -97,6 +97,11 @@ namespace ManaGraphics.Code.Graphics.Pipelines
 
         public override void Prepare(ManaWebGpuFrame frame)
         {
+            // The occlusion and its history stay the main picture's; the frame uniform tells the view's shading to skip it.
+            if (frame.ExtraView)
+            {
+                return;
+            }
             var settings = frame.Scene.IrradianceSettings;
             if (settings.AmbientOcclusion <= 0.0f || ManaWebGpuDevice.UseMobileRendering || frame.Width == 0 || frame.Height == 0)
             {

@@ -1,0 +1,12 @@
+[
+  {"type":"open_level","path":"Content/Levels/Tests/Shadow Contact.manalevel"}, {"type":"wait","frames":300},
+  {"type":"sky","name":"Day"}, {"type":"wait","frames":30},
+  {"type":"move_camera","position":[50,5,58],"target":[50,0.5,40]},
+  {"type":"view","name":"top","rect":[0.02,0.62,0.3,0.34],"position":[50,22,46],"target":[50,0,45]},
+  {"type":"view","name":"side","rect":[0.68,0.62,0.3,0.34],"position":[64,2,44],"target":[50,0.5,44],"fov":40},
+  {"type":"wait","frames":30}, {"type":"screenshot","path":"@@OUT@@.two.png","clean":true},
+  {"type":"view","name":"side","visible":false}, {"type":"view","name":"top","rect":[0.5,0,0.5,1]},
+  {"type":"wait","frames":10}, {"type":"screenshot","path":"@@OUT@@.split.png","clean":true},
+  {"type":"view","name":"*","visible":false}, {"type":"wait","frames":10}, {"type":"screenshot","path":"@@OUT@@.none.png","clean":true},
+  {"type":"quit"}
+]

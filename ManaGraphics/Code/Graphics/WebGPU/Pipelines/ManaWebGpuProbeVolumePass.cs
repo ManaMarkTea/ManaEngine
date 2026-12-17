@@ -25,6 +25,10 @@ namespace ManaGraphics.Code.Graphics.Pipelines
 
         public override void Prepare(ManaWebGpuFrame frame)
         {
+            if (frame.ExtraView)
+            {
+                return;
+            }
             if (Volume.Update(frame.Encoder, frame.Scene, frame.EnvironmentMap))
             {
                 _bindings.SetProbeVolume(Volume.Red, Volume.Green, Volume.Blue);

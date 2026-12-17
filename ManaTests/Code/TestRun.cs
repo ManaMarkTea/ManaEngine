@@ -99,6 +99,7 @@ public static class TestRunner
         ("Mana", "retro filter", RetroFilterChecks.Run),
         ("Mana", "material render instances", MaterialRenderInstanceChecks.Run),
         ("Mana", "cloth", ClothChecks.Run),
+        ("Mana", "extra views", ExtraViewChecks.Run),
         ("Mana", "scatter", ScatterChecks.Run),
         ("Mana", "texture library", TextureLibraryChecks.Run),
         ("Mana", "sprites", SpriteChecks.Run),
