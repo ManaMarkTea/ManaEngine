@@ -33,6 +33,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private ManaWebGpuHdrPostProcessor _hdr;
         private bool _drawingView;
         private bool _viewSkyOff;
+        // An extra view's meshes: only those within its far clip, so a close-up skips the rest of the level.
+        private readonly List<ManaWebGpuSceneMesh> _viewMeshes = new();
         private readonly ManaWebGpuParticlePass _particles;
         // In frame order; each owns its pipelines (see ManaWebGpuRenderPass).
         private readonly List<ManaWebGpuRenderPass> _passes = new();
@@ -158,7 +160,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// <summary>Fits the shadow cascades to the camera and writes the frame uniform every pass binds.</summary>
         public void UpdateFrame(ManaRenderScene scene, float seconds)
         {
-            _shadowMap.UpdateCascades(scene);
+            if (!_drawingView)
+            {
+                _shadowMap.UpdateCascades(scene);
+            }
             // The scene draws at the framebuffer's size, so that is what a pixel's cell is worked out against.
             using (ManaFrameProfiler.Measure("GPU: Light Clusters"))
             {
@@ -406,6 +411,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _frame.Encoder = encoder;
             _frame.Scene = scene;
             _frame.Meshes = _meshes.Meshes;
+            if (_drawingView)
+            {
+                _frame.Meshes = WithinReach(_meshes.Meshes, scene.Camera);
+            }
             _frame.Bindings = _bindings!;
             _frame.SceneColorFormat = _hdr.SceneFormat;
             _frame.Depth = surface.Depth;
@@ -422,6 +431,25 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _frame.Width = (uint)Math.Max(surface.Size.X, 0);
             _frame.Height = (uint)Math.Max(surface.Size.Y, 0);
             return _frame;
+        }
+
+        private List<ManaWebGpuSceneMesh> WithinReach(IReadOnlyList<ManaWebGpuSceneMesh> meshes, ManaCameraData camera)
+        {
+            _viewMeshes.Clear();
+            var eye = camera.Position;
+            var reach = camera.FarClipPlane;
+            var reachSquared = reach * reach;
+            foreach (var mesh in meshes)
+            {
+                var instance = mesh.Instance;
+                var (min, max) = instance.MeshData.WorldBounds(instance.WorldTransform);
+                var nearest = System.Numerics.Vector3.Clamp(eye, min, max);
+                if (System.Numerics.Vector3.DistanceSquared(nearest, eye) <= reachSquared)
+                {
+                    _viewMeshes.Add(mesh);
+                }
+            }
+            return _viewMeshes;
         }
 
         public override void Dispose()

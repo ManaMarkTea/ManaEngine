@@ -403,8 +403,10 @@ are baked from; the live editor draws new ones with the GPU instead.
   past a short far clip -- inside a cave the sky would show through the cut-off rock. `CreateRenderScene` hands them over as
   `ManaRenderScene.Views` (`ManaRenderView`, projection made for the rectangle's shape); the context draws each before
   the main picture into a `ManaWebGpuViewTarget` of its own size (HDR, bloom, depth; kept between frames), submitted on
-  its own as the VR eyes are, then tone-maps it into its rectangle under the UI. A view is a whole scene render with
-  shadows and lights but no ambient occlusion, reflection capture, probe bake or post-effect masks (`ManaWebGpuFrame.ExtraView`)
+  its own as the VR eyes are, then tone-maps it into its rectangle under the UI. A view draws only meshes within its far clip (a short one makes a close-up cheap) and
+  reads the main picture's sun-shadow cascades (drawn last frame) rather than redrawing them -- far from the main camera
+  it is unshadowed --; it has lights but no
+  ambient occlusion, reflection capture, probe bake or post-effect masks (`ManaWebGpuFrame.ExtraView`)
   and FXAA in place of SMAA, so keep them few and small. Off while VR draws. The main camera still fills the window, so
   true split screen (the main camera in half) is not there yet.
 - **Engine pieces for games** (use these before writing a game's own): `ManaModelLibrary`/`ManaModel` (models and

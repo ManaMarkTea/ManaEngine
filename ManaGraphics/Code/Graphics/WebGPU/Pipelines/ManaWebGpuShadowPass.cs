@@ -28,7 +28,8 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         // nothing: the room's floor would only shadow itself.
         public override void Prepare(ManaWebGpuFrame frame)
         {
-            if (!ManaWebGpuShadowMap.IsCasting(frame.Scene))
+            // Extra views read the main picture's cascades, drawn last frame: redrawing them per view cost the most.
+            if (!ManaWebGpuShadowMap.IsCasting(frame.Scene) || frame.ExtraView)
             {
                 return;
             }
