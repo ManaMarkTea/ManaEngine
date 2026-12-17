@@ -67,7 +67,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             // away hidden pixels before their lighting runs rather than after.
             var eye = frame.Scene.Camera.Position;
             _opaque.Clear();
-            foreach (var sceneMesh in frame.Meshes)
+            foreach (var sceneMesh in frame.VisibleMeshes)
             {
                 if (!sceneMesh.Instance.IsTransparent && !sceneMesh.Instance.AlwaysOnTop)
                 {
@@ -151,13 +151,13 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 _boundPipeline = pbr;
                 _customGroupBound = false;
             }
-            if (frame.Meshes.Count == 0)
+            if (frame.VisibleMeshes.Count == 0)
             {
                 return;
             }
 
             var cameraPosition = frame.Scene.Camera.Position;
-            foreach (var sceneMesh in frame.Meshes
+            foreach (var sceneMesh in frame.VisibleMeshes
                 .Where(mesh => mesh.Instance.IsTransparent && !mesh.Instance.AlwaysOnTop)
                 .OrderByDescending(mesh => Vector3.DistanceSquared(mesh.Instance.WorldTransform.Translation, cameraPosition)))
             {

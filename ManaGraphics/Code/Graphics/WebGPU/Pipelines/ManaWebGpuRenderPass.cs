@@ -50,6 +50,9 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         public CommandEncoder* Encoder;
         public ManaRenderScene Scene = null!;
         public IReadOnlyList<ManaWebGpuSceneMesh> Meshes = [];
+        /// <summary>The meshes that can land in the camera's view: what the material pass draws. <see cref="Meshes"/> keeps
+        /// everything, for what off-screen meshes still affect (shadows cast into view, reflections).</summary>
+        public IReadOnlyList<ManaWebGpuSceneMesh> VisibleMeshes = [];
         public ManaWebGpuSceneBindings Bindings = null!;
         public TextureFormat SceneColorFormat;
         /// <summary>What the scene pass draws into: the HDR target, or the surface when there is no post.</summary>

@@ -35,6 +35,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private bool _viewSkyOff;
         // An extra view's meshes: only those within its far clip, so a close-up skips the rest of the level.
         private readonly List<ManaWebGpuSceneMesh> _viewMeshes = new();
+        private readonly List<ManaWebGpuSceneMesh> _visibleMeshes = new();
         private readonly ManaWebGpuParticlePass _particles;
         // In frame order; each owns its pipelines (see ManaWebGpuRenderPass).
         private readonly List<ManaWebGpuRenderPass> _passes = new();
@@ -415,6 +416,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 _frame.Meshes = WithinReach(_meshes.Meshes, scene.Camera);
             }
+            _frame.VisibleMeshes = InView(_frame.Meshes, scene.Camera);
             _frame.Bindings = _bindings!;
             _frame.SceneColorFormat = _hdr.SceneFormat;
             _frame.Depth = surface.Depth;
@@ -431,6 +433,40 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _frame.Width = (uint)Math.Max(surface.Size.X, 0);
             _frame.Height = (uint)Math.Max(surface.Size.Y, 0);
             return _frame;
+        }
+
+        /// <summary>
+        /// The meshes whose bounding sphere meets the camera's frustum, tested relative to the camera (exact at planet
+        /// scale). Handles drawn on top always stay.
+        /// </summary>
+        private List<ManaWebGpuSceneMesh> InView(IReadOnlyList<ManaWebGpuSceneMesh> meshes, ManaCameraData camera)
+        {
+            _visibleMeshes.Clear();
+            var rotation = camera.View;
+            rotation.M41 = 0.0f;
+            rotation.M42 = 0.0f;
+            rotation.M43 = 0.0f;
+            var viewProjection = rotation * camera.Projection;
+            foreach (var mesh in meshes)
+            {
+                var instance = mesh.Instance;
+                if (instance.AlwaysOnTop)
+                {
+                    _visibleMeshes.Add(mesh);
+                    continue;
+                }
+                var (min, max) = instance.MeshData.Bounds;
+                var world = instance.WorldTransform;
+                var centre = System.Numerics.Vector3.TransformNormal((min + max) * 0.5f, world) + instance.PositionRelativeTo(camera);
+                var scale = MathF.Max(new System.Numerics.Vector3(world.M11, world.M12, world.M13).Length(),
+                    MathF.Max(new System.Numerics.Vector3(world.M21, world.M22, world.M23).Length(), new System.Numerics.Vector3(world.M31, world.M32, world.M33).Length()));
+                var radius = (max - min).Length() * 0.5f * scale;
+                if (ManaFrustumTest.SphereMeets(viewProjection, centre, radius))
+                {
+                    _visibleMeshes.Add(mesh);
+                }
+            }
+            return _visibleMeshes;
         }
 
         private List<ManaWebGpuSceneMesh> WithinReach(IReadOnlyList<ManaWebGpuSceneMesh> meshes, ManaCameraData camera)
