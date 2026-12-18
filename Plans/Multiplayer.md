@@ -78,7 +78,8 @@ of `Step`.
   independent visual rig of the level character, without a physics body, with interpolated feet, yaw and clip speed.
 - Cars use a positional mono version of the level's recorded engine loop with RPM pitch, throttle and distance.
 - The Multiplayer HUD opens a roster with host, ping, LAN options and a room code for Hera. Players travel
-  independently. Shared race state and avatars are available on the host's stage. Test cross-stage travel further.
+  independently; each stage's race and avatars are run by its own world host (below). Checked 2026-12-18 with two
+  processes: the host leaving mid-race, and both players crossing to Kestrel Mountain at different times.
 
 ## Replication API (2026-12-18)
 
@@ -107,9 +108,15 @@ internal sealed partial class Door : ManaNetObject
 1. In BeginPlay, keep a `new ManaNetWorld(session.Net, stageKey)` when a session exists. Register the same
    `world.Register("door", () => new Door())` on each peer before polling. Dispose the world in EndPlay.
    Use a distinct channel for each concurrent world. Channel 249 belongs to level transforms, 250 is the default.
-2. After welcome, the host calls `world.Spawn("door", ownerId)`. Subscribe to Created and Removed or override
+2. After welcome, the world's host (`world.IsHost`, not the session's) calls `world.Spawn("door", ownerId)`. Subscribe to Created and Removed or override
    Spawned and Despawned. Initial values arrive before Spawned. Check Ready after the snapshot and Error for
    incompatible schemas. Use Transfer and Despawn on the host. Departure returns ownership to the host.
+
+   **World hosts** (2026-12-18): each world elects its own host among the peers with that scope open -- the one
+   there longest by the relay clock (`Here` messages carry the arrival; members answer newcomers). A peer alone
+   waits `ClaimDelay` (0.25 s) plus two round trips before ruling; the session host may rule at once and gives way
+   if an older member answers, dropping what it made meanwhile. So a level the session host is not in still runs,
+   and a player arriving never takes a world over mid-game. Joining costs one more round trip than before.
 3. Use `door.SendToggle()`. Generated calls omit the first parameter, which receives the relay sender id.
    ServerRpc accepts requests from observers. Check permissions and game rules inside the handler.
    ClientRpc takes a destination before the payload on send. MulticastRpc includes the host. Only the host

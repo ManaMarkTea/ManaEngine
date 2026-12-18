@@ -88,9 +88,64 @@ public static class ReplicationChecks
         host.Runner.End();
     }
 
+    // A world (a level, a stage) is ruled by its longest member, wherever the session host is.
+    private static void ScopedHosts(Action<string, bool, string> check)
+    {
+        var relay = new ManaNetRelay("scopes");
+        using var a = new ManaNetSession(new ManaLoopbackTransport(relay), "scopes", "A");
+        using var b = new ManaNetSession(new ManaLoopbackTransport(relay), "scopes", "B");
+        using var c = new ManaNetSession(new ManaLoopbackTransport(relay), "scopes", "C");
+        ManaNetSession[] all = [a, b, c];
+        void Settle()
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                foreach (var peer in all)
+                {
+                    if (peer.Connected || peer.LocalId == 0)
+                    {
+                        peer.Poll();
+                    }
+                }
+                Thread.Sleep(1);
+            }
+        }
+        ManaNetWorld Open(ManaNetSession session)
+        {
+            var world = new ManaNetWorld(session, "far") { ClaimDelay = 0 };
+            world.Register("probe", () => new NetProbe());
+            return world;
+        }
+        Settle();
+        var first = Open(b);
+        Settle();
+        var second = Open(c);
+        Settle();
+        check("a world the session host is not in elects its own host", a.IsHost && first.IsHost
+            && second.HostId == b.LocalId && second.Ready, $"{first.HostId} {second.HostId}");
+        var probe = (NetProbe)first.Spawn("probe", initialize: item => ((NetProbe)item).Score = 4);
+        Settle();
+        var arriving = Open(a);
+        Settle();
+        check("the session host arriving later does not take the world over", first.IsHost && arriving.HostId == b.LocalId
+            && arriving.Ready && arriving.Error == null && arriving.Objects.Count == 1
+            && ((NetProbe)arriving.Objects[probe.NetworkId]).Score == 4, $"{arriving.HostId} {arriving.Objects.Count} {arriving.Error}");
+        first.Dispose();
+        Settle();
+        var kept = (NetProbe)second.Objects[probe.NetworkId];
+        check("the next oldest member rules when the host leaves the world", second.IsHost && arriving.HostId == c.LocalId
+            && kept.Score == 4 && arriving.Objects.Count == 1, $"{second.HostId} {arriving.HostId}");
+        kept.Score = 5;
+        Settle();
+        check("the new world host's changes reach the others", ((NetProbe)arriving.Objects[probe.NetworkId]).Score == 5, "");
+        second.Dispose();
+        arriving.Dispose();
+    }
+
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
         AuthoredNodes(check);
+        ScopedHosts(check);
         CloseDuringHandover(check);
         var prediction = new ManaPrediction<int, int>(0, (state, input) => state + input, 2);
         prediction.Predict(1);
@@ -163,7 +218,7 @@ public static class ReplicationChecks
         // Bypass the local setter. An owner delta containing a host field must fail atomically.
         var forged = new ManaNetWriter();
         forged.WriteString("stage");
-        forged.WriteUInt(b.HostTerm);
+        forged.WriteUInt(client.Term);
         forged.WriteByte(2); // Op.State
         forged.WriteUInt(copy.NetworkId);
         forged.WriteUInt(1);
@@ -234,6 +289,9 @@ public static class ReplicationChecks
         }
         using var e = Join();
         using var joining = World(e);
+        // Announce and hear the host, then ask it for the baseline.
+        e.Poll();
+        b.Poll();
         e.Poll();
         b.Poll();
         e.Poll();

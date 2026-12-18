@@ -92,7 +92,7 @@ public abstract class ManaNetObject
         var bit = 1UL << index;
         if (_applying != index && Network != null)
         {
-            if (!Network.Session.IsHost && (!IsOwner || (OwnerFields & bit) == 0))
+            if (!Network.IsHost && (!IsOwner || (OwnerFields & bit) == 0))
             {
                 throw new InvalidOperationException("No authority to change this property.");
             }

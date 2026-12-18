@@ -1,9 +1,18 @@
 namespace Mana.Code.Networking;
 
-/// <summary>One replicated scope per reserved session channel. Register factories before the first poll.</summary>
+/// <summary>
+/// One replicated scope per reserved session channel. Register factories before the first poll. Its host is elected
+/// among the peers that have this scope open, not the session's: the member there longest (relay clock), so a peer
+/// arriving never takes over a world mid-game, and one in another level never rules this one.
+/// </summary>
 public sealed class ManaNetWorld : IDisposable
 {
-    private enum Op : byte { Request, Create, State, Destroy, Call, Begin, End, Available, Leave }
+    private enum Op : byte { Request, Create, State, Destroy, Call, Begin, End, Available, Leave, Here }
+    private readonly Dictionary<byte, double> _members = new();
+    private double _arrival;
+    private double _claimAt;
+    private bool _announced;
+    private byte _host;
     private readonly Dictionary<string, Func<ManaNetObject>> _factories = new(StringComparer.Ordinal);
     private readonly Dictionary<uint, ManaNetObject> _objects = new();
     private readonly Dictionary<byte, HashSet<uint>> _observers = new();
@@ -24,6 +33,15 @@ public sealed class ManaNetWorld : IDisposable
     public string? Error { get; private set; }
     public event Action<ManaNetObject>? Created;
     public event Action<ManaNetObject>? Removed;
+    /// <summary>The peer ruling this world; 0 while it is still being found.</summary>
+    public byte HostId => _host;
+    public bool IsHost => _host != 0 && _host == Session.LocalId;
+    /// <summary>Changes with every host; messages from another term are stale and dropped.</summary>
+    public uint Term { get; private set; }
+    /// <summary>Peers, besides this one, with this world open.</summary>
+    public IReadOnlyCollection<byte> Members => _members.Keys;
+    /// <summary>Seconds (plus two round trips) a peer alone here waits to hear of an older member before it rules.</summary>
+    public double ClaimDelay { get; set; } = 0.25;
 
     public ManaNetWorld(ManaNetSession session, string scope, byte channel = 250)
     {
@@ -33,7 +51,6 @@ public sealed class ManaNetWorld : IDisposable
         session.Reserve(channel, Receive);
         session.Polled += Tick;
         session.PeerLeft += Left;
-        session.HostChanged += Handover;
         session.Reconnecting += Reset;
         session.Disconnected += Closed;
     }
@@ -45,7 +62,7 @@ public sealed class ManaNetWorld : IDisposable
         RequireHost();
         if (owner == 0)
         {
-            owner = Session.HostId;
+            owner = _host;
         }
         ArgumentNullException.ThrowIfNull(Session.Peer(owner));
         var model = _factories[kind]();
@@ -115,7 +132,7 @@ public sealed class ManaNetWorld : IDisposable
     private void RequireHost(ManaNetObject? model = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!Session.IsHost || (model != null && model.Network != this))
+        if (!IsHost || (model != null && model.Network != this))
         {
             throw new InvalidOperationException("This operation requires the host of this world.");
         }
@@ -125,7 +142,7 @@ public sealed class ManaNetWorld : IDisposable
     {
         var w = new ManaNetWriter();
         w.WriteString(_scope);
-        w.WriteUInt(Session.HostTerm);
+        w.WriteUInt(Term);
         w.WriteByte((byte)op);
         if (model != null)
         {
@@ -175,6 +192,10 @@ public sealed class ManaNetWorld : IDisposable
 
     private void Reset()
     {
+        _announced = false;
+        _members.Clear();
+        _host = 0;
+        Term = 0;
         Handover();
         foreach (var model in _objects.Values.ToArray())
         {
@@ -195,16 +216,73 @@ public sealed class ManaNetWorld : IDisposable
         }
     }
 
-    private void Left(ManaNetPeer peer)
+    private void Left(ManaNetPeer peer) => Depart(peer.Id);
+
+    // Gone from the session or only from this world: re-elect first, so a successor takes the departed's objects.
+    private void Depart(byte id)
     {
-        _baselines.Remove(peer.Id);
-        _observers.Remove(peer.Id);
-        if (Session.IsHost)
+        _baselines.Remove(id);
+        _observers.Remove(id);
+        _members.Remove(id);
+        Elect();
+        if (IsHost)
         {
-            foreach (var model in _objects.Values.Where(m => m.OwnerId == peer.Id).ToArray())
+            foreach (var model in _objects.Values.Where(m => m.OwnerId == id).ToArray())
             {
-                Transfer(model, Session.HostId);
+                Transfer(model, _host);
             }
+        }
+    }
+
+    private void SendHere(byte to = 0)
+    {
+        var w = Header(Op.Here);
+        w.WriteDouble(_arrival);
+        Send(w, to);
+    }
+
+    private void Elect()
+    {
+        if (!_announced)
+        {
+            return;
+        }
+        var best = Session.LocalId;
+        var at = _arrival;
+        foreach (var (id, arrived) in _members)
+        {
+            if (arrived < at || (arrived == at && id < best))
+            {
+                best = id;
+                at = arrived;
+            }
+        }
+        // Alone at the top, wait a moment for an older member to answer; the session host may rule at once.
+        if (best == Session.LocalId && !Session.IsHost && Session.Time < _claimAt)
+        {
+            best = 0;
+        }
+        if (best == _host)
+        {
+            return;
+        }
+        var deposed = IsHost;
+        _host = best;
+        Term = 0;
+        if (best != 0)
+        {
+            var bits = BitConverter.DoubleToInt64Bits(at);
+            Term = unchecked((uint)bits ^ (uint)(bits >> 32) ^ ((uint)best << 24)) | 1;
+        }
+        Handover();
+        if (deposed)
+        {
+            // An older member turned up: what this peer made while it thought it ruled is not the world's.
+            foreach (var model in _objects.Values.ToArray())
+            {
+                Remove(model);
+            }
+            _lastId = 0;
         }
     }
 
@@ -214,17 +292,25 @@ public sealed class ManaNetWorld : IDisposable
         {
             return;
         }
-        if (!_started)
+        if (!_announced)
+        {
+            _announced = true;
+            _arrival = Session.Time;
+            _claimAt = _arrival + ClaimDelay + 2 * Session.RoundTrip;
+            SendHere();
+        }
+        Elect();
+        if (!_started && _host != 0)
         {
             _started = true;
-            Ready = Session.IsHost;
+            Ready = IsHost;
             if (Ready)
             {
                 Send(Header(Op.Available));
             }
             else
             {
-                Send(Header(Op.Request), Session.HostId);
+                Send(Header(Op.Request), _host);
             }
         }
         if (_baselines.Count != 0)
@@ -293,7 +379,7 @@ public sealed class ManaNetWorld : IDisposable
             model.Deferred = 0;
             var w = Header(Op.State, model);
             model.Write(w, model.Dirty);
-            if (Session.IsHost)
+            if (IsHost)
             {
                 foreach (var (peer, visible) in _observers)
                 {
@@ -318,7 +404,7 @@ public sealed class ManaNetWorld : IDisposable
             }
             else
             {
-                Send(w, Session.HostId);
+                Send(w, _host);
             }
             model.Dirty = 0;
             model.FromOwner = 0;
@@ -341,7 +427,7 @@ public sealed class ManaNetWorld : IDisposable
         var call = model.Calls[id];
         if (call.Route == ManaRpcRoute.Server)
         {
-            target = Session.HostId;
+            target = _host;
         }
         else
         {
@@ -377,27 +463,48 @@ public sealed class ManaNetWorld : IDisposable
     private void Receive(ManaNetMessage message)
     {
         var r = message.Body;
-        if (r.ReadString() != _scope || r.ReadUInt() != Session.HostTerm)
+        if (r.ReadString() != _scope)
         {
             return;
         }
+        var term = r.ReadUInt();
         var op = (Op)r.ReadByte();
-        var host = message.From == Session.HostId;
+        // Membership is outside the terms: it is how the members agree on one.
+        if (op == Op.Here)
+        {
+            var arrived = r.ReadDouble();
+            if (!double.IsFinite(arrived) || Session.Peer(message.From) == null)
+            {
+                return;
+            }
+            var known = _members.ContainsKey(message.From);
+            _members[message.From] = arrived;
+            if (!known && _announced)
+            {
+                SendHere(message.From);
+            }
+            Elect();
+            return;
+        }
+        if (op == Op.Leave)
+        {
+            Depart(message.From);
+            return;
+        }
+        if (term != Term || _host == 0)
+        {
+            return;
+        }
+        var host = message.From == _host;
         if (op == Op.Available && host)
         {
             if (_started)
             {
-                Send(Header(Op.Request), Session.HostId);
+                Send(Header(Op.Request), _host);
             }
             return;
         }
-        if (op == Op.Leave && Session.IsHost)
-        {
-            _baselines.Remove(message.From);
-            _observers.Remove(message.From);
-            return;
-        }
-        if (op == Op.Request && Session.IsHost)
+        if (op == Op.Request && IsHost)
         {
             if (!_baselines.ContainsKey(message.From))
             {
@@ -407,7 +514,7 @@ public sealed class ManaNetWorld : IDisposable
             }
             return;
         }
-        if (!host && (!Session.IsHost || !_observers.ContainsKey(message.From)))
+        if (!host && (!IsHost || !_observers.ContainsKey(message.From)))
         {
             return;
         }
@@ -490,7 +597,7 @@ public sealed class ManaNetWorld : IDisposable
                     return;
                 }
                 var call = model.Calls[index];
-                if ((call.Route == ManaRpcRoute.Server) != Session.IsHost)
+                if ((call.Route == ManaRpcRoute.Server) != IsHost)
                 {
                     return;
                 }
@@ -511,16 +618,16 @@ public sealed class ManaNetWorld : IDisposable
         {
             return;
         }
-        if (Session.Connected && !Session.IsHost)
+        if (Session.Connected && _announced)
         {
-            Send(Header(Op.Leave), Session.HostId);
+            // Everyone: members drop this peer and, were it the host, elect the next.
+            Send(Header(Op.Leave));
         }
         _disposed = true;
         Ready = false;
         Session.On(_channel, null);
         Session.Polled -= Tick;
         Session.PeerLeft -= Left;
-        Session.HostChanged -= Handover;
         Session.Reconnecting -= Reset;
         Session.Disconnected -= Closed;
         foreach (var model in _objects.Values.ToArray())

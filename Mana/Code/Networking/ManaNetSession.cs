@@ -284,7 +284,7 @@ namespace Mana.Code.Networking
                         _peers.Add(new ManaNetPeer(reader.ReadByte(), reader.ReadString()));
                     }
                     _peers.Sort((a, b) => a.Id.CompareTo(b.Id));
-                    ManaLog.WriteDiagnostic($"[Net] Welcomed as player {LocalId} of {_peers.Count}");
+                    ManaLog.WriteDiagnostic($"[Net] Welcomed as player {LocalId}, {_peers.Count} online");
                     _nextPing = 0;
                     Welcomed?.Invoke();
                     break;

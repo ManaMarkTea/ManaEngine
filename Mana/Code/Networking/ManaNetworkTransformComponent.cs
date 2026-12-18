@@ -81,7 +81,7 @@ internal sealed class ManaNetLevel : IDisposable
             return;
         }
         _world.Session.Polled -= Start;
-        if (!_world.Session.IsHost)
+        if (!_world.IsHost)
         {
             return;
         }
