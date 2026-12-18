@@ -25,6 +25,7 @@ namespace Mana.Code.Networking
         private const int ClockSamples = 8;
 
         private IManaNetTransport _transport;
+        private ManaNetLag? _lag;
         private Uri? _address;
         private int _attempts;
         private double _retryAt;
@@ -51,20 +52,35 @@ namespace Mana.Code.Networking
 
         /// <summary>Hosts a game: a relay on <paramref name="port"/> for others to join, and this player on it in-process.</summary>
         [UnsupportedOSPlatform("browser")]
-        public static ManaNetSession Host(string game, string playerName, int port = ManaWebSocketRelayServer.DefaultPort)
+        public static ManaNetSession Host(string game, string playerName, int port = ManaWebSocketRelayServer.DefaultPort, ManaNetLag? lag = null)
         {
             var relay = new ManaNetRelay(game);
             var server = new ManaWebSocketRelayServer(relay, port);
             ManaLog.WriteDiagnostic($"[Net] Hosting {game} on port {server.Port}");
-            return new ManaNetSession(new ManaLoopbackTransport(relay), game, playerName, server);
+            IManaNetTransport transport = new ManaLoopbackTransport(relay);
+            if (lag is { } bad)
+            {
+                transport = new ManaLaggedTransport(transport, bad);
+            }
+            return new ManaNetSession(transport, game, playerName, server);
         }
 
         /// <summary>Joins a relay by address: <c>ws://host:7777</c>, <c>wss://...</c>, or a bare host name (port 7777).</summary>
-        public static ManaNetSession Join(string address, string game, string playerName)
+        public static ManaNetSession Join(string address, string game, string playerName, ManaNetLag? lag = null)
         {
             var uri = ParseAddress(address);
             ManaLog.WriteDiagnostic($"[Net] Joining {game} at {uri}");
-            return new ManaNetSession(new ManaWebSocketTransport(uri), game, playerName) { _address = uri };
+            return new ManaNetSession(Connect(uri, lag), game, playerName) { _address = uri, _lag = lag };
+        }
+
+        private static IManaNetTransport Connect(Uri address, ManaNetLag? lag)
+        {
+            IManaNetTransport transport = new ManaWebSocketTransport(address);
+            if (lag is { } bad)
+            {
+                transport = new ManaLaggedTransport(transport, bad);
+            }
+            return transport;
         }
 
         public static Uri ParseAddress(string address)
@@ -193,7 +209,7 @@ namespace Mana.Code.Networking
             if (now >= _retryAt)
             {
                 _retryAt = 0;
-                _transport = new ManaWebSocketTransport(_address);
+                _transport = Connect(_address, _lag);
             }
             return true;
         }

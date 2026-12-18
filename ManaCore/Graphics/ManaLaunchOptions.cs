@@ -56,6 +56,15 @@ namespace ManaCore.Graphics
         /// <summary>Set by <c>--name &lt;name&gt;</c>: what other players see this one called.</summary>
         public static string NetPlayerName { get; private set; } = "Player";
 
+        /// <summary>
+        /// Set by <c>--net-lag 150</c> or <c>--net-lag 150:60</c>: this player's link held back that many milliseconds
+        /// each way, plus up to the second number at random, to try a game on a bad connection.
+        /// </summary>
+        public static int NetLagMilliseconds { get; private set; }
+
+        /// <summary>The random part of <c>--net-lag</c>, milliseconds.</summary>
+        public static int NetJitterMilliseconds { get; private set; }
+
         /// <summary>The default port <c>--host</c> listens on, matching <c>ManaWebSocketRelayServer.DefaultPort</c>.</summary>
         public const int DefaultNetPort = 7777;
 
@@ -157,6 +166,23 @@ namespace ManaCore.Graphics
                 if (TryReadOptionValue(args, ref i, "--join", out var joinValue))
                 {
                     NetJoinAddress = joinValue;
+                    continue;
+                }
+
+                if (TryReadOptionValue(args, ref i, "--net-lag", out var lagValue) && lagValue != null)
+                {
+                    var parts = lagValue.Split(':');
+                    if (!int.TryParse(parts[0], out var lag) || lag < 0 || lag > 5000)
+                    {
+                        throw new ArgumentException($"--net-lag {lagValue}: give milliseconds, 0..5000, and optionally :jitter.");
+                    }
+                    var jitter = 0;
+                    if (parts.Length > 1 && (!int.TryParse(parts[1], out jitter) || jitter < 0 || jitter > 5000))
+                    {
+                        throw new ArgumentException($"--net-lag {lagValue}: the jitter must be 0..5000 ms.");
+                    }
+                    NetLagMilliseconds = lag;
+                    NetJitterMilliseconds = jitter;
                     continue;
                 }
 

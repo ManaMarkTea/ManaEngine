@@ -8,12 +8,48 @@ namespace ManaTests;
 /// <summary>Multiplayer plumbing: message encoding, the relay's join/forward/leave rules, host hand-over, the shared clock, snapshot blending, and a real WebSocket round trip.</summary>
 public static class NetworkingChecks
 {
+    // --net-lag: frames are held back but never reordered, as a stalled TCP socket delivers them.
+    private static void Lag(Action<string, bool, string> check)
+    {
+        var relay = new ManaNetRelay("lag");
+        using var quick = new ManaNetSession(new ManaLoopbackTransport(relay), "lag", "Quick");
+        using var slow = new ManaNetSession(new ManaLaggedTransport(new ManaLoopbackTransport(relay), new ManaNetLag(0.03, 0.03), 7), "lag", "Slow");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (!slow.Connected && watch.Elapsed.TotalSeconds < 2)
+        {
+            quick.Poll();
+            slow.Poll();
+            Thread.Sleep(1);
+        }
+        var order = new List<int>();
+        slow.On(9, message => order.Add(message.Body.ReadInt()));
+        var sent = watch.Elapsed.TotalSeconds;
+        for (var i = 0; i < 20; i++)
+        {
+            var w = new ManaNetWriter();
+            w.WriteInt(i);
+            quick.Send(9, w, slow.LocalId);
+        }
+        quick.Poll();
+        slow.Poll();
+        var early = order.Count;
+        while (order.Count < 20 && watch.Elapsed.TotalSeconds < sent + 2)
+        {
+            slow.Poll();
+            Thread.Sleep(1);
+        }
+        var took = watch.Elapsed.TotalSeconds - sent;
+        check("a lagged link holds frames back and keeps their order", slow.Connected && early == 0 && order.Count == 20
+            && order.SequenceEqual(Enumerable.Range(0, 20)) && took >= 0.03, $"{took * 1000:F0} ms");
+    }
+
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
         Encoding(check);
         Relay(check);
         Clock(check);
         Snapshots(check);
+        Lag(check);
         WebSockets(check);
     }
 

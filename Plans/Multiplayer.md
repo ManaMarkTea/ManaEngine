@@ -171,6 +171,11 @@ dotnet run --project ManaGames -- --play "Games/Rally/Content/Levels/Pine Forest
 ```
 
 In ManaGames, `python Tools/Automation/rally-race.py` after a debug build checks two local processes.
+
+**A bad connection:** `--net-lag 150:50` holds this player's link back 150 ms each way plus up to 50 ms at random
+(`ManaLaggedTransport`, in order as TCP is). `rally-race.py --lag 150:50` lags the second player. Checked
+2026-12-18 at a 350 ms ping: race starts still agree to the millisecond, and a 40 mph bump knocks a parked car to
+26 mph against 24 mph with no lag.
 Append `--hera` to run them through a fresh public room on the HTTPS relay.
 The log shows `[Net] Hosting`, `[Net] Welcomed as player N`, and `[Net] <name> joined`. Windows asks once to let
 the host through its firewall.
