@@ -49,7 +49,7 @@ Rally already has everything a second driver needs locally (`RallyDuel`: a secon
 the car view reads only `RallyCar` state. A remote driver is a `RallyCar` whose state comes from the network instead
 of `Step`.
 
-### Phase R1: see each other drive (in progress)
+### Phase R1: see each other drive -- done 2026-12-17
 
 - `RallyCarState`: position, heading, velocity, yaw rate, steer angle, body pitch/roll, heave, acceleration, surface,
   rear slip, wheelspin, super drift, pedals and handbrake, gear and rpm. About 70 bytes, sent at 30 Hz.
@@ -60,6 +60,9 @@ of `Step`.
   while driving. A vehicle a remote player drives is buffered, shown 100 ms behind, never stepped locally, and
   cannot be entered. If two players claim the same car in the same moment, the lower id keeps it.
 - Remote cars are immovable obstacles for local bumps (`Bump`).
+- Checked with two processes on one machine (`--host` and `--join 127.0.0.1`, scripts logging `rally net`): each
+  saw the other's car move, and the host's copy was released when the joiner quit. `RallyNetChecks` in the
+  ManaGames tests. Ping on localhost reads about 10 ms, because frames are only read once a frame.
 
 ### Phase R2: race together
 
