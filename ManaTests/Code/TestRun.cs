@@ -100,6 +100,7 @@ public static class TestRunner
         ("Mana", "material render instances", MaterialRenderInstanceChecks.Run),
         ("Mana", "cloth", ClothChecks.Run),
         ("Mana", "extra views", ExtraViewChecks.Run),
+        ("Mana", "networking: relay, session, clock and snapshots", NetworkingChecks.Run),
         ("Mana", "scatter", ScatterChecks.Run),
         ("Mana", "texture library", TextureLibraryChecks.Run),
         ("Mana", "sprites", SpriteChecks.Run),

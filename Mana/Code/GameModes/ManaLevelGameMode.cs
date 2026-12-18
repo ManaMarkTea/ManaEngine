@@ -211,6 +211,12 @@ namespace Mana.Code.GameModes
 
         /// <summary>The script runner when a <c>--command-file</c> is driving the run, for a mode's own commands.</summary>
         public ManaCommandRunner? Commands { get; set; }
+
+        /// <summary>
+        /// The multiplayer session (<c>--host</c>/<c>--join</c>), or null playing alone. The host app owns it and keeps
+        /// it across level changes and polls it before the modes tick; a mode only registers its channels and sends.
+        /// </summary>
+        public Mana.Code.Networking.ManaNetSession? Net { get; set; }
     }
 
     /// <summary>
@@ -411,6 +417,7 @@ namespace Mana.Code.GameModes
 
         public void Tick(float deltaSeconds)
         {
+            _session?.Net?.Poll();
             foreach (var mode in _running)
             {
                 mode.Tick(deltaSeconds);

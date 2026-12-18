@@ -419,6 +419,12 @@ are baked from; the live editor draws new ones with the GPU instead.
 - **Frame time:** `ManaCore.Runtime.ManaFrameClock` is stepped once at each frame's start (`ManaTime.UpdateTime`): `Seconds`
   (the sky, wind, light flicker, glow, shader `frame.time`, water ripples) and `UnixSeconds` (live aircraft). Anything that
   animates reads it, never a clock of its own, so everything moves by the same amount within a frame.
+- **Multiplayer:** `Mana/Code/Networking/` (Plans/Multiplayer.md). Every player is a WebSocket client of a game-neutral
+  relay (`ManaNetRelay`; in-process on a `--host[=port]` player via `ManaWebSocketRelayServer`, the host's own link a
+  `ManaLoopbackTransport`), joined with `--join <address>` (`--name` names the player). Modes get `ManaPlaySession.Net`
+  (`ManaNetSession`: peers, lowest-id host, the relay's clock as `Time`, numbered channels), polled before they tick.
+  Movement is the owner's (send your own state ~30 Hz, show others through `ManaSnapshotBuffer` 100 ms behind); shared
+  rules are the host's. Rally (ManaGames) is the first game.
 - **Render loop:** `BaseGameMode` drives update + render. `ManaGameModeGraphicsBridge` finalizes material texture data for WebGPU. `ManaWorld.CreateRenderScene()` collects mesh instances each frame.
 - **WebGPU frame:** `ManaWebGpuContext` owns the frame skeleton and shutdown order; `ManaWebGpuNativeDevice` the native
   handles and their (desktop or browser) bring-up, `ManaWebGpuWindowSurface` the swap chain

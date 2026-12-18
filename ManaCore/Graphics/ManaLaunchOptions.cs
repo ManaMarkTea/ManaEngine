@@ -44,6 +44,21 @@ namespace ManaCore.Graphics
         /// </summary>
         public static bool VirtualReality { get; private set; }
 
+        /// <summary>
+        /// Set by <c>--host</c> (or <c>--host=7778</c>): play hosts a multiplayer session others can join on that port
+        /// (7777 by default). Process-wide, as the session outlives the levels played in it.
+        /// </summary>
+        public static int? NetHostPort { get; private set; }
+
+        /// <summary>Set by <c>--join &lt;address&gt;</c>: play joins the session at that address (<c>host:port</c> or a ws/wss URL).</summary>
+        public static string? NetJoinAddress { get; private set; }
+
+        /// <summary>Set by <c>--name &lt;name&gt;</c>: what other players see this one called.</summary>
+        public static string NetPlayerName { get; private set; } = "Player";
+
+        /// <summary>The default port <c>--host</c> listens on, matching <c>ManaWebSocketRelayServer.DefaultPort</c>.</summary>
+        public const int DefaultNetPort = 7777;
+
         public static ManaLaunchOptions Parse(string[] args)
         {
             var graphicsBackend = ParseGraphicsBackend(Environment.GetEnvironmentVariable("MANA_GRAPHICS_BACKEND"));
@@ -120,6 +135,34 @@ namespace ManaCore.Graphics
                 if (arg.Equals("--vr", StringComparison.OrdinalIgnoreCase))
                 {
                     VirtualReality = true;
+                    continue;
+                }
+
+                if (arg.Equals("--host", StringComparison.OrdinalIgnoreCase))
+                {
+                    NetHostPort = DefaultNetPort;
+                    continue;
+                }
+
+                if (arg.StartsWith("--host=", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!int.TryParse(arg["--host=".Length..], out var port) || port <= 0 || port > 65535)
+                    {
+                        throw new ArgumentException($"{arg}: the port must be 1..65535.");
+                    }
+                    NetHostPort = port;
+                    continue;
+                }
+
+                if (TryReadOptionValue(args, ref i, "--join", out var joinValue))
+                {
+                    NetJoinAddress = joinValue;
+                    continue;
+                }
+
+                if (TryReadOptionValue(args, ref i, "--name", out var nameValue) && !string.IsNullOrWhiteSpace(nameValue))
+                {
+                    NetPlayerName = nameValue.Trim();
                     continue;
                 }
 

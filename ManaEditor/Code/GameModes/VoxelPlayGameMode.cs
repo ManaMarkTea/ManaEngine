@@ -476,10 +476,16 @@ namespace Mana.Code.GameModes
             }
 
             EnsureCommandRunner();
+            // One session for the whole run, so players stay together through level changes.
+            if (_net == null && Mana.Code.Networking.ManaNetLaunch.Requested)
+            {
+                _net = Mana.Code.Networking.ManaNetLaunch.Start();
+            }
 
             _gameModes.Begin(modes, new ManaPlaySession(Context, () => UiWantsMouse, () => UiWantsKeyboard, () => _exitRequested = true, standalone: true)
             {
                 Commands = _commandRunner,
+                Net = _net,
                 OpenLevel = name => ChooseLevel(ManaLevelLibrary.ResolveNear(name, _levelPath))
             });
         }
@@ -503,10 +509,14 @@ namespace Mana.Code.GameModes
             FlightSelectionOverlay.RegisterCommand(_commandRunner, Context.World);
         }
 
+        private Mana.Code.Networking.ManaNetSession? _net;
+
         public override void Closing()
         {
             ManaLevelLoader.RetirePlanetWork(Context);
             _gameModes.End();
+            _net?.Dispose();
+            _net = null;
             base.Closing();
         }
 
