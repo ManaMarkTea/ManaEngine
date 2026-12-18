@@ -200,6 +200,12 @@ namespace Mana.Code.GameModes
         /// <summary>Running as the game on its own (<c>--play</c>) rather than inside the editor.</summary>
         public bool Standalone { get; }
 
+        /// <summary>
+        /// Plays another level in place of this one, from the next frame: a level's name (found beside the one playing,
+        /// then in every level folder) or its path. Null where the host cannot.
+        /// </summary>
+        public Action<string>? OpenLevel { get; set; }
+
         /// <summary>The aiming stick of <see cref="ManaTouchControls.TwinStick"/>, up to length 1 in screen directions; zero when not held.</summary>
         public Vector2 TouchAim { get; set; }
 

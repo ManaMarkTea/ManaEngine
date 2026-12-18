@@ -154,6 +154,20 @@ namespace ManaEditor.Web
             location.SetProperty("search", "?mode=play&" + string.Join("&", settings));
         }
 
+        private static void GoToLevel(string path)
+        {
+            using var location = System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location");
+            if (location == null)
+            {
+                return;
+            }
+            var search = location.GetPropertyAsString("search") ?? "";
+            var settings = search.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+                .Where(parameter => !parameter.StartsWith("level=", StringComparison.Ordinal));
+            var level = "level=" + Uri.EscapeDataString(path.Replace('\\', '/'));
+            location.SetProperty("search", "?" + string.Join("&", settings.Append(level)));
+        }
+
         public void RunWebGpu()
         {
             new GameSilkWebGpu(
@@ -385,7 +399,11 @@ namespace ManaEditor.Web
 
             // A mode's Quit goes back to the level selector: there is no window to close.
             _playSession = new Mana.Code.GameModes.ManaPlaySession(Context, () => UiWantsMouse, () => UiWantsKeyboard,
-                () => _exitRequested = true, standalone: true);
+                () => _exitRequested = true, standalone: true)
+            {
+                // The page plays one level: another is the same page with that ?level= (only the selected level is fetched).
+                OpenLevel = name => GoToLevel(ManaEditor.Code.Levels.ManaLevelLibrary.ResolveNear(name, _levelPath, _ => true))
+            };
             _gameModes.Begin(modes, _playSession);
         }
 

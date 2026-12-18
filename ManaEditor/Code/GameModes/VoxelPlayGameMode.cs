@@ -479,7 +479,8 @@ namespace Mana.Code.GameModes
 
             _gameModes.Begin(modes, new ManaPlaySession(Context, () => UiWantsMouse, () => UiWantsKeyboard, () => _exitRequested = true, standalone: true)
             {
-                Commands = _commandRunner
+                Commands = _commandRunner,
+                OpenLevel = name => ChooseLevel(ManaLevelLibrary.ResolveNear(name, _levelPath))
             });
         }
 

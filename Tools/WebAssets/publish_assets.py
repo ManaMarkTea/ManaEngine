@@ -263,18 +263,53 @@ def publish_levels(root, output):
                 return sum(1 + count(node.get("children") or []) for node in nodes or [])
             entry = dict(name=name, file=repo_path(root, source),
                          description=web.get("description") or "", nodes=count(document.get("nodes")),
-                         order=web.get("order", 100))
+                         order=web.get("order", 100), game=game_of(folder))
             picture = folder / "Pictures" / f"{name}.jpg"
             if picture.exists():
                 shutil.copyfile(picture, pictures / picture.name)
                 entry["picture"] = "level-pictures/" + picture.name
             levels.append(entry)
     levels.sort(key=lambda level: (level["order"], level["name"]))
+    games = publish_games(root, levels)
     temporary = output / "levels.json.tmp"
-    temporary.write_text(json.dumps(dict(levels=levels), indent=1), encoding="utf-8")
+    temporary.write_text(json.dumps(dict(levels=levels, games=games), indent=1), encoding="utf-8")
     temporary.replace(output / "levels.json")
-    print(f"Level selector: {len(levels)} levels.")
+    print(f"Level selector: {len(levels)} levels in {len(games)} games.")
     publish_apps(root, output, levels)
+
+
+def game_of(folder):
+    """The game a levels folder belongs to: its Games/<Name> folder's name, or "" for the engine's own."""
+    if folder.parent.parent.parent.name == "Games":
+        return folder.parent.parent.name
+    return ""
+
+
+def publish_games(root, levels):
+    """The page's front door when games are bundled: one card per game holding a listed level, in the order of its
+    first. Games/<Name>/Content/game.json may give its name, description and order; else the folder's name, split
+    ("TrainYardWars" -> "Train Yard Wars"), and its first level's words. The engine's own levels are one more card."""
+    games = {}
+    for level in levels:
+        key = level["game"]
+        if key not in games:
+            games[key] = dict(id=key, levels=[], order=level["order"], description=level["description"])
+            if "picture" in level:
+                games[key]["picture"] = level["picture"]
+            if key:
+                games[key]["name"] = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", key)
+            else:
+                games[key]["name"] = "Engine Samples"
+            settings = games_root(root) / "Games" / key / "Content" / "game.json"
+            if key and settings.exists():
+                document = json.loads(settings.read_text(encoding="utf-8-sig"))
+                for field in ("name", "description", "order"):
+                    if field in document:
+                        games[key][field] = document[field]
+        games[key]["levels"].append(level["file"])
+    if not any(games):
+        return []
+    return sorted(games.values(), key=lambda game: (game["id"] == "", game["order"], game["name"]))
 
 
 def app_slug(name):

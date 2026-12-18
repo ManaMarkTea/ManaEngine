@@ -158,9 +158,12 @@ async function showLevelSelector() {
     select.classList.add('mana-open');
 
     let levels = [];
+    let games = [];
     try {
         const response = await fetch('levels.json', { cache: 'no-store' });
-        levels = response.ok ? (await response.json()).levels : [];
+        const listing = response.ok ? await response.json() : {};
+        levels = listing.levels ?? [];
+        games = listing.games ?? [];
     } catch (error) {
         console.warn('[ManaSelect] levels.json unavailable:', error);
     }
@@ -169,33 +172,83 @@ async function showLevelSelector() {
         levels = [{ name: 'Sample Course', file: 'Content/Levels/Sample Course.manalevel', description: '' }];
     }
 
-    for (const level of levels) {
-        const card = document.createElement('button');
-        card.className = 'mana-level';
-        card.title = level.name;
-        const picture = document.createElement('div');
-        picture.className = 'mana-level-picture';
-        picture.textContent = level.name.split(' ').map(word => word[0]).join('').slice(0, 2).toUpperCase();
-        if (level.picture) {
-            picture.style.backgroundImage = `url("${encodeURI(level.picture)}")`;
-            picture.textContent = '';
+    // With games bundled (the ManaGames repo's page) the front door lists games; ?game= lists one game's levels.
+    const params = new URLSearchParams(location.search);
+    const game = games.find(candidate => candidate.id === params.get('game'));
+    if (games.length > 0 && !game) {
+        select.querySelector('.mana-title').textContent = 'MANA GAMES';
+        select.querySelector('.mana-select-subtitle').textContent = 'Choose a game to play';
+        for (const each of games) {
+            const count = each.levels.length;
+            const card = selectorCard(each.name, each.description, each.picture,
+                count > 1 ? `${count} levels` : '');
+            card.addEventListener('click', () => {
+                // A game of one level starts straight away (its pause menu comes back to the games); a bigger one
+                // keeps ?game= while played, so the menu comes back to its levels.
+                const next = new URLSearchParams(location.search);
+                if (count === 1) {
+                    next.set('level', each.levels[0]);
+                } else {
+                    next.set('game', each.id);
+                }
+                location.search = next.toString();
+            });
+            list.append(card);
         }
-        const body = document.createElement('div');
-        body.className = 'mana-level-body';
-        const name = document.createElement('div');
-        name.className = 'mana-level-name';
-        name.textContent = level.name;
-        const description = document.createElement('div');
-        description.className = 'mana-level-description';
-        description.textContent = level.description || '';
-        body.append(name, description);
-        card.append(picture, body);
+        list.querySelector('button')?.focus();
+        return;
+    }
+    if (game) {
+        select.querySelector('.mana-title').textContent = game.name.toUpperCase();
+        const back = document.createElement('a');
+        back.className = 'mana-button mana-select-back';
+        back.textContent = '‹ All games';
+        const all = new URLSearchParams(location.search);
+        all.delete('game');
+        back.href = '?' + all.toString();
+        select.querySelector('.mana-select-subtitle').replaceChildren(back);
+        levels = levels.filter(level => game.levels.includes(level.file));
+    }
+
+    for (const level of levels) {
+        const card = selectorCard(level.name, level.description, level.picture, '');
         card.addEventListener('click', () => {
             location.search = searchWith(level.file);
         });
         list.append(card);
     }
     list.querySelector('button')?.focus();
+}
+
+// One card of the selector: a picture (or the name's initials), the name, a line or two, and an optional note.
+function selectorCard(title, text, pictureUrl, note) {
+    const card = document.createElement('button');
+    card.className = 'mana-level';
+    card.title = title;
+    const picture = document.createElement('div');
+    picture.className = 'mana-level-picture';
+    picture.textContent = title.split(' ').map(word => word[0]).join('').slice(0, 2).toUpperCase();
+    if (pictureUrl) {
+        picture.style.backgroundImage = `url("${encodeURI(pictureUrl)}")`;
+        picture.textContent = '';
+    }
+    const body = document.createElement('div');
+    body.className = 'mana-level-body';
+    const name = document.createElement('div');
+    name.className = 'mana-level-name';
+    name.textContent = title;
+    const description = document.createElement('div');
+    description.className = 'mana-level-description';
+    description.textContent = text || '';
+    body.append(name, description);
+    if (note) {
+        const count = document.createElement('div');
+        count.className = 'mana-level-note';
+        count.textContent = note;
+        body.append(count);
+    }
+    card.append(picture, body);
+    return card;
 }
 
 // --- Pause menu ------------------------------------------------------------------------------------------

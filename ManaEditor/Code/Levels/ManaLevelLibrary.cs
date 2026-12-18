@@ -166,6 +166,33 @@ namespace ManaEditor.Code.Levels
                 ?? Path.Combine(ResolveFolder(), file);
         }
 
+        /// <summary>
+        /// A level a game names (<see cref="Mana.Code.GameModes.ManaPlaySession.OpenLevel"/>): beside the level playing
+        /// when it is there, else any folder's (<see cref="ResolvePath"/>); a path with folders in it is kept as it is.
+        /// </summary>
+        public static string ResolveNear(string nameOrPath, string? playing, Func<string, bool>? exists = null)
+        {
+            var file = nameOrPath;
+            if (!file.EndsWith(ManaLevel.FileExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                file += ManaLevel.FileExtension;
+            }
+            if (Path.IsPathRooted(file) || file.Contains('/') || file.Contains('\\'))
+            {
+                return file;
+            }
+            exists ??= File.Exists;
+            if (!string.IsNullOrEmpty(playing))
+            {
+                var beside = Path.Combine(Path.GetDirectoryName(playing) ?? "", file);
+                if (exists(beside))
+                {
+                    return beside;
+                }
+            }
+            return ResolvePath(Path.GetFileNameWithoutExtension(file));
+        }
+
         public static string DisplayName(string path) => Path.GetFileNameWithoutExtension(path);
     }
 }

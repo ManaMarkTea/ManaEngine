@@ -601,6 +601,7 @@ namespace Mana.Code.GameModes
                 Context.World.GameState.Tick((float)deltaTime);
                 _playMode?.Tick((float)deltaTime);
             }
+            TravelIfAsked();
 
             gameModePreviews.Sync(Context, !IsMatchRunning && !IsLoading && !_openingLevel);
 #if !MANA_BROWSER

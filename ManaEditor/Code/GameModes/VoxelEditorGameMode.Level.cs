@@ -65,7 +65,8 @@ namespace Mana.Code.GameModes
                 Modes = _gameModes,
                 CreateSession = exit => new ManaPlaySession(Context, () => UiWantsMouse, () => UiWantsKeyboard, exit, standalone: false)
                 {
-                    Commands = _commandRunner
+                    Commands = _commandRunner,
+                    OpenLevel = name => _travelTo = name
                 }
             };
 
@@ -304,6 +305,49 @@ namespace Mana.Code.GameModes
         }
 
         private bool _openingLevel;
+        private string? _travelTo;
+        private string? _playWhenOpened;
+
+        /// <summary>
+        /// A mode asked to play another level (<see cref="ManaPlaySession.OpenLevel"/>): leave play, open it as File > Open
+        /// does, and play it once it is in -- unless the level being left has unsaved edits, which opening would drop.
+        /// </summary>
+        private void TravelIfAsked()
+        {
+            if (_playWhenOpened is { } waiting)
+            {
+                if (!_openingLevel && !IsLoading)
+                {
+                    _playWhenOpened = null;
+                    if (CurrentLevelScene()?.LevelPath is { } opened
+                        && string.Equals(Path.GetFullPath(opened), Path.GetFullPath(waiting), StringComparison.OrdinalIgnoreCase))
+                    {
+                        TogglePlay();
+                    }
+                }
+                return;
+            }
+            if (_travelTo is not { } name)
+            {
+                return;
+            }
+            _travelTo = null;
+            var leaving = CurrentLevelScene();
+            var path = ManaLevelLibrary.ResolveNear(name, leaving?.LevelPath);
+            _playMode?.Stop();
+            if (!File.Exists(path))
+            {
+                _viewModel.Levels.SetStatus($"No level '{name}' to go to.");
+                return;
+            }
+            if (leaving != null && SceneHasChanges(leaving))
+            {
+                _viewModel.Levels.SetStatus($"Save {leaving.Name} first: the game wants to go on to {ManaLevelLibrary.DisplayName(path)}.");
+                return;
+            }
+            _playWhenOpened = path;
+            OpenLevel(path);
+        }
 
         public async void OpenLevel(string path)
         {

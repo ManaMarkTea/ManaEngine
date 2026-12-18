@@ -4,6 +4,7 @@ import unittest
 import zipfile
 import struct
 from pathlib import Path
+import publish_assets
 from publish_assets import publish, web_scene_dds
 
 # Under an excluded prefix (Assets/Generated/): left out of the catalog.
@@ -23,6 +24,28 @@ class PublishAssetsTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<I', small, 28)[0], 3)
         self.assertEqual(small[128:], data[192:])
         self.assertEqual(web_scene_dds(small, max_size=4), small)
+
+    def test_levels_are_grouped_into_games(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            def level(folder, name, order):
+                path = root / folder / f'{name}.manalevel'
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(dict(name=name, nodes=[], web=dict(publish=True, order=order))), encoding='utf-8')
+            level('Content/Levels', 'Sample', 0)
+            level('Games/TrainYardWars/Content/Levels', 'Duel', 5)
+            level('Games/Rally/Content/Levels', 'Stage Two', 2)
+            level('Games/Rally/Content/Levels', 'Stage One', 1)
+            (root / 'Games/Rally/Content/game.json').write_text(json.dumps(dict(description='Dirt stages.')), encoding='utf-8')
+            output = root / 'out'
+            output.mkdir()
+            publish_assets.GAMES_ROOT = None
+            publish_assets.publish_levels(root, output)
+            games = json.loads((output / 'levels.json').read_text(encoding='utf-8'))['games']
+            self.assertEqual([game['name'] for game in games], ['Rally', 'Train Yard Wars', 'Engine Samples'])
+            self.assertEqual(games[0]['description'], 'Dirt stages.')
+            self.assertEqual(games[0]['levels'], ['Games/Rally/Content/Levels/Stage One.manalevel',
+                                                  'Games/Rally/Content/Levels/Stage Two.manalevel'])
 
     def test_imported_level_assets_are_lazy_catalog_entries(self):
         with tempfile.TemporaryDirectory() as temporary:
