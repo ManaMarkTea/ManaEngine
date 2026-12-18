@@ -4,7 +4,6 @@ using System.Net.WebSockets;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Channels;
 using ManaCore.Diagnostics;
 
 namespace Mana.Code.Networking
@@ -79,52 +78,9 @@ namespace Mana.Code.Networking
                 ManaLog.WriteDiagnostic($"[Net] Refused a connection: {error.Message}");
                 return;
             }
-            using var connection = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-            var outbox = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
-            var link = Relay.Connect(frame => outbox.Writer.TryWrite(frame), () => outbox.Writer.TryComplete());
-            var sending = SendLoopAsync(socket, outbox.Reader, connection.Token);
-            try
+            using (socket)
             {
-                await ManaWebSocketTransport.ReceiveLoopAsync(socket, null, connection.Token, link.Receive).ConfigureAwait(false);
-            }
-            catch (Exception)
-            {
-            }
-            finally
-            {
-                link.Disconnect();
-                outbox.Writer.TryComplete();
-            }
-            try
-            {
-                await sending.ConfigureAwait(false);
-                if (socket.State == WebSocketState.Open || socket.State == WebSocketState.CloseReceived)
-                {
-                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, connection.Token).ConfigureAwait(false);
-                }
-            }
-            catch (Exception)
-            {
-            }
-            socket.Dispose();
-        }
-
-        private static async Task SendLoopAsync(WebSocket socket, ChannelReader<byte[]> frames, CancellationToken stop)
-        {
-            try
-            {
-                await foreach (var frame in frames.ReadAllAsync(stop).ConfigureAwait(false))
-                {
-                    await socket.SendAsync(frame, WebSocketMessageType.Binary, true, stop).ConfigureAwait(false);
-                }
-                // The relay closed this link (a refusal): say goodbye so the client's receive ends.
-                if (socket.State == WebSocketState.Open)
-                {
-                    await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation, null, stop).ConfigureAwait(false);
-                }
-            }
-            catch (Exception)
-            {
+                await ManaRelaySocket.ServeSocketAsync(Relay, socket, _stop.Token).ConfigureAwait(false);
             }
         }
 

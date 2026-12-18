@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The dedicated host shares the exact wire implementation without carrying engine assets. -->
+    <Compile Include="../Mana/Code/Networking/ManaNetProtocol.cs;../Mana/Code/Networking/ManaNetReader.cs;../Mana/Code/Networking/ManaNetWriter.cs;../Mana/Code/Networking/ManaNetRelay.cs;../Mana/Code/Networking/ManaRelaySocket.cs" LinkBase="Networking" />
+  </ItemGroup>
+</Project>

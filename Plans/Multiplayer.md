@@ -8,7 +8,7 @@ letting the agent make the decisions below; revisit any of them freely.
 - Two to eight players in one level over a LAN or the internet, on desktop, phones and the browser alike.
 - Basic first: everyone sees everyone else drive, races start together and results agree. Making cheating hard and
   hiding a bad connection perfectly come later, if a game needs them.
-- The engine supplies game-neutral plumbing. Each game decides what to replicate and who owns it.
+- The engine supplies transport, replication and ownership. Games select replicated state and validate game rules.
 
 ## Decisions
 
@@ -17,11 +17,11 @@ letting the agent make the decisions below; revisit any of them freely.
 | Transport | **WebSocket**, one binary message per frame | The browser can open nothing else without WebRTC's signalling and STUN/TURN. Phones and desktop have it built in (`ClientWebSocket`). TCP's head-of-line blocking is acceptable for small 30 Hz snapshots. |
 | Topology | **A relay (star)**. Every player is a client of the relay, the host included | The browser cannot accept connections, so peer-to-peer would need WebRTC. The relay is game-neutral and small, so it runs inside a hosting desktop player (`--host`) or headless on a server. |
 | Authority | **Owner-authoritative movement**. Each player simulates its own car and sends its state; the others show it. **The host decides shared rules** (countdown start time, results) | No input lag for anyone, and it needs no rollback or prediction code. Rally's car is deterministic enough per player, and others only watch it. Cheating does not matter yet. |
-| Host | The connected peer with the **lowest id** | Everyone works it out alike, without a message. When the host leaves, the next lowest takes over. |
+| Host | The relay assigns the first peer and increments a term on handover | The lowest remaining peer inherits the host role. Reusing a free id never displaces a live host. |
 | Time | **The relay's clock**, estimated by pings (the reply with the shortest round trip of the last 8; small corrections eased in) | Snapshots carry relay time, so blending and a shared "go at T" need no extra agreement. |
 | Remote objects | **Snapshot interpolation 100 ms behind** (`ManaSnapshotBuffer<T>`). Past the newest snapshot, hold it (a game may extrapolate) | Smooth at 30 Hz with one late packet absorbed. 100 ms of visual lag on other cars is invisible in a time trial. |
 | Collisions between players | The local car **bumps off remote cars as immovable**. Pushes on a remote car are dropped, because its owner's next snapshot wins | Cheap and stable. A shared physics owner per contact can come later. |
-| Starting a session | `--host[=port]`, `--join <address>`, `--name <name>` on `--play` (process-wide options, like `--vr`). The session lives for the whole run | Testable from scripts today. A lobby screen comes later. |
+| Starting a session | `--host[=port]`, `--join <address>`, `--name <name>` on `--play` and F5 (process-wide options, like `--vr`). The session lives for the whole run | Testable from scripts today. A lobby screen comes later. |
 | Session scope | **App-level session (`ManaNetLaunch.AppGame` = "Mana")** that outlives levels. Modes check they are in the same level with their own hello | Rally's stargates move players between levels. The relay need not know games. |
 | Browser hosting | No. A browser joins a relay on a desktop (`ws://`, only from an http page) or on a server behind TLS (`wss://`) | An https page may not open `ws://`. |
 
@@ -64,33 +64,96 @@ of `Step`.
   saw the other's car move, and the host's copy was released when the joiner quit. `RallyNetChecks` in the
   ManaGames tests. Ping on localhost reads about 10 ms, because frames are only read once a frame.
 
-### Phase R2: race together
+### Phase R2: race together (implemented 2026-12-18)
 
 - The host sends a countdown start time on the shared clock when every driver waits at the arch (reusing
   `RallyGridSlot`'s staging). Everyone's `RallyRun` counts down to the same instant. Clocks are measured from it.
 - Finish times go to the host, which sends the results; the finish card lists everyone.
-- A remote player who resets or restarts just jumps: the snapshot buffer is cleared on a teleport flag.
+- A remote player who resets or restarts just jumps: a jump over 15 m clears the snapshot buffer.
 
-### Phase R3: polish
+### Phase R3 (2026-12-18)
 
-- Remote players on foot: replicate the walker (position, yaw, animation clip) with the character model.
-- Engine sound for nearby remote cars (`RallyAudio` with a lower mix, as `RallyDuel` does).
-- Name tags over remote cars, a player list in the HUD, connection status and ping.
-- A lobby: Host / Join buttons on the start screen and in the pause menu, so no command line is needed.
-- Stargates: every player follows the host to the next level, or each travels alone and the hello sorts them.
+- A host-created RallyAvatar for each driver carries owner updates at up to 20 Hz. Walking uses an
+  independent visual rig of the level character, without a physics body, with interpolated feet, yaw and clip speed.
+- Cars use a positional mono version of the level's recorded engine loop with RPM pitch, throttle and distance.
+- The Multiplayer HUD opens a roster with host, ping, LAN options and a room code for Hera. Players travel
+  independently. Shared race state and avatars are available on the host's stage. Test cross-stage travel further.
 
-## Later engine work
+## Replication API (2026-12-18)
 
-- A headless relay on hera behind nginx TLS (`wss://hera.manamarktea.com/relay`), as an Ansible role in
-  ManaServers, so the browser build can join. It needs a `ManaEditor --relay` mode or a small console project.
-- Rooms on one relay (a room code in the Hello), so a public relay can hold many games.
-- `ManaNetSession` in editor play (F5), not only `--play`.
-- Latency and loss simulation flags (`--net-latency 0.15`) using `ManaLoopbackTransport.Latency` and a WebSocket wrapper.
-- A `net_*` command-file family (`net_host`, `net_join`, `net_log`) and a two-process automation check
-  (`run-commands.ps1` starting a host and a joiner).
-- Generic replication helpers once a second game needs them: a `ManaNetReplicated` component for node transforms,
-  ownership transfer, and reliable events with acknowledgement (only if a transport loses messages).
-- WebRTC data channels, only if TCP stalls become a real problem.
+Mana, ManaTests and Rally reference ManaNetGenerator as a compiler analyzer. Copy the ProjectReference from
+Rally.csproj for another game. Use a top-level, non-generic partial class directly derived from ManaNetObject.
+
+```csharp
+internal sealed partial class Door : ManaNetObject
+{
+    [Replicated(OnChanged = nameof(Changed))]
+    public partial bool Open { get; set; }
+
+    private void Changed(bool before, bool after) { /* update the view */ }
+
+    [ServerRpc]
+    private void Toggle(byte sender)
+    {
+        if (sender == OwnerId)
+        {
+            Open = !Open;
+        }
+    }
+}
+```
+
+1. In BeginPlay, keep a `new ManaNetWorld(session.Net, stageKey)` when a session exists. Register the same
+   `world.Register("door", () => new Door())` on each peer before polling. Dispose the world in EndPlay.
+   Use a distinct channel for each concurrent world. Channel 249 belongs to level transforms, 250 is the default.
+2. After welcome, the host calls `world.Spawn("door", ownerId)`. Subscribe to Created and Removed or override
+   Spawned and Despawned. Initial values arrive before Spawned. Check Ready after the snapshot and Error for
+   incompatible schemas. Use Transfer and Despawn on the host. Departure returns ownership to the host.
+3. Use `door.SendToggle()`. Generated calls omit the first parameter, which receives the relay sender id.
+   ServerRpc accepts requests from observers. Check permissions and game rules inside the handler.
+   ClientRpc takes a destination before the payload on send. MulticastRpc includes the host. Only the host
+   sends these two routes. Events are transient. Replicated fields persist for late arrivals.
+4. Properties are public partial get/set, host writable by default. Add Authority = NetAuthority.Owner to
+   allow owner updates through the host. Supported values are bool, byte, ushort, int, uint, long, float,
+   double, string, int enums, Vector2/3 and Quaternion. Use at most 64 properties per object. The generator
+   orders members by name. All builds in a room must agree. Changes are batched per object at Poll or Flush.
+   Poll sends higher Priority values first up to UpdateBudget (64 KiB by default). Deferred fields coalesce
+   and age up. Explicit Flush, lifecycle messages and RPCs bypass the budget. Baselines send 32 objects per
+   poll, with live updates to objects the peer has already received.
+5. For dynamic visuals use RegisterPrefab with a local ManaModelLibrary, trusted asset and parent, then
+   SpawnPrefab. For level nodes add the NetworkTransform script in the Inspector. Give instances unique
+   NetworkKey values when the authored id is shared. The host drives these transforms. Avoid competing local
+   physics writers. Set VisibleTo at the factory and call RefreshVisibility after visibility changes.
+6. The net_status automation command reports peer, host term, RTT and cumulative bytes. ManaPrediction
+   replays unacknowledged input for deterministic games. ManaSnapshotBuffer.TryRewind bounds historical
+   queries. Rally continues to simulate its own cars and uses its custom snapshots.
+
+## Room relay
+
+Hera runs `wss://hera.manamarktea.com/relay/<room>` via ManaServers. The `mana_relay` role manages the
+loopback-only service on port 8741. Caddy handles TLS alongside /flights/. Use the Multiplayer menu or
+add `&relay=hera&room=forest&name=Bo` to a browser level URL. For local testing use
+
+```powershell
+dotnet run --project ManaRelay -- --urls http://127.0.0.1:7777
+```
+
+All players join, including the first, with `--join ws://127.0.0.1:7777/relay/forest`. Room names are case
+sensitive, 1 to 32 ASCII letters, digits or hyphens. Empty rooms expire. To serve a local browser build
+alongside the socket, add `--bundle <absolute path to the published wwwroot>` and append `&room=forest&name=Bo`
+to the level URL. An HTTPS site needs a same-origin /relay/ WebSocket proxy or a Kestrel HTTPS endpoint.
+The desktop and web launchers retry a dropped join three times with a fresh identity and a fresh snapshot.
+The transport protocol is version 2. Update all clients and relays together.
+
+## Remaining work and limits
+
+- Verify public HTTPS across separate devices. Room names are routing keys. They provide no
+  authentication. The host is a playing client, and finish times and movement still depend on client reports.
+- A standalone relay allows handover using the successor's last received state. Hidden objects, unsent
+  changes and private game state may be lost. Closing a desktop --host closes its embedded relay.
+- Queues disconnect on overflow (512 frames). Profile large baselines and sustained congestion before
+  introducing further compression or a datagram transport.
+- Exercise a second game, add an editor traffic graph, and test latency, packet stalls and cross-device play.
 
 ## Trying it
 
@@ -99,5 +162,7 @@ dotnet run --project ManaGames -- --play "Games/Rally/Content/Levels/Pine Forest
 dotnet run --project ManaGames -- --play "Games/Rally/Content/Levels/Pine Forest Stage.manalevel" --join 127.0.0.1 --name Bo
 ```
 
+In ManaGames, `python Tools/Automation/rally-race.py` after a debug build checks two local processes.
+Append `--hera` to run them through a fresh public room on the HTTPS relay.
 The log shows `[Net] Hosting`, `[Net] Welcomed as player N`, and `[Net] <name> joined`. Windows asks once to let
 the host through its firewall.

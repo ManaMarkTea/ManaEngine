@@ -486,6 +486,7 @@ namespace Mana.Code.GameModes
             {
                 Commands = _commandRunner,
                 Net = _net,
+                NetworkChanged = next => _net = next,
                 OpenLevel = name => ChooseLevel(ManaLevelLibrary.ResolveNear(name, _levelPath))
             });
         }

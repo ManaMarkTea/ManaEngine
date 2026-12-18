@@ -97,6 +97,18 @@ namespace Mana.Code.Networking
             return true;
         }
 
+        /// <summary>Sample an authoritative history for a lag-compensated query without moving the live object.</summary>
+        public bool TryRewind(double now, double requested, double maxAge, out T state)
+        {
+            state = default!;
+            if (Count == 0 || !double.IsFinite(requested) || !double.IsFinite(now) || !double.IsFinite(maxAge)
+                || maxAge < 0 || requested > now || requested < now - maxAge || requested < At(0).Time || requested > NewestTime)
+            {
+                return false;
+            }
+            return TrySample(requested + Delay, out state, out _);
+        }
+
         private (double Time, T State) At(int index) => _ring[(_start + index) % _ring.Length];
     }
 }

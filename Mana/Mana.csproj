@@ -66,4 +66,8 @@
     <Compile Include="..\ManaGraphics\Code\Graphics\ManaWindowIcon.cs"
              Link="Code\Graphics\ManaWindowIcon.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ManaNetGenerator/ManaNetGenerator.csproj" OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot" />
+  </ItemGroup>
 </Project>

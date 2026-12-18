@@ -88,6 +88,8 @@ namespace Mana.Code.GameModes
         /// <summary>The level game modes running this play (see ManaLevelGameMode), and their HUD layer.</summary>
         public ManaGameModeRunner Modes { get; init; } = new();
 
+        private Mana.Code.Networking.ManaNetSession? _editorNet;
+
         /// <summary>Makes the session a mode is handed; the host fills in its view of input and the command runner.</summary>
         public Func<Action, ManaPlaySession>? CreateSession { get; set; }
 
@@ -249,6 +251,12 @@ namespace Mana.Code.GameModes
 
             var session = CreateSession?.Invoke(() => _exitRequested = true)
                 ?? new ManaPlaySession(_context, () => false, () => false, () => _exitRequested = true, standalone: false);
+            if (session.Net == null && Mana.Code.Networking.ManaNetLaunch.Requested)
+            {
+                _editorNet = Mana.Code.Networking.ManaNetLaunch.Start();
+                session.Net = _editorNet;
+            }
+            session.NetworkChanged = next => _editorNet = next;
             Modes.Begin(modes, session);
         }
 
@@ -278,6 +286,8 @@ namespace Mana.Code.GameModes
             IsPlaying = false;
             IsEjected = false;
             Modes.End();
+            _editorNet?.Dispose();
+            _editorNet = null;
             _context.World.MainCamera.LensShiftToViewport = _savedLensShift;
             _context.World.EndPlay();
             _context.World.GameState.Player = null;

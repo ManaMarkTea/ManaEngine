@@ -38,6 +38,12 @@ namespace Mana.Code.Networking
 
         public void WriteDouble(double value) => BinaryPrimitives.WriteDoubleLittleEndian(Take(8), value);
 
+        public void WriteQuaternion(Quaternion value)
+        {
+            WriteVector3(new Vector3(value.X, value.Y, value.Z));
+            WriteFloat(value.W);
+        }
+
         public void WriteVector2(Vector2 value)
         {
             WriteFloat(value.X);

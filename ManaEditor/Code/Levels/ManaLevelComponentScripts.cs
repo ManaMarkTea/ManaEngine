@@ -32,6 +32,12 @@ namespace ManaEditor.Code.Levels
             {
                 new()
                 {
+                    Type = "NetworkTransform",
+                    ComponentType = typeof(Mana.Code.Networking.ManaNetworkTransformComponent),
+                    Create = node => new Mana.Code.Networking.ManaNetworkTransformComponent(node)
+                },
+                new()
+                {
                     Type = "BoxCollider",
                     ComponentType = typeof(ManaBoxColliderComponent),
                     Create = node => new ManaBoxColliderComponent(node),

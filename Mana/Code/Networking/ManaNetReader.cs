@@ -36,9 +36,27 @@ namespace Mana.Code.Networking
 
         public long ReadLong() => BinaryPrimitives.ReadInt64LittleEndian(Take(8));
 
-        public float ReadFloat() => BinaryPrimitives.ReadSingleLittleEndian(Take(4));
+        public float ReadFloat()
+        {
+            var value = BinaryPrimitives.ReadSingleLittleEndian(Take(4));
+            if (!float.IsFinite(value))
+            {
+                throw new InvalidDataException("Non-finite net float.");
+            }
+            return value;
+        }
 
-        public double ReadDouble() => BinaryPrimitives.ReadDoubleLittleEndian(Take(8));
+        public double ReadDouble()
+        {
+            var value = BinaryPrimitives.ReadDoubleLittleEndian(Take(8));
+            if (!double.IsFinite(value))
+            {
+                throw new InvalidDataException("Non-finite net double.");
+            }
+            return value;
+        }
+
+        public Quaternion ReadQuaternion() => new(ReadVector3(), ReadFloat());
 
         public Vector2 ReadVector2() => new(ReadFloat(), ReadFloat());
 

@@ -9,6 +9,8 @@ namespace Mana.Code.Networking
     /// </summary>
     public sealed class ManaNetRelay
     {
+        private byte _host;
+        private uint _term;
         private readonly object _lock = new();
         private readonly Func<double> _clock;
         private readonly ManaNetRelayLink?[] _peers = new ManaNetRelayLink?[ManaNetProtocol.MaxPeers + 1];
@@ -55,7 +57,7 @@ namespace Mana.Code.Networking
                 {
                     Handle(link, frame);
                 }
-                catch (EndOfStreamException)
+                catch (Exception error) when (error is EndOfStreamException or InvalidDataException)
                 {
                     RefuseLocked(link, "malformed frame");
                 }
@@ -79,6 +81,13 @@ namespace Mana.Code.Networking
                 var left = new ManaNetWriter(4);
                 left.WriteByte(ManaNetProtocol.Left);
                 left.WriteByte(link.Id);
+                if (_host == link.Id)
+                {
+                    _host = _peers.FirstOrDefault(peer => peer != null)?.Id ?? 0;
+                    _term++;
+                }
+                left.WriteByte(_host);
+                left.WriteUInt(_term);
                 BroadcastLocked(left.ToArray(), except: null);
             }
         }
@@ -123,6 +132,11 @@ namespace Mana.Code.Networking
             var version = reader.ReadUShort();
             var game = reader.ReadString();
             var name = reader.ReadString();
+            if (name.Length > 48 || name.Any(char.IsControl))
+            {
+                RefuseLocked(link, "invalid player name");
+                return;
+            }
             if (version != ManaNetProtocol.Version)
             {
                 RefuseLocked(link, $"protocol {version}, relay speaks {ManaNetProtocol.Version}");
@@ -155,6 +169,13 @@ namespace Mana.Code.Networking
             welcome.WriteByte(ManaNetProtocol.Welcome);
             welcome.WriteByte(link.Id);
             welcome.WriteDouble(_clock());
+            if (_host == 0)
+            {
+                _host = link.Id;
+                _term++;
+            }
+            welcome.WriteByte(_host);
+            welcome.WriteUInt(_term);
             var peers = _peers.Where(peer => peer != null).ToList();
             welcome.WriteByte((byte)peers.Count);
             foreach (var peer in peers)
@@ -206,16 +227,7 @@ namespace Mana.Code.Networking
             refused.WriteByte(ManaNetProtocol.Refused);
             refused.WriteString(reason);
             link.Send(refused.ToArray());
-            var wasPeer = link.Id != 0 && _peers[link.Id] == link;
-            if (wasPeer)
-            {
-                _peers[link.Id] = null;
-                var left = new ManaNetWriter(4);
-                left.WriteByte(ManaNetProtocol.Left);
-                left.WriteByte(link.Id);
-                BroadcastLocked(left.ToArray(), except: link);
-            }
-            link.Closed = true;
+            OnClose(link);
             link.Close();
         }
     }

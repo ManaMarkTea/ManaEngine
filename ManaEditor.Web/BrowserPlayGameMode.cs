@@ -404,6 +404,23 @@ namespace ManaEditor.Web
                 // The page plays one level: another is the same page with that ?level= (only the selected level is fetched).
                 OpenLevel = name => GoToLevel(ManaEditor.Code.Levels.ManaLevelLibrary.ResolveNear(name, _levelPath, _ => true))
             };
+            using var location = System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location");
+            if (location != null)
+            {
+                var query = System.Web.HttpUtility.ParseQueryString(location.GetPropertyAsString("search") ?? "");
+                if (query["room"] is { Length: > 0 and <= 32 } room && room.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+                {
+                    var scheme = location.GetPropertyAsString("protocol") switch { "https:" => "wss", _ => "ws" };
+                    var address = $"{scheme}://{location.GetPropertyAsString("host")}/relay/{room}";
+                    if (query["relay"] == "hera")
+                    {
+                        address = Mana.Code.Networking.ManaNetLaunch.RoomAddress(room);
+                    }
+                    _playSession.Net = Mana.Code.Networking.ManaNetSession.Join(address, Mana.Code.Networking.ManaNetLaunch.AppGame,
+                        query["name"] ?? "Player");
+                    _playSession.Net.ReconnectAttempts = 3;
+                }
+            }
             _gameModes.Begin(modes, _playSession);
         }
 

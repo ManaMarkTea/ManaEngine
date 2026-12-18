@@ -216,7 +216,20 @@ namespace Mana.Code.GameModes
         /// The multiplayer session (<c>--host</c>/<c>--join</c>), or null playing alone. The host app owns it and keeps
         /// it across level changes and polls it before the modes tick; a mode only registers its channels and sends.
         /// </summary>
-        public Mana.Code.Networking.ManaNetSession? Net { get; set; }
+        public Networking.ManaNetSession? Net { get; set; }
+        public Action<Networking.ManaNetSession?>? NetworkChanged { get; set; }
+
+        /// <summary>A lobby calls this on the game thread. The app retains the connection across levels.</summary>
+        public void ReplaceNetwork(Networking.ManaNetSession? next)
+        {
+            if (ReferenceEquals(Net, next))
+            {
+                return;
+            }
+            Net?.Dispose();
+            Net = next;
+            NetworkChanged?.Invoke(next);
+        }
     }
 
     /// <summary>
@@ -229,6 +242,8 @@ namespace Mana.Code.GameModes
         private readonly Grid _hudLayer = new();
         private UiTheme? _theme;
         private ManaPlaySession? _session;
+        private Networking.ManaNetLevel? _networkLevel;
+        private Networking.ManaNetSession? _network;
         private readonly Dictionary<ManaUiCanvasComponent, UiElement> _canvases = new();
         private long _canvasPass;
 
@@ -313,6 +328,18 @@ namespace Mana.Code.GameModes
         {
             End();
             _session = session;
+            SyncNetwork();
+            session.Commands?.Register("net_status", _ =>
+            {
+                if (session.Net is { } net)
+                {
+                    ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"Command file: net {net.LocalId} of {net.Peers.Count}, host {net.HostId} term {net.HostTerm}, RTT {net.RoundTrip * 1000:F1} ms, sent {net.SentBytes} B, received {net.ReceivedBytes} B");
+                }
+                else
+                {
+                    ManaCore.Diagnostics.ManaLog.WriteDiagnostic("Command file: net offline");
+                }
+            });
             foreach (var mode in modes)
             {
                 try
@@ -415,9 +442,25 @@ namespace Mana.Code.GameModes
             }
         }
 
+        private void SyncNetwork()
+        {
+            if (_session == null || ReferenceEquals(_network, _session.Net))
+            {
+                return;
+            }
+            _networkLevel?.Dispose();
+            _networkLevel = null;
+            _network = _session.Net;
+            if (_network != null)
+            {
+                _networkLevel = new Networking.ManaNetLevel(_session, _network);
+            }
+        }
+
         public void Tick(float deltaSeconds)
         {
-            _session?.Net?.Poll();
+            SyncNetwork();
+            _network?.Poll();
             foreach (var mode in _running)
             {
                 mode.Tick(deltaSeconds);
@@ -456,6 +499,9 @@ namespace Mana.Code.GameModes
                 }
             }
 
+            _networkLevel?.Dispose();
+            _networkLevel = null;
+            _network = null;
             _session = null;
             _canvases.Clear();
             _running.Clear();

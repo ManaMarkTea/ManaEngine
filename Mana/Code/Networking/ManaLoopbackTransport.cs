@@ -17,7 +17,16 @@ namespace Mana.Code.Networking
 
         public ManaLoopbackTransport(ManaNetRelay relay)
         {
-            _link = relay.Connect(frame => _inbox.Enqueue((Due(), frame)), () => _closed = true);
+            _link = relay.Connect(frame =>
+            {
+                if (_inbox.Count >= 512)
+                {
+                    Error = "receive backlog exceeded";
+                    Dispose();
+                    return;
+                }
+                _inbox.Enqueue((Due(), frame));
+            }, () => _closed = true);
         }
 
         /// <summary>One-way delay, seconds; frames are delivered when <see cref="TryReceive"/> is next called after it passes.</summary>
@@ -38,6 +47,12 @@ namespace Mana.Code.Networking
             if (Latency <= 0 && _outbox.IsEmpty)
             {
                 _link.Receive(frame);
+                return;
+            }
+            if (_outbox.Count >= 512)
+            {
+                Error = "send backlog exceeded";
+                Dispose();
                 return;
             }
             _outbox.Enqueue((Due(), frame));

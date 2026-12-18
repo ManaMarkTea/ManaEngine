@@ -180,6 +180,26 @@ namespace ManaEditor.Code.Services
             return -1;
         }
 
+        private static ManaSkeletalActorNode? CreateVisual(CharacterAsset asset, ManaWorld world, ManaScene scene, Vector3 scale)
+        {
+            // Resolve sidecars from the trusted character selected by the level. Never load a path from a peer.
+            using var archive = ZipFile.OpenRead(asset.ZipPath);
+            if (archive.GetEntry(asset.EntryPath) is not { } entry)
+            {
+                return null;
+            }
+            using var stream = entry.Open();
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            var resolve = ZipModelSidecars.CreateZipSidecarResolver(archive, entry.FullName);
+            if (world.LoadFromGltfMemory(memory.ToArray(), entry.FullName, resolve, into: scene) is ManaSkeletalActorNode actor)
+            {
+                actor.Scale = scale;
+                return actor;
+            }
+            return null;
+        }
+
         public ManaPawnNode? Spawn(
             CharacterAsset asset,
             ManaWorld world,
@@ -220,6 +240,7 @@ namespace ManaEditor.Code.Services
                 pawn.Components.Add(new Mana.Code.Components.ManaPawnAudioComponent(pawn));
                 pawn.Name = asset.DisplayName;
                 pawn.SourcePackName = asset.PackName;
+                pawn.CreateVisual = scene => CreateVisual(asset, world, scene, pawn.Scale);
 
                 // Kept at the model's own size, so a character in Play is the same size as the same model
                 // placed at 1x in the editor. Kenney's run from 0.7 units tall (mini) to 2.7 (blocky), so the

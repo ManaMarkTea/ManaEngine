@@ -26,4 +26,8 @@
     <ProjectReference Include="..\ManaLidar.Core\ManaLidar.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../ManaNetGenerator/ManaNetGenerator.csproj" OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot" />
+  </ItemGroup>
 </Project>

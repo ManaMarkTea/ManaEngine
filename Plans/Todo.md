@@ -4,11 +4,13 @@ What is still to do in the engine. Finished work, with notes on how it was built
 
 [ ] - Multiplayer (Plans/Multiplayer.md): WebSocket relay, owner-authoritative movement, snapshot interpolation.
     [x] Engine plumbing (2026-12-17): `Mana/Code/Networking/` -- relay, loopback and WebSocket transports, the
-        in-process WebSocket relay server, `ManaNetSession` (peers, lowest-id host, shared clock, channels),
+        in-process WebSocket relay server, `ManaNetSession` (peers, relay-assigned host, shared clock, channels),
         `ManaSnapshotBuffer`; `--host[=port]`/`--join`/`--name` on `--play` give modes `ManaPlaySession.Net`.
         Tests -- `NetworkingChecks`. Rally (ManaGames) is the first game: phases R1-R3 in the plan.
-    Open: hosted `wss://` relay on hera for the browser, rooms, editor-play sessions, a lobby UI, `net_*` commands
-    and a two-process automation check.
+    [x] Replication (2026-12-18): ManaNetWorld, generated properties and RPCs, prefab and authored transforms,
+        visibility, ownership, F5, net_status, room relay, browser join and Rally R2. See ReplicationChecks.
+    [x] Public WSS endpoint on Hera (ManaServers mana_relay), Rally R3 avatars, engine audio and lobby.
+    Open: cross-device tests, traffic graph, congestion testing and multi-stage handover.
 
 [ ] - PC VR (Quest over Link, SteamVR; AGENTS.md "PC VR"): try the controllers (walk, snap turn, jump, fire, bow draw)
     and tracked hands in the headset and tune them; the HUD and menus in the headset with aim-ray pointing; comfort

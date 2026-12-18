@@ -15,9 +15,7 @@ namespace Mana.Code.Networking
     /// A game's view of a multiplayer session: who is in it, who hosts, a clock everyone shares, and messages on
     /// numbered channels. Poll it once a frame on the game's thread; handlers and events run there.
     /// <para>
-    /// The host is the connected peer with the lowest id -- everyone works that out alike, with no message, and when the
-    /// host leaves the next one takes over. Movement is the owner's (each player sends its own state); rules a match must
-    /// agree on (start times, results) are the host's.
+    /// The relay assigns a host and changes it only when that peer leaves.
     /// </para>
     /// </summary>
     public sealed class ManaNetSession : IDisposable
@@ -26,7 +24,13 @@ namespace Mana.Code.Networking
         public const double PingInterval = 1.0;
         private const int ClockSamples = 8;
 
-        private readonly IManaNetTransport _transport;
+        private IManaNetTransport _transport;
+        private Uri? _address;
+        private int _attempts;
+        private double _retryAt;
+        private bool _disposed;
+        public event Action? Reconnecting;
+        public int ReconnectAttempts { get; set; }
         private readonly IDisposable? _owned;
         private readonly Stopwatch _watch = Stopwatch.StartNew();
         private readonly List<ManaNetPeer> _peers = new();
@@ -42,7 +46,7 @@ namespace Mana.Code.Networking
             _transport = transport;
             _owned = owned;
             Game = game;
-            PlayerName = playerName;
+            PlayerName = new string(playerName.Where(c => !char.IsControl(c)).Take(48).ToArray());
         }
 
         /// <summary>Hosts a game: a relay on <paramref name="port"/> for others to join, and this player on it in-process.</summary>
@@ -60,7 +64,7 @@ namespace Mana.Code.Networking
         {
             var uri = ParseAddress(address);
             ManaLog.WriteDiagnostic($"[Net] Joining {game} at {uri}");
-            return new ManaNetSession(new ManaWebSocketTransport(uri), game, playerName);
+            return new ManaNetSession(new ManaWebSocketTransport(uri), game, playerName) { _address = uri };
         }
 
         public static Uri ParseAddress(string address)
@@ -84,11 +88,12 @@ namespace Mana.Code.Networking
         /// <summary>This player's id; 0 until welcomed.</summary>
         public byte LocalId { get; private set; }
 
-        /// <summary>Welcomed by the relay and still connected.</summary>
-        public bool Connected => LocalId != 0 && !_transport.IsClosed;
+        // The socket can close on another thread, even between two listeners of PeerLeft.
+        // Commit that change in Poll so all ownership checks in a frame agree.
+        public bool Connected => LocalId != 0 && !Closed;
 
         /// <summary>Ended: refused, dropped or disposed. <see cref="Error"/> says why.</summary>
-        public bool Closed => _transport.IsClosed || Refusal != null;
+        public bool Closed => _disposed || _closedReported || Refusal != null;
 
         public string? Refusal { get; private set; }
 
@@ -97,17 +102,12 @@ namespace Mana.Code.Networking
         /// <summary>Everyone in the session, this player included, by id.</summary>
         public IReadOnlyList<ManaNetPeer> Peers => _peers;
 
-        public byte HostId
-        {
-            get
-            {
-                if (_peers.Count == 0)
-                {
-                    return 0;
-                }
-                return _peers[0].Id;
-            }
-        }
+        public byte HostId { get; private set; }
+        public uint HostTerm { get; private set; }
+        public long SentBytes { get; private set; }
+        public long ReceivedBytes { get; private set; }
+        public event Action? Polled;
+        public event Action? HostChanged;
 
         public bool IsHost => Connected && HostId == LocalId;
 
@@ -154,14 +154,57 @@ namespace Mana.Code.Networking
             _frame.WriteByte(to);
             _frame.WriteByte(channel);
             _frame.WriteBytes(body);
-            _transport.Send(_frame.ToArray());
+            SendFrame();
         }
 
         public void Send(byte channel, ManaNetWriter body, byte to = ManaNetProtocol.Everyone) => Send(channel, body.Written, to);
 
-        /// <summary>Reads everything that arrived and keeps the clock; call once a frame.</summary>
+        // Rejoining is a new peer. Discard every old identity before accepting another welcome.
+        private bool Retry(double now)
+        {
+            if (!_transport.IsClosed || _disposed || Refusal != null || _address == null)
+            {
+                return false;
+            }
+            if (_retryAt == 0)
+            {
+                if (_attempts >= ReconnectAttempts)
+                {
+                    return false;
+                }
+                _retryAt = now + Math.Min(8, Math.Pow(2, _attempts++));
+                _transport.Dispose();
+                var old = _peers.ToArray();
+                _peers.Clear();
+                var local = LocalId;
+                LocalId = HostId = 0;
+                HostTerm = 0;
+                _clock.Clear();
+                _helloSent = false;
+                Reconnecting?.Invoke();
+                foreach (var peer in old)
+                {
+                    if (peer.Id != local)
+                    {
+                        PeerLeft?.Invoke(peer);
+                    }
+                }
+            }
+            if (now >= _retryAt)
+            {
+                _retryAt = 0;
+                _transport = new ManaWebSocketTransport(_address);
+            }
+            return true;
+        }
+
+        /// <summary>Processes a bounded batch and keeps the clock. Call once per frame.</summary>
         public void Poll()
         {
+            if (_disposed || _closedReported)
+            {
+                return;
+            }
             if (!_helloSent && _transport.IsOpen)
             {
                 _helloSent = true;
@@ -170,35 +213,53 @@ namespace Mana.Code.Networking
                 _frame.WriteUShort(ManaNetProtocol.Version);
                 _frame.WriteString(Game);
                 _frame.WriteString(PlayerName);
-                _transport.Send(_frame.ToArray());
+                SendFrame();
             }
-            while (_transport.TryReceive(out var frame))
+            for (var i = 0; i < 512 && _transport.TryReceive(out var frame); i++)
             {
                 try
                 {
+                    ReceivedBytes += frame.Length;
                     Handle(frame);
                 }
-                catch (EndOfStreamException error)
+                catch (Exception error) when (error is EndOfStreamException or InvalidDataException)
                 {
                     ManaLog.WriteDiagnostic($"[Net] Dropped a short frame: {error.Message}");
                 }
             }
             var now = _watch.Elapsed.TotalSeconds;
+            if (Retry(now))
+            {
+                return;
+            }
+            if (_transport.IsClosed || Refusal != null)
+            {
+                if (!_closedReported)
+                {
+                    _closedReported = true;
+                    ManaLog.WriteDiagnostic($"[Net] Session ended: {Error ?? "closed"}");
+                    Disconnected?.Invoke(Error);
+                }
+                return;
+            }
             if (Connected && now >= _nextPing)
             {
                 _nextPing = now + PingInterval;
                 _frame.Clear();
                 _frame.WriteByte(ManaNetProtocol.Ping);
                 _frame.WriteDouble(now);
-                _transport.Send(_frame.ToArray());
+                SendFrame();
             }
-            if (Closed && !_closedReported)
-            {
-                _closedReported = true;
-                ManaLog.WriteDiagnostic($"[Net] Session ended: {Error ?? "closed"}");
-                Disconnected?.Invoke(Error);
-            }
+            Polled?.Invoke();
         }
+
+        private void SendFrame()
+        {
+            SentBytes += _frame.Length;
+            _transport.Send(_frame.ToArray());
+        }
+
+        internal void Reserve(byte channel, Action<ManaNetMessage> receive) => _handlers.Add(channel, receive);
 
         private bool _helloSent;
 
@@ -210,8 +271,11 @@ namespace Mana.Code.Networking
             {
                 case ManaNetProtocol.Welcome:
                 {
+                    _attempts = 0;
                     LocalId = reader.ReadByte();
                     var relayTime = reader.ReadDouble();
+                    HostId = reader.ReadByte();
+                    HostTerm = reader.ReadUInt();
                     _offset = relayTime - _watch.Elapsed.TotalSeconds;
                     _peers.Clear();
                     var count = reader.ReadByte();
@@ -238,6 +302,13 @@ namespace Mana.Code.Networking
                 case ManaNetProtocol.Left:
                 {
                     var id = reader.ReadByte();
+                    var previous = HostId;
+                    HostId = reader.ReadByte();
+                    HostTerm = reader.ReadUInt();
+                    if (previous != HostId)
+                    {
+                        HostChanged?.Invoke();
+                    }
                     if (Peer(id) is { } peer)
                     {
                         _peers.Remove(peer);
@@ -289,7 +360,13 @@ namespace Mana.Code.Networking
 
         public void Dispose()
         {
+            _disposed = true;
             _transport.Dispose();
+            if (!_closedReported)
+            {
+                _closedReported = true;
+                Disconnected?.Invoke(Error);
+            }
             _owned?.Dispose();
         }
     }

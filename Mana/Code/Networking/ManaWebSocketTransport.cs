@@ -10,10 +10,9 @@ namespace Mana.Code.Networking
     /// </summary>
     public sealed class ManaWebSocketTransport : IManaNetTransport
     {
-        private const int MaxFrame = 1 << 20;
         private readonly ClientWebSocket _socket = new();
         private readonly ConcurrentQueue<byte[]> _inbox = new();
-        private readonly Channel<byte[]> _outbox = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+        private readonly Channel<byte[]> _outbox = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(512) { SingleReader = true });
         private readonly CancellationTokenSource _stop = new();
         private volatile bool _open;
         private volatile bool _closed;
@@ -34,9 +33,10 @@ namespace Mana.Code.Networking
 
         public void Send(byte[] frame)
         {
-            if (!_closed)
+            if (!_closed && !_outbox.Writer.TryWrite(frame))
             {
-                _outbox.Writer.TryWrite(frame);
+                Error = "send backlog exceeded";
+                Dispose();
             }
         }
 
@@ -66,7 +66,7 @@ namespace Mana.Code.Networking
                 await _socket.ConnectAsync(Uri, _stop.Token).ConfigureAwait(false);
                 _open = true;
                 var sending = SendLoopAsync();
-                await ReceiveLoopAsync(_socket, _inbox, _stop.Token).ConfigureAwait(false);
+                await ManaRelaySocket.ReceiveLoopAsync(_socket, _inbox, _stop.Token).ConfigureAwait(false);
                 _outbox.Writer.TryComplete();
                 await sending.ConfigureAwait(false);
             }
@@ -84,6 +84,9 @@ namespace Mana.Code.Networking
                     Error = "connection closed";
                 }
                 _closed = true;
+                _outbox.Writer.TryComplete();
+                _stop.Cancel();
+                _socket.Dispose();
             }
         }
 
@@ -106,32 +109,5 @@ namespace Mana.Code.Networking
             }
         }
 
-        /// <summary>Whole messages off a socket into a queue until it closes. Shared with the relay server.</summary>
-        internal static async Task ReceiveLoopAsync(WebSocket socket, ConcurrentQueue<byte[]>? inbox, CancellationToken stop, Action<byte[]>? deliver = null)
-        {
-            var buffer = new byte[8192];
-            var message = new MemoryStream();
-            while (socket.State == WebSocketState.Open)
-            {
-                var result = await socket.ReceiveAsync(buffer, stop).ConfigureAwait(false);
-                if (result.MessageType == WebSocketMessageType.Close)
-                {
-                    break;
-                }
-                message.Write(buffer, 0, result.Count);
-                if (message.Length > MaxFrame)
-                {
-                    throw new InvalidDataException("Net frame over 1 MB.");
-                }
-                if (!result.EndOfMessage)
-                {
-                    continue;
-                }
-                var frame = message.ToArray();
-                message.SetLength(0);
-                inbox?.Enqueue(frame);
-                deliver?.Invoke(frame);
-            }
-        }
     }
 }

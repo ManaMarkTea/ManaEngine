@@ -137,6 +137,9 @@ namespace Mana.Code.Nodes
         // spawn catalogue, which is how "swap to the next character" knows where it currently is.
         public string? SourcePackName { get; set; }
 
+        /// <summary>Creates an independent visual rig in a caller-owned scene, without input or physics.</summary>
+        public Func<ManaScene, ManaSkeletalActorNode?>? CreateVisual { get; set; }
+
         // Retimes the locomotion clip so its stride matches how fast the pawn is actually moving --
         // the fix for feet sliding on the floor. Needs CalibrateLocomotionClips to have run; without a
         // reference speed for the current clip the playback rate is left alone.
