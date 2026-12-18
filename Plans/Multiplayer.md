@@ -20,7 +20,7 @@ letting the agent make the decisions below; revisit any of them freely.
 | Host | The relay assigns the first peer and increments a term on handover | The lowest remaining peer inherits the host role. Reusing a free id never displaces a live host. |
 | Time | **The relay's clock**, estimated by pings (the reply with the shortest round trip of the last 8; small corrections eased in) | Snapshots carry relay time, so blending and a shared "go at T" need no extra agreement. |
 | Remote objects | **Snapshot interpolation 100 ms behind** (`ManaSnapshotBuffer<T>`). Past the newest snapshot, hold it (a game may extrapolate) | Smooth at 30 Hz with one late packet absorbed. 100 ms of visual lag on other cars is invisible in a time trial. |
-| Collisions between players | The local car **bumps off remote cars as immovable**. Pushes on a remote car are dropped, because its owner's next snapshot wins | Cheap and stable. A shared physics owner per contact can come later. |
+| Collisions between players | **Equal-mass bumps, each game applying its own half.** Remote cars are dead-reckoned to now (not 100 ms behind) so a bump meets the car where it is; the struck car's half is predicted locally until its owner's post-bump state arrives | Changed 2026-12-18: against a car drawn in the past and treated as a wall, hits felt dead and one-sided. |
 | Starting a session | `--host[=port]`, `--join <address>`, `--name <name>` on `--play` and F5 (process-wide options, like `--vr`). The session lives for the whole run | Testable from scripts today. A lobby screen comes later. |
 | Session scope | **App-level session (`ManaNetLaunch.AppGame` = "Mana")** that outlives levels. Modes check they are in the same level with their own hello | Rally's stargates move players between levels. The relay need not know games. |
 | Browser hosting | No. A browser joins a relay on a desktop (`ws://`, only from an http page) or on a server behind TLS (`wss://`) | An https page may not open `ws://`. |
@@ -59,7 +59,8 @@ of `Step`.
   channel 2 is car state (vehicle index in the level's car list, then the state). The local player's car is sent
   while driving. A vehicle a remote player drives is buffered, shown 100 ms behind, never stepped locally, and
   cannot be entered. If two players claim the same car in the same moment, the lower id keeps it.
-- Remote cars are immovable obstacles for local bumps (`Bump`).
+- Remote cars were immovable obstacles at first; since 2026-12-18 they are dead-reckoned to the present and bumped as
+  equals (`RallyNet.Kick` predicts the struck car until its owner answers). The drawn ground is the world's edge.
 - Checked with two processes on one machine (`--host` and `--join 127.0.0.1`, scripts logging `rally net`): each
   saw the other's car move, and the host's copy was released when the joiner quit. `RallyNetChecks` in the
   ManaGames tests. Ping on localhost reads about 10 ms, because frames are only read once a frame.
