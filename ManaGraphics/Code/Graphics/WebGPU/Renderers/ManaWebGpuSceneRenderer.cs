@@ -450,6 +450,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
             foreach (var mesh in meshes)
             {
                 var instance = mesh.Instance;
+                if (instance.MeshData.ViewId is { } id && id != camera.ViewId)
+                {
+                    continue;
+                }
                 if (instance.AlwaysOnTop)
                 {
                     _visibleMeshes.Add(mesh);

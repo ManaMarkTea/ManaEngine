@@ -10,6 +10,162 @@
   },
   "tasks": [
     {
+      "label": "Play: 2D Sample", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/2D Sample.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Light Show", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Light Show.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Little Pond", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Little Pond.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Little Train Yard", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Little Train Yard.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Night Sky", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Night Sky.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: PBR Gallery", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/PBR Gallery.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Particle Garden", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Particle Garden.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Planet Showcase", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Planet Showcase.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Prefab Lamps", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Prefab Lamps.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Sample Course", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Sample Course.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Empty Stage", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Stages/Empty Stage.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Target Practice", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Target Practice.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Voxel Showcase", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Voxel Showcase.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Download / Bistro Exterior Night", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Downloaded/Bistro/Bistro Exterior Night.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Download / Bistro Exterior", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Downloaded/Bistro/Bistro Exterior.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Download / Bistro Interior Wine Evening", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Downloaded/Bistro/Bistro Interior Wine Evening.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Download / Bistro Interior Wine", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Downloaded/Bistro/Bistro Interior Wine.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Download / Bistro Interior", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Downloaded/Bistro/Bistro Interior.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Anti Aliasing", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Anti Aliasing.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Cloth", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Cloth.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Fluid 2D", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Fluid 2D.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Fluid 3D", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Fluid 3D.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Many Lights", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Many Lights.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Orthographic Navigation", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Orthographic Navigation.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Parallax", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Parallax.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Particles", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Particles.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Pixel FX", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Pixel FX.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Planet Flight Follow", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Planet Flight Follow.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Planet Inland Water", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Planet Inland Water.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Planet Road Cleanup", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Planet Road Cleanup.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Planet Sky Horizon", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Planet Sky Horizon.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Point Shadows", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Point Shadows.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Reflections", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Reflections.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Retro Filter Scoped", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Retro Filter Scoped.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Retro Filter", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Retro Filter.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Shadow Contact", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Shadow Contact.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Sprite Normals", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Sprite Normals.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Sprite Stack", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Sprite Stack.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Play: Test / Terrain", "type": "process", "command": "dotnet",
+      "args": ["run", "--project", "ManaEditor", "--", "--play", "Content/Levels/Tests/Terrain.manalevel"], "problemMatcher": "$msCompile"
+    },
+    {
       "label": "Build: choose project...",
       "type": "process",
       "command": "dotnet",

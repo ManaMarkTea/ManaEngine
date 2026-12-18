@@ -9,6 +9,9 @@ namespace ManaCore.Graphics
         float NearClipPlane,
         float FarClipPlane)
     {
+        /// <summary>Player view for camera-specific meshes. The main camera uses zero.</summary>
+        public int ViewId { get; init; }
+
         public ManaPosition? PrecisePosition { get; init; }
     }
 }

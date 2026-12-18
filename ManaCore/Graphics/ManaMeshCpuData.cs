@@ -4,6 +4,9 @@ namespace ManaCore.Graphics
 {
     public sealed class ManaMeshCpuData
     {
+        /// <summary>Limit this mesh to one camera view (for example, a player's guidance overlay). Null shares it across views.</summary>
+        public int? ViewId { get; init; }
+
         public required uint[] Indexes { get; init; }
         public required Vector3[] Positions { get; init; }
         public required Vector3[] Normals { get; init; }

@@ -23,6 +23,9 @@ namespace Mana
         public float NearClipPlane { get; set; }
         public float FarClipPlane { get; set; }
 
+        /// <summary>Matches camera-specific meshes. Zero shares the main camera's selection.</summary>
+        public int ViewId { get; set; }
+
         public bool Visible { get; set; } = true;
 
         /// <summary>
@@ -82,7 +85,7 @@ namespace Mana
             return new ManaCameraData(
                 Matrix4x4.CreateLookTo(Position, forward, up),
                 Matrix4x4.CreatePerspectiveFieldOfView(fov, aspect, near, far),
-                Position, near, far);
+                Position, near, far) { ViewId = ViewId };
         }
     }
 }

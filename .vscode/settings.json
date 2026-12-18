@@ -1,5 +1,6 @@
 {
   "dotnet.defaultSolution": "ManaRenderer.sln",
+  "npm.autoDetect": "off",
   "files.exclude": {
     "obj": true
   }
