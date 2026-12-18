@@ -21,6 +21,9 @@
     <ApplicationIcon>Assets\Icons\AppIcon.ico</ApplicationIcon>
     <!-- See ManaGraphics.csproj. -->
     <DefineConstants Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">$(DefineConstants);MANA_BROWSER</DefineConstants>
+    <!-- In the browser it is only a library of the host (ManaEditor.Web, the games' web app): left an app, a plain build
+         of the host made a browser bundle of it too, and failed finding a runtime pack for it. -->
+    <IsBrowserWasmProject Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">false</IsBrowserWasmProject>
   </PropertyGroup>
 
   <ItemGroup>
