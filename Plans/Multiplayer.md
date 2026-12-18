@@ -161,7 +161,8 @@ The transport protocol is version 2. Update all clients and relays together.
   changes and private game state may be lost. Closing a desktop --host closes its embedded relay.
 - Queues disconnect on overflow (512 frames). Profile large baselines and sustained congestion before
   introducing further compression or a datagram transport.
-- Exercise a second game, add an editor traffic graph, and test latency, packet stalls and cross-device play.
+- Exercise a second game and test cross-device play. Latency and jitter are checked (`--net-lag`); a dropped Wi-Fi
+  link (seconds of silence, then a burst) is not yet.
 
 ## Trying it
 
@@ -171,6 +172,10 @@ dotnet run --project ManaGames -- --play "Games/Rally/Content/Levels/Pine Forest
 ```
 
 In ManaGames, `python Tools/Automation/rally-race.py` after a debug build checks two local processes.
+
+**Traffic graph:** `ManaPlaySession.ShowNetGraph` (the `net_graph` command; Rally's Multiplayer panel has a button)
+shows sent and received KB/s and the round trip over the last 12 s, top right over the HUD (`ManaNetGraph`).
+A Rally driver uses about 1.5-2.5 KB/s each way.
 
 **A bad connection:** `--net-lag 150:50` holds this player's link back 150 ms each way plus up to 50 ms at random
 (`ManaLaggedTransport`, in order as TCP is). `rally-race.py --lag 150:50` lags the second player. Checked

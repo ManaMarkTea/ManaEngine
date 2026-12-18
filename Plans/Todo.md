@@ -10,7 +10,8 @@ What is still to do in the engine. Finished work, with notes on how it was built
     [x] Replication (2026-12-18): ManaNetWorld, generated properties and RPCs, prefab and authored transforms,
         visibility, ownership, F5, net_status, room relay, browser join and Rally R2. See ReplicationChecks.
     [x] Public WSS endpoint on Hera (ManaServers mana_relay), Rally R3 avatars, engine audio and lobby.
-    Open: cross-device tests, traffic graph, congestion testing and multi-stage handover.
+    [x] Per-world hosts, --net-lag and the traffic graph (2026-12-18): see Plans/Multiplayer.md.
+    Open: cross-device tests, a second game.
 
 [ ] - PC VR (Quest over Link, SteamVR; AGENTS.md "PC VR"): try the controllers (walk, snap turn, jump, fire, bow draw)
     and tracked hands in the headset and tune them; the HUD and menus in the headset with aim-ray pointing; comfort

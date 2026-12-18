@@ -219,6 +219,9 @@ namespace Mana.Code.GameModes
         public Networking.ManaNetSession? Net { get; set; }
         public Action<Networking.ManaNetSession?>? NetworkChanged { get; set; }
 
+        /// <summary>Shows the traffic graph over the HUD (<c>net_graph</c>); any mode's lobby may switch it.</summary>
+        public bool ShowNetGraph { get; set; }
+
         /// <summary>A lobby calls this on the game thread. The app retains the connection across levels.</summary>
         public void ReplaceNetwork(Networking.ManaNetSession? next)
         {
@@ -240,6 +243,8 @@ namespace Mana.Code.GameModes
     {
         private readonly List<ManaLevelGameMode> _running = new();
         private readonly Grid _hudLayer = new();
+        private readonly UI.ManaUi.ManaNetGraph _netGraph = new();
+        private UiElement? _netGraphView;
         private UiTheme? _theme;
         private ManaPlaySession? _session;
         private Networking.ManaNetLevel? _networkLevel;
@@ -314,6 +319,11 @@ namespace Mana.Code.GameModes
             }
 
             _theme = theme;
+            if (_netGraphView != null)
+            {
+                _hudLayer.Children.Remove(_netGraphView);
+                _netGraphView = null;
+            }
             // Canvas layouts capture their colours as they are built, so a new theme rebuilds the same ones.
             var shown = _canvases.Keys.ToList();
             foreach (var host in _canvases.Values)
@@ -340,6 +350,7 @@ namespace Mana.Code.GameModes
                     ManaCore.Diagnostics.ManaLog.WriteDiagnostic("Command file: net offline");
                 }
             });
+            session.Commands?.Register("net_graph", command => session.ShowNetGraph = command.Visible ?? !session.ShowNetGraph);
             foreach (var mode in modes)
             {
                 try
@@ -466,6 +477,26 @@ namespace Mana.Code.GameModes
                 mode.Tick(deltaSeconds);
             }
             SyncCanvases();
+            SyncNetGraph();
+        }
+
+        private void SyncNetGraph()
+        {
+            var shown = _session?.ShowNetGraph == true;
+            if (shown && _netGraphView == null && _theme != null)
+            {
+                _netGraphView = _netGraph.Build(_theme);
+                _hudLayer.Children.Add(_netGraphView);
+            }
+            else if (!shown && _netGraphView != null)
+            {
+                _hudLayer.Children.Remove(_netGraphView);
+                _netGraphView = null;
+            }
+            if (shown)
+            {
+                _netGraph.Sample(_network, ManaCore.Runtime.ManaFrameClock.Seconds);
+            }
         }
 
         public void Suspend()
@@ -506,6 +537,7 @@ namespace Mana.Code.GameModes
             _canvases.Clear();
             _running.Clear();
             _hudLayer.Children.Clear();
+            _netGraphView = null;
         }
     }
 }
