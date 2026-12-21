@@ -21,6 +21,17 @@ namespace Mana.Code.Shapes
         public int Slices { get; }
         public int Fill { get; }
 
+        /// <param name="context">The context the mesh uploads through.</param>
+        /// <param name="picturePath">The sheet picture holding the slices.</param>
+        /// <param name="columns">Slices across the picture.</param>
+        /// <param name="rows">Slices down the picture.</param>
+        /// <param name="slices">How many slices to stack, bottom first.</param>
+        /// <param name="size">One slice's footprint in metres.</param>
+        /// <param name="layerHeight">Metres between one slice and the next.</param>
+        /// <param name="fill">Copies of each slice up to the next, so slanted views show no gaps.</param>
+        /// <param name="tint">Multiplies the picture's colour.</param>
+        /// <param name="pixelArt">Nearest-neighbour sampling, for crisp pixels.</param>
+        /// <param name="pictureSize">The picture's size in pixels.</param>
         /// <param name="pivot">Where the node stands on a slice, 0..1 across and up the picture: [0.5, 0.5] is its middle.</param>
         public ManaSpriteStackMesh(ManaContext context, string picturePath, int columns, int rows, int slices, Vector2 size, float layerHeight,
             int fill, Vector2 pivot, Vector4 tint, bool pixelArt, Vector2 pictureSize)

@@ -16,6 +16,7 @@ namespace Mana.Code.Networking
         private readonly ManaNetRelayLink?[] _peers = new ManaNetRelayLink?[ManaNetProtocol.MaxPeers + 1];
 
         /// <param name="game">Only clients saying this game in their Hello are let in.</param>
+        /// <param name="clock">Seconds for the shared clock; the process's own stopwatch when null.</param>
         public ManaNetRelay(string game, Func<double>? clock = null)
         {
             Game = game;

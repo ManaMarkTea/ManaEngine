@@ -21,6 +21,8 @@ namespace Mana.Code.Networking
         private readonly TcpListener _listener;
         private readonly CancellationTokenSource _stop = new();
 
+        /// <param name="relay">The rooms' relay the sockets talk to.</param>
+        /// <param name="loopbackOnly">Listen on this machine only, not the network.</param>
         /// <param name="port">0 picks a free port (tests); see <see cref="Port"/>.</param>
         public ManaWebSocketRelayServer(ManaNetRelay relay, int port = DefaultPort, bool loopbackOnly = false)
         {

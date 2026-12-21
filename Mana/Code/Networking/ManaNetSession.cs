@@ -8,6 +8,9 @@ namespace Mana.Code.Networking
     public sealed record ManaNetPeer(byte Id, string Name);
 
     /// <summary>A game message from another player, read on the game's thread in <see cref="ManaNetSession.Poll"/>.</summary>
+    /// <param name="From">The sending player's id.</param>
+    /// <param name="Channel">The game's channel it was sent on.</param>
+    /// <param name="Body">Its payload, to read the game's fields from.</param>
     /// <param name="Time">When it was read, on the shared clock (<see cref="ManaNetSession.Time"/>).</param>
     public readonly record struct ManaNetMessage(byte From, byte Channel, ManaNetReader Body, double Time);
 

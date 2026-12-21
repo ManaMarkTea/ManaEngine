@@ -59,6 +59,8 @@ namespace Mana.Code.Networking
         }
 
         /// <summary>The state at <paramref name="now"/> less <see cref="Delay"/>.</summary>
+        /// <param name="now">The shared clock's time now.</param>
+        /// <param name="state">The state blended at that time, or the newest held.</param>
         /// <param name="stale">Seconds past the newest state the sample wanted (0 while blending).</param>
         public bool TrySample(double now, out T state, out double stale)
         {
