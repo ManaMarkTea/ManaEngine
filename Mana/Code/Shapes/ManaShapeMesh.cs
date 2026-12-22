@@ -89,8 +89,16 @@ namespace Mana.Code.Shapes
                 normal = -normal;
             }
             normal = Vector3.Normalize(normal);
-            var vertices = _geometry.AddVertexRange(Vertex(a, normal, color), Vertex(b, normal, color), Vertex(c, normal, color));
-            _geometry.CreateFacesFromPoints(vertices.ToList());
+            Triangle(a, b, c, color, normal, normal, normal);
+        }
+
+        /// <summary>A triangle in the supplied winding order with unit normals at its three corners.</summary>
+        public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector4 color, Vector3 normalA, Vector3 normalB, Vector3 normalC)
+        {
+            var va = _geometry.AddVertex(Vertex(a, normalA, color));
+            var vb = _geometry.AddVertex(Vertex(b, normalB, color));
+            var vc = _geometry.AddVertex(Vertex(c, normalC, color));
+            _geometry.CreateFacesFromTriangle(va, vb, vc);
             Min = Vector3.Min(Min, Vector3.Min(a, Vector3.Min(b, c)));
             Max = Vector3.Max(Max, Vector3.Max(a, Vector3.Max(b, c)));
         }

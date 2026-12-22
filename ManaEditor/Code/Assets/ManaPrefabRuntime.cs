@@ -57,6 +57,27 @@ namespace ManaEditor.Code.Assets
             return target;
         }
 
+        // Child IDs repeat in every copy of a prefab. Its enclosing instance IDs disambiguate them.
+        internal static bool SameInstance(ManaSceneNode left, ManaSceneNode right)
+        {
+            if (left.AuthoredId != right.AuthoredId)
+            {
+                return false;
+            }
+            var a = InstanceRoot(left.Parent);
+            var b = InstanceRoot(right.Parent);
+            while (a != null && b != null)
+            {
+                if (a.AuthoredId != b.AuthoredId)
+                {
+                    return false;
+                }
+                a = InstanceRoot(a.Parent);
+                b = InstanceRoot(b.Parent);
+            }
+            return a == null && b == null;
+        }
+
         public static ManaSceneNode? InstanceRoot(ManaSceneNode? node)
         {
             while (node != null)
@@ -120,8 +141,8 @@ namespace ManaEditor.Code.Assets
                 var parent = instance.Parent;
                 var siblings = parent?.Children ?? scene.Children;
                 var index = siblings.IndexOf(instance);
-                var selected = InstanceRoot(world.Selection.SelectedNode) == instance;
-                var selectedId = world.Selection.SelectedNode?.AuthoredId;
+                var selection = world.Selection.SelectedNode;
+                var selected = selection != null && Walk(instance).Contains(selection);
                 Destroy(instance);
                 siblings.Remove(instance);
                 replacement.Parent = parent;
@@ -129,7 +150,7 @@ namespace ManaEditor.Code.Assets
                 replacement.UpdateTransform();
                 if (selected)
                 {
-                    world.Selection.SelectedNode = Walk(replacement).FirstOrDefault(n => n.AuthoredId == selectedId) ?? replacement;
+                    world.Selection.SelectedNode = Walk(replacement).FirstOrDefault(n => SameInstance(n, selection!)) ?? replacement;
                     world.Selection.SelectedComponent = null;
                 }
                 world.Selection.NotifySceneGraphChanged();

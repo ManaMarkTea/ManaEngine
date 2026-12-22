@@ -32,7 +32,11 @@ namespace ManaEditor.Code.Assets
             {
                 await catalog.EnsureAsync(skyPhoto);
             }
-            var nodes = new Queue<ManaLevelNode>(level.Nodes);
+            var nodes = new Queue<(ManaLevelNode Node, string[] Branch)>();
+            foreach (var root in level.Nodes)
+            {
+                nodes.Enqueue((root, []));
+            }
             // What the level's game modes build at play time, which no node names. A prefab among them (the runner's
             // track sections) is walked like a placed one, for the models it uses.
             var modeAssets = new List<(string Asset, string Mode)>();
@@ -49,7 +53,7 @@ namespace ManaEditor.Code.Assets
                     {
                         var file = Mana.Code.Content.ManaContentMounts.FullPath(contentRoot ?? ManaContentLibrary.Root, asset)
                             ?? throw new FileNotFoundException($"No content folder for '{asset}'.");
-                        nodes.Enqueue(ManaPrefab.Load(file, contentRoot).Root);
+                        nodes.Enqueue((ManaPrefab.Load(file, contentRoot).Root, []));
                     }
                     catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidDataException)
                     {
@@ -57,18 +61,20 @@ namespace ManaEditor.Code.Assets
                     }
                 }
             }
-            while (nodes.TryDequeue(out var node))
+            while (nodes.TryDequeue(out var pending))
             {
+                var (node, branch) = pending;
                 if (node.Prefab is { } reference)
                 {
                     try
                     {
+                        var nested = ManaPrefab.Descend(branch, reference.AssetId);
                         var source = ManaPrefab.Load(ManaContentLibrary.ResolvePrefab(reference.AssetId, reference.AssetPath, contentRoot), contentRoot);
                         var resolved = ManaPrefabOverrides.Resolve(source.Root, reference.Overrides);
-                        new ManaPrefab { Root = resolved }.Validate();
-                        nodes.Enqueue(resolved);
+                        new ManaPrefab { Id = source.Id, Root = resolved }.Validate();
+                        nodes.Enqueue((resolved, nested));
                     }
-                    catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException)
+                    catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidDataException)
                     {
                         ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"Could not preload prefab '{reference.AssetPath}': {exception.Message}");
                     }
@@ -147,7 +153,7 @@ namespace ManaEditor.Code.Assets
                         {
                             var file = Mana.Code.Content.ManaContentMounts.FullPath(contentRoot ?? ManaContentLibrary.Root, prefab)
                                 ?? throw new FileNotFoundException($"No content folder for '{prefab}'.");
-                            nodes.Enqueue(ManaPrefab.Load(file, contentRoot).Root);
+                            nodes.Enqueue((ManaPrefab.Load(file, contentRoot).Root, []));
                         }
                         catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidDataException)
                         {
@@ -164,7 +170,7 @@ namespace ManaEditor.Code.Assets
                 {
                     foreach (var child in node.Children)
                     {
-                        nodes.Enqueue(child);
+                        nodes.Enqueue((child, branch));
                     }
                 }
             }

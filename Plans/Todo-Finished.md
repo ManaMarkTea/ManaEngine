@@ -487,8 +487,9 @@ the existing .wav jump/pickup/stomp. DevPhotos/2026-09-30 2d-kenney-platformer-p
     Find Panel... -- type part of a name, Enter opens the first match (PanelSearchManaView, tests in PanelSearchChecks).
 
 [x] - Do we support nested prefabs, and is it possible?
-    Claude: not supported on purpose -- a Prefab node inside a prefab is rejected on load. Variants (a prefab based on
-    another, 8 deep) cover most of what nesting would. Possible, but needs override paths that cross prefab boundaries.
+    Edit a prefab and drag another prefab into the viewport, or choose Place in the Project panel.
+    The new instance sits under the open root. Edits to a linked child use its own override paths.
+    Unpack releases one layer. The loader rejects circular links and limits nesting to 32 assets per branch.
 
 [x] - Dynamic normal maps on sprites?
     Claude: already there -- Sprite > Auto Normal Map makes one from the outline (ManaSpriteNormals; bevel and inner-edge

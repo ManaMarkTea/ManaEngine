@@ -16,6 +16,13 @@ public static class MeshBatchChecks
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
         var context = new ManaContext(null!, null!, new ManaWorld()) { DeferGpuUploads = true };
+        var tilt = Vector3.Normalize(Vector3.UnitY + Vector3.UnitX);
+        var triangle = new ManaShapeMesh(context, b =>
+            b.Triangle(Vector3.Zero, Vector3.UnitZ, Vector3.UnitX, Vector4.One, Vector3.UnitY, tilt, Vector3.UnitY));
+        check("smooth triangles publish their corner normals and winding",
+            triangle.CpuData is { } smooth && smooth.Normals.SequenceEqual([Vector3.UnitY, tilt, Vector3.UnitY])
+            && smooth.Indexes.SequenceEqual([0u, 1u, 2u]), "");
+
         var brick = new ManaMaterial(context) { Name = "Brick" };
         var glass = new ManaMaterial(context) { Name = "Glass" };
 

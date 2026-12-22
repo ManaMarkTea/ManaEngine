@@ -147,7 +147,7 @@ namespace ManaEditor.Code.UI.ManaUi
                 var row = new MeshAssetRow(new MeshAssetEntry(entry.Path, entry.Name, [entry.Path]))
                 {
                     Child = frame, Width = tileWidth, Height = tileWidth + 30,
-                    CanDrag = () => ProjectAssetViewModel.CanPlace(entry) && model.CanEdit && !model.IsEditing,
+                    CanDrag = () => ProjectAssetViewModel.CanPlace(entry) && model.CanEdit && (!model.IsEditing || entry.Kind == "Prefab"),
                     ContextMenuItems = () => AssetMenu(model, entry)
                 };
                 row.Clicked += (_, _) => model.SelectedAsset = entry.Path;
@@ -177,7 +177,7 @@ namespace ManaEditor.Code.UI.ManaUi
             var items = new List<MenuItem>();
             if (entry.Kind == "Prefab")
             {
-                items.Add(new MenuItem("Place", () => model.RequestPlacement(entry.Path)).EnabledWhen(() => model.CanEdit && !model.IsEditing));
+                items.Add(new MenuItem("Place", () => model.RequestPlacement(entry.Path)).EnabledWhen(() => model.CanEdit));
                 items.Add(new MenuItem("Edit Prefab", () => model.OpenPrefab(entry.Path)).EnabledWhen(() => model.CanEdit && !model.IsEditing));
                 items.Add(new MenuItem("Create Variant", () => model.CreateVariant(entry.Path)).EnabledWhen(() => model.CanEdit && !model.IsEditing)
                     .WithTooltip("A prefab made from this one that keeps only what you change in it -- a blue lamp from a lamp."));

@@ -35,6 +35,7 @@ namespace ManaEditor.Code.Assets
         // The base's tree as loaded, so a save can tell what this variant changed; and the base's exposed
         // properties, which a variant showing only those leaves to the base.
         private ManaLevelNode? _baseRoot;
+        private string[] _baseIds = [];
         private string? _contentRoot;
         private List<ManaPrefabProperty>? _baseProperties;
 
@@ -96,6 +97,7 @@ namespace ManaEditor.Code.Assets
                 Base = new ManaPrefabReference { AssetId = source.Id, AssetPath = ManaContentLibrary.Reference(basePath, contentRoot ?? source._contentRoot) },
                 Root = root,
                 Properties = source.Properties.ToList(),
+                _baseIds = [source.Id, .. source._baseIds],
                 _baseRoot = source.Root,
                 _baseProperties = source.Properties.ToList()
             };
@@ -120,6 +122,7 @@ namespace ManaEditor.Code.Assets
                 var path = ManaContentLibrary.ResolvePrefab(Base!.AssetId, Base.AssetPath, _contentRoot);
                 var source = Load(path, _contentRoot);
                 Base.AssetPath = ManaContentLibrary.Reference(path, _contentRoot);
+                _baseIds = [source.Id, .. source._baseIds];
                 _baseRoot = source.Root;
                 _baseProperties = source.Properties;
                 Root = ManaPrefabOverrides.Resolve(source.Root, Base.Overrides);
@@ -151,7 +154,15 @@ namespace ManaEditor.Code.Assets
                 }
                 if (node.Kind == ManaLevelSourceKind.Prefab)
                 {
-                    throw new InvalidDataException("Unpack nested prefab instances before saving this prefab.");
+                    if (node == Root || node.Prefab is not { } link || string.IsNullOrWhiteSpace(link.AssetId)
+                        || string.IsNullOrWhiteSpace(link.AssetPath) || link.Overrides == null || node.Children?.Count > 0)
+                    {
+                        throw new InvalidDataException("A nested prefab must be a linked child with an asset ID and path. Edit its contents through overrides.");
+                    }
+                    if (link.AssetId == Id)
+                    {
+                        throw new InvalidDataException($"Prefab '{Name}' cannot contain itself.");
+                    }
                 }
                 if (string.IsNullOrWhiteSpace(node.Id)) { node.Id = Guid.NewGuid().ToString("N"); }
                 if (!ids.Add(node.Id))
@@ -177,10 +188,56 @@ namespace ManaEditor.Code.Assets
             }
         }
 
+        // Track the active branch only. Siblings may use the same source, each with its own overrides.
+        internal static string[] Descend(string[] ancestors, string id)
+        {
+            if (ancestors.Contains(id, StringComparer.Ordinal))
+            {
+                throw new InvalidDataException($"Circular prefab reference to '{id}'.");
+            }
+            if (ancestors.Length >= 32)
+            {
+                throw new InvalidDataException("Prefab nesting exceeds 32 levels.");
+            }
+            return [.. ancestors, id];
+        }
+
+        internal void CheckDependencies(string[] ancestors, string? contentRoot)
+        {
+            if (_baseIds.Any(ancestors.Contains))
+            {
+                throw new InvalidDataException($"Circular reference through variant '{Name}'.");
+            }
+            var branch = Descend(ancestors, Id);
+            CheckChildren(Root, branch);
+
+            void CheckChildren(ManaLevelNode root, string[] parents)
+            {
+                foreach (var node in Walk(root))
+                {
+                    if (node.Prefab is not { } reference || node.Kind != ManaLevelSourceKind.Prefab)
+                    {
+                        continue;
+                    }
+                    var next = Descend(parents, reference.AssetId);
+                    var source = Load(ManaContentLibrary.ResolvePrefab(reference.AssetId, reference.AssetPath, contentRoot), contentRoot);
+                    if (source._baseIds.Any(parents.Contains))
+                    {
+                        throw new InvalidDataException($"Circular reference through variant '{source.Name}'.");
+                    }
+                    var resolved = ManaPrefabOverrides.Resolve(source.Root, reference.Overrides);
+                    new ManaPrefab { Id = source.Id, Root = resolved }.Validate();
+                    CheckChildren(resolved, next);
+                }
+            }
+        }
+
         [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = ManaLevel.ReflectionJson)]
-        public void Save(string path)
+        public void Save(string path, string? contentRoot = null)
         {
             Validate();
+            _contentRoot = contentRoot ?? _contentRoot;
+            CheckDependencies([], _contentRoot);
             var json = JsonSerializer.SerializeToNode(this, ManaLevel.SerializerOptions)!.AsObject();
             if (Base != null)
             {
@@ -258,7 +315,18 @@ namespace ManaEditor.Code.Assets
                 }
                 var data = JsonSerializer.SerializeToNode(node, ManaLevel.SerializerOptions)!.AsObject();
                 data.Remove("children");
-                data.Remove("prefab");
+                // A local edit to one nested property must not pin the parent's whole override list.
+                // Match overrides by their target path, just as scripts are matched by ID below.
+                if (data["prefab"] is JsonObject link && link["overrides"] is JsonArray changes)
+                {
+                    var byPath = new JsonObject();
+                    foreach (var change in changes)
+                    {
+                        var key = change?["path"]?.ToJsonString() ?? throw new InvalidDataException("Missing nested override path.");
+                        byPath[key] = change.DeepClone();
+                    }
+                    link["overrides"] = byPath;
+                }
                 data["parent"] = parent;
                 data["order"] = order;
                 var scripts = new JsonObject();
@@ -360,6 +428,10 @@ namespace ManaEditor.Code.Assets
                     throw new InvalidDataException("Cyclic prefab hierarchy.");
                 }
                 var data = nodes[id]?.DeepClone().AsObject() ?? throw new InvalidDataException("Missing prefab root.");
+                if (data["prefab"] is JsonObject link && link["overrides"] is JsonObject changes)
+                {
+                    link["overrides"] = new JsonArray(changes.Select(p => p.Value?.DeepClone()).ToArray());
+                }
                 var scripts = data["scripts"]!.AsObject();
                 data["scripts"] = new JsonArray(scripts.Select(p => p.Value?.DeepClone()).ToArray());
                 var result = data.Deserialize<ManaLevelNode>(ManaLevel.SerializerOptions)!;

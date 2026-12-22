@@ -78,8 +78,8 @@ public static class PrefabChecks
         try { duplicate.Validate(); Check("duplicate node identities rejected", false); }
         catch (InvalidDataException) { Check("duplicate node identities rejected", true); }
         var nested = new ManaPrefab { Root = new() { Kind = ManaLevelSourceKind.Prefab } };
-        try { nested.Validate(); Check("nested prefab cycles cannot enter the asset format", false); }
-        catch (InvalidDataException) { Check("nested prefab cycles cannot enter the asset format", true); }
+        try { nested.Validate(); Check("an unlinked prefab root is rejected", false); }
+        catch (InvalidDataException) { Check("an unlinked prefab root is rejected", true); }
 
         var scratch = Path.Combine(Path.GetTempPath(), "mana-prefab-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(scratch, "Content"));
@@ -297,6 +297,87 @@ public static class PrefabChecks
 
             try { ManaContentLibrary.ResolvePrefab(saved.Id, "../outside.manaprefab", contentRoot); Check("references cannot escape Content", false); }
             catch (InvalidDataException) { Check("references cannot escape Content", true); }
+
+            // Nested links have their own source IDs, even when the same part appears twice.
+            var part = new ManaPrefab { Name = "Handle", Root = Group("grip", "Grip") };
+            var partPath = Path.Combine(contentRoot, "Handle.manaprefab");
+            part.Save(partPath);
+            var assembly = new ManaPrefab { Name = "Case", Root = Group("case", "Case") };
+            var assemblyPath = Path.Combine(contentRoot, "Case.manaprefab");
+            assembly.Save(assemblyPath);
+            var (kitWorld, kitContext) = World(contentRoot);
+            var kitEditor = new VoxelEditorViewModel();
+            kitEditor.AttachScene(kitContext, kitWorld.DefaultScene);
+            var kit = ProjectAssetViewModel.For(kitWorld, kitEditor);
+            kit.OpenPrefab(assemblyPath);
+            kit.Place(partPath, new Vector3(1, 2, 3));
+            kit.Place(partPath, new Vector3(4, 5, 6));
+            var caseRoot = kitWorld.DefaultScene.Children.Single();
+            Check("editor places nested prefabs under the single asset root", caseRoot.Children.Count == 2 &&
+                caseRoot.Children[1].Position == new Vector3(4, 5, 6), kit.Status);
+            caseRoot.Children[0].Children.Single().Name = "Custom grip";
+            kit.Place(assemblyPath);
+            Check("editor rejects placing a prefab in itself", caseRoot.Children.Count == 2
+                && kit.Status.Contains("Circular"), kit.Status);
+            kit.SavePrefab(close: true);
+            var nestedSource = ManaPrefab.Load(assemblyPath, contentRoot);
+            Check("saving a nested prefab keeps two links and only the edited override",
+                nestedSource.Root.Children is [var firstPart, var secondPart] && firstPart.Id != secondPart.Id
+                && firstPart.Prefab?.Overrides.Count == 1 && secondPart.Prefab?.Overrides.Count == 0
+                && firstPart.Children?.Count is null or 0, kit.Status);
+            kit.Place(assemblyPath, Vector3.Zero);
+            var outer = kitWorld.DefaultScene.Children.Single();
+            var handles = outer.Children.Single().Children;
+            Check("nested instances share a source without leaking overrides", handles[0].Children.Single().Name == "Custom grip"
+                && handles[1].Children.Single().Name == "Grip" && ManaPrefabRuntime.CaptureReference(outer).Overrides.Count == 0, kit.Status);
+            handles[1].Children.Single().Position = Vector3.UnitY;
+            var captured = ManaLevelCapture.CaptureSubtree(outer);
+            captured.Id = "another-case";
+            // Change another property on the same nested instance in the source.
+            nestedSource.Root.Children![1].Prefab!.Overrides.Add(new ManaPrefabOverride
+            {
+                Path = ["grip", "scale"], Value = System.Text.Json.Nodes.JsonNode.Parse("[2,2,2]")
+            });
+            nestedSource.Save(assemblyPath);
+            part.Root.Name = "Updated grip";
+            part.Save(partPath);
+            var copy = ManaPrefabRuntime.Instantiate(kitContext, kitWorld.DefaultScene, captured);
+            var copies = copy.Children.Single().Children;
+            Check("nested source edits and per-level overrides both survive reload",
+                copies[0].Children.Single().Name == "Custom grip" && copies[1].Children.Single().Name == "Updated grip"
+                && copies[1].Children.Single().Position == Vector3.UnitY
+                && copies[1].Children.Single().Scale == new Vector3(2));
+            var selectedHandle = copies[1];
+            kit.OpenReview(selectedHandle);
+            kitWorld.Selection.SelectedNode = selectedHandle.Children.Single();
+            var rebuilt = ManaPrefabRuntime.Replace(copy, ManaPrefabRuntime.CaptureReference(copy));
+            var rebuiltHandle = rebuilt.Children.Single().Children[1];
+            Check("selection and review follow the nested instance in the right copy",
+                kit.CurrentReview == rebuiltHandle && kitWorld.Selection.SelectedNode == rebuiltHandle.Children.Single());
+            kit.Unpack(rebuilt);
+            Check("unpacking a container leaves its nested prefab IDs and links intact",
+                rebuiltHandle.PrefabLink?.AssetId == part.Id && rebuiltHandle.Children.Single().AuthoredId == part.Root.Id
+                && ManaPrefabRuntime.CaptureReference(rebuiltHandle).Overrides.Count == 2);
+            kit.OpenPrefab(partPath);
+            kit.Place(assemblyPath);
+            Check("editor rejects indirect nesting cycles before placement", kitWorld.DefaultScene.Children.Single().Children.Count == 0
+                && kit.Status.Contains("Circular"), kit.Status);
+            kit.DiscardEditing();
+            part.Root.Children = [new ManaLevelNode
+            {
+                Id = "recursive", Name = "Recursive", Kind = ManaLevelSourceKind.Prefab,
+                Prefab = new ManaPrefabReference { AssetId = assembly.Id, AssetPath = "Case.manaprefab" }
+            }];
+            try { part.Save(partPath, contentRoot); Check("circular save rejected", false); }
+            catch (InvalidDataException) { Check("circular save rejected", ManaPrefab.Load(partPath).Root.Children?.Count is null or 0); }
+            // Simulate a hand-edited file that bypassed the editor's save checks.
+            File.WriteAllText(partPath, JsonSerializer.Serialize(part, ManaLevel.SerializerOptions));
+            var brokenScene = new ManaScene(kitContext);
+            var loop = ManaLevelLoader.Load(new ManaLevel { Nodes = [captured] }, kitContext, brokenScene, false);
+            Check("invalid nested files stop at the cycle and preserve the broken links",
+                loop.Warnings.Any(w => w.Contains("Circular")) && loop.Nodes.Count < 20
+                && ManaLevelCapture.CaptureSubtree(brokenScene.Children.Single()).Prefab?.AssetId == assembly.Id,
+                string.Join(", ", loop.Warnings));
 
             var (physicalWorld, physicalContext) = World(contentRoot);
             physicalContext.Physics = new ManaPhysics(physicalContext);

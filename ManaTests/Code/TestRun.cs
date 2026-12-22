@@ -62,6 +62,7 @@ public static class TestRunner
         ("ManaUI", "layout, text and draw list", LayoutChecks.Run),
         ("ManaUI", "paint order", PaintOrderChecks.Run),
         ("ManaUI", "input", InputChecks.Run),
+        ("ManaUI", "gamepad navigation", GamepadChecks.Run),
         ("ManaUI", "text area", TextAreaChecks.Run),
         ("ManaUI", "surfaces", SurfaceChecks.Run),
         ("ManaUI", "bindings", BindingChecks.Run),

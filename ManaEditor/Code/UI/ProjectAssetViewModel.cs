@@ -138,7 +138,7 @@ namespace ManaEditor.Code.UI
         public void Refresh() => Run(() => { _entries = ManaContentLibrary.List(ContentRoot); Status = $"{_entries.Count} project assets."; });
 
         public string? SelectedAsset { get; set; }
-        public bool CanCreatePrefab(ManaSceneNode node) => CanEdit && !IsEditing
+        public bool CanCreatePrefab(ManaSceneNode node) => CanEdit && (!IsEditing || node.Parent != null)
             && !node.IsEditorTransient && ManaPrefabRuntime.InstanceRoot(node) == null
             && SceneEditorOperations.FindOwningScene(_world, node) != null;
 
@@ -159,7 +159,10 @@ namespace ManaEditor.Code.UI
 
         public void RequestPlacement(string path) => Run(() =>
         {
-            if (IsEditing) { throw new InvalidOperationException("Finish editing the prefab before placing instances."); }
+            if (IsEditing && Path.GetExtension(path) != ManaPrefab.Extension)
+            {
+                throw new InvalidOperationException("Choose a prefab to nest in the current asset.");
+            }
             if (Path.GetExtension(path) == ManaPrefab.Extension)
             {
                 ManaPrefab.Load(path, ContentRoot);
@@ -230,9 +233,13 @@ namespace ManaEditor.Code.UI
 
         public ManaSceneNode InstantiateForPlacement(string path)
         {
-            if (!CanEdit || IsEditing) { throw new InvalidOperationException("Finish editing or stop play before placing a prefab."); }
+            if (!CanEdit) { throw new InvalidOperationException("Stop play before placing a prefab."); }
             var asset = ManaPrefab.Load(path, ContentRoot);
-            var scene = _editor?.ActiveScene;
+            if (_editingAsset != null)
+            {
+                asset.CheckDependencies([_editingAsset.Id], ContentRoot);
+            }
+            var scene = _editingScene ?? _editor?.ActiveScene;
             if (scene == null || !_world.Scenes.Contains(scene))
             {
                 scene = _world.Scenes.Contains(_world.DefaultScene) ? _world.DefaultScene : _world.Scenes.FirstOrDefault();
@@ -297,11 +304,11 @@ namespace ManaEditor.Code.UI
 
         public void CreatePrefab() => Run(() =>
         {
-            if (IsEditing)
-            {
-                throw new InvalidOperationException("Finish editing this prefab before creating another. Nested prefabs are not supported yet.");
-            }
             var node = Selected ?? throw new InvalidOperationException("Select a node or group to create a prefab.");
+            if (IsEditing && node.Parent == null)
+            {
+                throw new InvalidOperationException("Select a child of the prefab root to turn into a linked asset.");
+            }
             if (ManaPrefabRuntime.InstanceRoot(node) != null)
             {
                 throw new InvalidOperationException("Unpack the existing instance before turning any of its nodes into another prefab.");
@@ -312,7 +319,7 @@ namespace ManaEditor.Code.UI
             root.Rotation = [0, 0, 0];
             root.Scale = [1, 1, 1];
             var asset = new ManaPrefab { Name = AssetName.Trim(), Root = root };
-            asset.Save(path);
+            asset.Save(path, ContentRoot);
             Assets.Thumbnails?.ForceRefresh(path);
             // Convert in place: existing selection, node data and components are retained beneath the link.
             var scene = SceneEditorOperations.FindOwningScene(_world, node) ?? throw new InvalidOperationException("Select a node in the world.");
@@ -342,15 +349,26 @@ namespace ManaEditor.Code.UI
             Status = $"Created {asset.Name}; selected object is now a linked instance.";
         });
 
+        // Keep the preview at scene level until committed so cancelling it cannot affect the asset.
+        internal void ParentPlacedPrefab(ManaSceneNode placed)
+        {
+            if (_editingScene == null || _editingAsset == null)
+            {
+                return;
+            }
+            var root = _editingScene.Children.FirstOrDefault(n => n.AuthoredId == _editingAsset.Root.Id);
+            if (root != null)
+            {
+                SceneEditorOperations.MoveNode(_world, _world.Selection, placed, _editingScene, root, root.Children.Count);
+            }
+        }
+
         public void Place(string path, Vector3? position = null) => Run(() =>
         {
-            if (IsEditing)
-            {
-                throw new InvalidOperationException("Nested prefabs are not supported yet. Finish editing this prefab first.");
-            }
             var root = InstantiateForPlacement(path);
             root.Position = position ?? (_world.CameraNode is { } camera ? camera.Position + camera.Forward * 5 : Vector3.Zero);
             root.UpdateTransform();
+            ParentPlacedPrefab(root);
             _editor?.History.Clear();
             EditorSelectionSnapshot.SelectNode(_world.Selection, root, true);
             Status = root.Children.Count == 0 ? "Prefab reference placed, but its source could not be loaded." : $"Placed {root.Name}.";
@@ -474,12 +492,11 @@ namespace ManaEditor.Code.UI
                 foreach (var instance in instances)
                 {
                     var selected = _savedSelection.Node;
-                    var selectedId = selected?.AuthoredId;
-                    var wasSelected = ManaPrefabRuntime.InstanceRoot(selected) == instance;
+                    var wasSelected = selected != null && ManaPrefabRuntime.Walk(instance).Contains(selected);
                     var replacement = ManaPrefabRuntime.Replace(instance, ManaPrefabRuntime.CaptureReference(instance));
                     if (wasSelected)
                     {
-                        _savedSelection = new(null, ManaPrefabRuntime.Walk(replacement).FirstOrDefault(n => n.AuthoredId == selectedId) ?? replacement, null);
+                        _savedSelection = new(null, ManaPrefabRuntime.Walk(replacement).FirstOrDefault(n => ManaPrefabRuntime.SameInstance(n, selected!)) ?? replacement, null);
                     }
                 }
                 _editor?.History.Clear();
@@ -584,10 +601,16 @@ namespace ManaEditor.Code.UI
             }
             root.PrefabLink = null;
             root.LevelSource = ManaLevelSource.Group;
-            foreach (var node in ManaPrefabRuntime.Walk(root))
+            RenewIds(root);
+            static void RenewIds(ManaSceneNode node)
             {
                 node.AuthoredId = Guid.NewGuid().ToString("N");
                 foreach (var component in node.Components) { component.AuthoredId = Guid.NewGuid().ToString("N"); }
+                // A nested source keeps its own IDs, even after its container is unpacked.
+                if (node.PrefabLink == null)
+                {
+                    foreach (var child in node.Children) { RenewIds(child); }
+                }
             }
             _editor?.History.Clear();
             _world.Selection.NotifySceneGraphChanged();
@@ -606,9 +629,8 @@ namespace ManaEditor.Code.UI
                 return instance;
             }
 
-            var id = instance.AuthoredId;
             return _world.Scenes.SelectMany(s => s.Children).SelectMany(ManaPrefabRuntime.Walk)
-                    .FirstOrDefault(n => n.PrefabLink != null && id != null && n.AuthoredId == id)
+                    .FirstOrDefault(n => n.PrefabLink != null && ManaPrefabRuntime.SameInstance(n, instance))
                 ?? throw new InvalidOperationException($"{instance.Name} has been removed from the level.");
         }
 
@@ -660,11 +682,10 @@ namespace ManaEditor.Code.UI
             Assets.Thumbnails?.ForceRefresh(path);
 
             // What was applied is now the prefab's own value, so this copy no longer overrides it.
-            var instanceId = instance.AuthoredId;
             reference.Overrides.RemoveAll(o => picked.Contains(o));
             ManaPrefabRuntime.Replace(instance, reference);
             RefreshInstances(asset.Id, _savedScenes ?? _world.Scenes);
-            FindAgain(instanceId);
+            FindAgain(instance);
             Status = $"Applied {picked.Count} change{(picked.Count == 1 ? "" : "s")} to {asset.Name}.";
         });
 
@@ -674,20 +695,18 @@ namespace ManaEditor.Code.UI
             instance = Live(instance);
             var reference = ManaPrefabRuntime.CaptureReference(instance);
             var count = reference.Overrides.RemoveAll(o => chosen.Any(c => c.Path.SequenceEqual(o.Path)));
-            var instanceId = instance.AuthoredId;
             ManaPrefabRuntime.Replace(instance, reference);
             _editor?.History.Clear();
-            FindAgain(instanceId);
+            FindAgain(instance);
             Status = $"Reverted {count} change{(count == 1 ? "" : "s")}.";
         });
 
         // An instance is rebuilt when its prefab or overrides change: find it again by its ID, select it, and
         // keep the review window on it.
-        private void FindAgain(string? instanceId)
+        private void FindAgain(ManaSceneNode instance)
         {
-            var scenes = _savedScenes ?? _world.Scenes;
-            var found = instanceId == null ? null : scenes.SelectMany(s => s.Children).SelectMany(ManaPrefabRuntime.Walk)
-                .FirstOrDefault(n => n.PrefabLink != null && n.AuthoredId == instanceId);
+            var found = _world.Scenes.SelectMany(s => s.Children).SelectMany(ManaPrefabRuntime.Walk)
+                .FirstOrDefault(n => n.PrefabLink != null && ManaPrefabRuntime.SameInstance(n, instance));
             if (found == null)
             {
                 return;

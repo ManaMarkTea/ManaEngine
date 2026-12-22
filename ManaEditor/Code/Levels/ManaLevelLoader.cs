@@ -57,7 +57,8 @@ namespace ManaEditor.Code.Levels
             ManaLevel level,
             ManaContext context,
             ManaScene scene,
-            bool replaceAuthoredNodes = true)
+            bool replaceAuthoredNodes = true,
+            Action<ManaLevelNode>? preparePrefab = null)
         {
             var result = new ManaLevelLoadResult();
             var world = context.World;
@@ -74,7 +75,7 @@ namespace ManaEditor.Code.Levels
             // previous one's model standing in the new one.
             reusableVoxelsNode?.VoxelShape.ClearVoxels(logStats: false);
 
-            var state = new LoadState(context, scene, result, reusableVoxelsNode);
+            var state = new LoadState(context, scene, result, reusableVoxelsNode) { PreparePrefab = preparePrefab };
 
             foreach (var entry in level.Nodes)
             {
@@ -153,6 +154,8 @@ namespace ManaEditor.Code.Levels
                 ReusableVoxelsNode = reusableVoxelsNode;
             }
 
+            public string[] PrefabBranch { get; set; } = [];
+            public Action<ManaLevelNode>? PreparePrefab { get; init; }
             public ManaContext Context { get; }
 
             public ManaScene Scene { get; }
@@ -346,24 +349,31 @@ namespace ManaEditor.Code.Levels
                         AssetId = reference.AssetId, AssetPath = reference.AssetPath,
                         OverridesJson = System.Text.Json.JsonSerializer.Serialize(reference.Overrides, ManaLevel.SerializerOptions)
                     };
+                    var ancestors = state.PrefabBranch;
                     try
                     {
+                        state.PrefabBranch = ManaPrefab.Descend(ancestors, reference.AssetId);
                         var contentRoot = ManaContentLibrary.RootFor(state.Context.World);
                         var path = ManaContentLibrary.ResolvePrefab(reference.AssetId, reference.AssetPath, contentRoot);
                         var prefab = ManaPrefab.Load(path, contentRoot);
                         instance.PrefabLink.AssetPath = ManaContentLibrary.Reference(path, contentRoot);
                         instance.PrefabLink.BaselineJson = System.Text.Json.JsonSerializer.Serialize(prefab.Root, ManaLevel.SerializerOptions);
                         var resolved = ManaPrefabOverrides.Resolve(prefab.Root, reference.Overrides, state.Result.Warnings);
-                        new ManaPrefab { Root = resolved }.Validate();
+                        new ManaPrefab { Id = prefab.Id, Root = resolved }.Validate();
+                        state.PreparePrefab?.Invoke(resolved);
                         if (TryLoadNode(resolved, state, instance) == null)
                         {
                             instance.PrefabLink.BaselineJson = null;
                         }
                     }
-                    catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidOperationException)
+                    catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidOperationException or InvalidDataException)
                     {
                         instance.PrefabLink.BaselineJson = null;
                         state.Result.Warnings.Add($"Prefab '{entry.Name}': {exception.Message} The reference and overrides were preserved.");
+                    }
+                    finally
+                    {
+                        state.PrefabBranch = ancestors;
                     }
                     return instance;
 

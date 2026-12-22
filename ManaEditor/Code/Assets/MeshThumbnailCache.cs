@@ -512,7 +512,7 @@ namespace ManaEditor.Code.Assets
                 foreach (var child in node.Children ?? []) { StripRuntime(child); }
             }
             StripRuntime(prefab.Root);
-            Levels.ManaLevelLoader.Load(new Levels.ManaLevel { Nodes = [prefab.Root] }, context, world.DefaultScene, false);
+            Levels.ManaLevelLoader.Load(new Levels.ManaLevel { Nodes = [prefab.Root] }, context, world.DefaultScene, false, StripRuntime);
             var root = new ManaSceneNode(context, Matrix4x4.Identity);
             foreach (var node in world.DefaultScene.Children) { root.Children.Add(node); }
             var data = FlattenSharpGltfSceneToCpuMesh(root);

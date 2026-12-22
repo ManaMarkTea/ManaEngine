@@ -424,6 +424,7 @@ public ManaSceneNode? PreviewNode => _meshPickerPreviewNode;
                 EditorSelectionSnapshot.SelectNode(world.Selection, placedNode, sceneGraphChanged: true);
                 if (placedNode.PrefabLink != null)
                 {
+                    ProjectAssetViewModel.For(world, viewModel).ParentPlacedPrefab(placedNode);
                     // Prefabs may own physics and audio; the mesh-only insertion undo cannot restore those yet.
                     viewModel.History.Clear();
                 }
