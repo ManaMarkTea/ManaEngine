@@ -53,7 +53,10 @@
   <PropertyGroup>
     <ManaWgpuRelease>wgpu-native-29.0.1.1-mana.1</ManaWgpuRelease>
     <ManaWgpuSha256>ceee3c91fe0fe1c27f9761cd22fa170f21e58c822c5354b6335eca6de9ce4773</ManaWgpuSha256>
+    <!-- Prefer the locally built device-loss fix until mana.2 is published. Keep clean checkouts buildable. -->
+    <ManaWgpuRelease Condition="Exists('$(LOCALAPPDATA)\ManaRenderer\wgpu-native\wgpu-native-29.0.1.1-mana.2\wgpu_native.dll')">wgpu-native-29.0.1.1-mana.2</ManaWgpuRelease>
     <ManaWgpuDir>$(LOCALAPPDATA)\ManaRenderer\wgpu-native\$(ManaWgpuRelease)</ManaWgpuDir>
+    <DefineConstants Condition="'$(ManaTestDeviceLoss)' == 'true'">$(DefineConstants);MANA_TEST_DEVICE_LOSS</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(RuntimeIdentifier)' != 'browser-wasm' And '$(OS)' == 'Windows_NT'">

@@ -10,6 +10,8 @@ using Silk.NET.Windowing;
 
 namespace ManaGraphics.Code.Graphics
 {
+    internal sealed class ManaWebGpuDeviceLostException(string message) : InvalidOperationException(message);
+
     /// <summary>
     /// The native WebGPU handles: instance, the window's surface, adapter, device and queue, made in that order and
     /// released in reverse. On desktop the adapter and device arrive synchronously in the constructor; in the browser they
@@ -19,8 +21,31 @@ namespace ManaGraphics.Code.Graphics
     internal sealed class ManaWebGpuNativeDevice : IDisposable
     {
         private readonly WebGPU _api;
+        public void ThrowIfLost()
+        {
 #if !MANA_BROWSER
+            if (_loss is { } message)
+            {
+                throw new ManaWebGpuDeviceLostException(message);
+            }
+#endif
+        }
+#if !MANA_BROWSER
+        private volatile string? _loss;
+        // Native callbacks may outlive a request or a device. Never dereference a retired GCHandle.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<nint, ManaWebGpuNativeDevice> Live = new();
+        private static int _nextToken;
+        private nint _token;
         private string? _requestFailure;
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+        private static unsafe void OnLost(Device** device, DeviceLostReason reason, StringView message, void* userdata, void* unused)
+        {
+            if (Live.TryGetValue((nint)userdata, out var owner))
+            {
+                owner._loss = $"WebGPU device lost ({owner.InstanceBackend}, {reason}): {message}";
+            }
+        }
 #endif
 
         public unsafe ManaWebGpuNativeDevice(WebGPU api, IWindow window, string? requestedBackend)
@@ -130,10 +155,12 @@ namespace ManaGraphics.Code.Graphics
         /// <summary>Runs pending GPU callbacks (readbacks, which fire only from here) after letting the device poll.</summary>
         public unsafe void PumpCallbacks()
         {
+            ThrowIfLost();
 #if !MANA_BROWSER
             _api.DevicePoll(Device, false, null);
 #endif
             _api.InstanceProcessEvents(Instance);
+            ThrowIfLost();
         }
 
         private unsafe void CompleteDevice()
@@ -195,6 +222,14 @@ namespace ManaGraphics.Code.Graphics
                 descriptor.RequiredLimits = &required;
             }
 #endif
+            _token = Interlocked.Increment(ref _nextToken);
+            Live[_token] = this;
+            descriptor.DeviceLostCallbackInfo = new DeviceLostCallbackInfo
+            {
+                Mode = CallbackMode.AllowSpontaneous,
+                Callback = &OnLost,
+                Userdata1 = (void*)_token
+            };
             descriptor.UncapturedErrorCallbackInfo = new UncapturedErrorCallbackInfo { Callback = &OnError };
             var self = GCHandle.Alloc(this);
             try
@@ -498,6 +533,12 @@ namespace ManaGraphics.Code.Graphics
         {
 #if MANA_BROWSER
             CancelInitialization();
+#else
+            if (_token != 0)
+            {
+                Live.TryRemove(_token, out _);
+                _token = 0;
+            }
 #endif
             if (Queue != null)
             {

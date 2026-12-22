@@ -37,9 +37,9 @@ namespace ManaGraphics.Code.Graphics
         private readonly string? _requestedBackend;
         // Made first and released last; null only if its own construction failed.
         private ManaWebGpuNativeDevice? _native;
-        private int _surfaceGeneration;
         private ManaWebGpuDiagnostics? _diagnostics;
 #if !MANA_BROWSER
+        private int _surfaceGeneration;
         private ManaWebGpuResourceReport? _resourceReport;
 #endif
         private readonly ManaWebGpuReadbackRegistry _readbackRegistry = new();
@@ -147,7 +147,7 @@ namespace ManaGraphics.Code.Graphics
 #endif
             _diagnostics = new ManaWebGpuDiagnostics(_api, native);
             _surfaceFormat = native.PreferredSurfaceFormat();
-            _gpu = new ManaWebGpuDevice(_api, native.Device, native.Queue, _surfaceFormat, _depthFormat)
+            _gpu = new ManaWebGpuDevice(_api, native, _surfaceFormat, _depthFormat)
             {
                 SupportsBlockCompression = native.SupportsBlockCompression,
                 SupportsPointShadows = native.SupportsPointShadows
@@ -191,6 +191,10 @@ namespace ManaGraphics.Code.Graphics
             }
             ManaConsole.WriteDiagnostic($"WebGPU surface configured: {window.FramebufferSize.X}x{window.FramebufferSize.Y}, format={_surfaceFormat}.");
 #if !MANA_BROWSER
+            if (OperatingSystem.IsWindows() && ManaWebGpuNativeHost.Current == null && _windowSurface.IsConfigured)
+            {
+                _windowSurface.AcquireFirstImage();
+            }
             AttachXr(native);
             _diagnostics.LogStartup(DiagnosticsState());
 #endif

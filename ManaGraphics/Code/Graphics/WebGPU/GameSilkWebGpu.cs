@@ -196,7 +196,7 @@ namespace ManaGraphics.Code.Graphics
                 ManaConsole.WriteDiagnosticElapsed("Game mode load dispatched; background loading may already be under way.");
 
                 // Nothing can present until the device request and eager pipelines here finish.
-                _webGpu = new ManaWebGpuContext(_window, _input, _requestedBackend, _renderSceneProvider);
+                _webGpu = CreateContext();
                 ManaConsole.WriteDiagnosticElapsed("WebGPU device and surface ready.");
 
                 _webGpuReady?.Invoke(_webGpu, _input);
@@ -207,6 +207,22 @@ namespace ManaGraphics.Code.Graphics
                 ManaConsole.WriteDiagnostic("WebGPU Load failed.");
                 ManaConsole.WriteDiagnostic(ex);
                 throw;
+            }
+        }
+
+        private ManaWebGpuContext CreateContext()
+        {
+            try
+            {
+                return new ManaWebGpuContext(_window, _input, _requestedBackend, _renderSceneProvider);
+            }
+            catch (ManaWebGpuDeviceLostException ex) when (OperatingSystem.IsWindows())
+            {
+                // Only the failed context has been disposed. Keep the window, input and loading game.
+                var backend = string.IsNullOrWhiteSpace(_requestedBackend) && !ManaXr.Requested && !ManaLaunchOptions.VirtualReality
+                    ? "dx12" : _requestedBackend;
+                ManaConsole.WriteDiagnostic($"[WebGPU] {ex.Message}. Retrying startup once with {backend ?? "Vulkan"}.");
+                return new ManaWebGpuContext(_window, _input, backend, _renderSceneProvider);
             }
         }
 
@@ -222,6 +238,11 @@ namespace ManaGraphics.Code.Graphics
             try
             {
                 RenderFrame(deltaTime);
+            }
+            catch (ManaWebGpuDeviceLostException ex)
+            {
+                ManaConsole.WriteDiagnostic($"[WebGPU] {ex.Message}. Closing the window because the active renderer is no longer usable.");
+                _window.Close();
             }
             catch (Exception ex)
             {

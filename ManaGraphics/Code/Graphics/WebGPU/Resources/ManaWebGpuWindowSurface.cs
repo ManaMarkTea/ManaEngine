@@ -10,6 +10,10 @@ namespace ManaGraphics.Code.Graphics.Resources
     internal sealed unsafe class ManaWebGpuWindowSurface : ManaWebGpuDeviceObject, IManaWebGpuSceneTarget
     {
         private Surface* _surface;
+        private SurfaceTexture _firstImage;
+#if MANA_TEST_DEVICE_LOSS
+        private static int _injectLoss = 1;
+#endif
         private ManaWebGpuDepthTarget? _depth;
         private ManaWebGpuDepthTarget? _handleDepth;
 
@@ -33,7 +37,6 @@ namespace ManaGraphics.Code.Graphics.Resources
         /// <summary>The always-on-top handles depth-test against one another here, not against the scene.</summary>
         public TextureView* HandleDepth => _handleDepth == null ? null : _handleDepth.View;
 
-        /// <summary>(Re)configures for <paramref name="size"/>; false for an empty size, which leaves it as it was.</summary>
         /// <summary>Moves onto a new surface (the old one is gone with its view); configured again by the next <see cref="Configure"/>.</summary>
         public void Replace(Surface* surface)
         {
@@ -41,8 +44,10 @@ namespace ManaGraphics.Code.Graphics.Resources
             IsConfigured = false;
         }
 
+        /// <summary>(Re)configures for <paramref name="size"/>; false for an empty size, which leaves it as it was.</summary>
         public bool Configure(Vector2D<int> size)
         {
+            Gpu.Native.ThrowIfLost();
             if (size.X <= 0 || size.Y <= 0)
             {
                 return false;
@@ -50,6 +55,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             if (IsConfigured)
             {
+                ReleaseFirstImage();
                 Api.SurfaceUnconfigure(_surface);
             }
 
@@ -103,6 +109,49 @@ namespace ManaGraphics.Code.Graphics.Resources
             return true;
         }
 
+        // Keep the first image for frame one. At this point no application code holds the context,
+        // so a lost device can still be replaced without rebinding any game resources.
+        public void AcquireFirstImage()
+        {
+            Gpu.Native.ThrowIfLost();
+            // Older wgpu-native aborts on acquiring with an already invalid device. Encoder creation
+            // checks the same validity flag through the non-fatal device error callback.
+            var probe = Api.DeviceCreateCommandEncoder(Device, null);
+            if (probe != null)
+            {
+                Api.CommandEncoderRelease(probe);
+            }
+#if MANA_TEST_DEVICE_LOSS
+            // Exercise the native acquisition failure after the preflight has succeeded.
+            if (Interlocked.Exchange(ref _injectLoss, 0) != 0)
+            {
+                Api.DeviceDestroy(Device);
+            }
+#endif
+            _firstImage = Acquire();
+        }
+
+        private void ReleaseFirstImage()
+        {
+            if (_firstImage.Texture != null)
+            {
+                Api.TextureRelease(_firstImage.Texture);
+            }
+            _firstImage = default;
+        }
+
+        private SurfaceTexture Acquire()
+        {
+            Gpu.Native.ThrowIfLost();
+            var image = new SurfaceTexture();
+            Api.SurfaceGetCurrentTexture(_surface, &image);
+            if (image.Texture == null)
+            {
+                Gpu.Native.ThrowIfLost();
+            }
+            return image;
+        }
+
         /// <summary>
         /// This frame's texture and a view of it, both the caller's to release; false when there is none this frame
         /// (acquire fails during startup or resize: reconfigure and try next frame).
@@ -110,8 +159,8 @@ namespace ManaGraphics.Code.Graphics.Resources
         public bool TryAcquire(out Texture* texture, out TextureView* view)
         {
             view = null;
-            var surfaceTexture = new SurfaceTexture();
-            Api.SurfaceGetCurrentTexture(_surface, &surfaceTexture);
+            var surfaceTexture = _firstImage.Texture != null ? _firstImage : Acquire();
+            _firstImage = default;
             texture = surfaceTexture.Texture;
             if ((surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal && surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessSuboptimal) || texture == null)
             {
@@ -161,6 +210,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         public override void Dispose()
         {
+            ReleaseFirstImage();
             if (IsConfigured)
             {
                 Api.SurfaceUnconfigure(_surface);

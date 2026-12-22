@@ -71,6 +71,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
         public void Render(UiRoot root)
         {
+            Gpu.Native.ThrowIfLost();
             var size = _window.FramebufferSize;
             if (_surface == null || size.X <= 0 || size.Y <= 0 || _window.WindowState == WindowState.Minimized)
             {
@@ -105,6 +106,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 {
                     Api.TextureRelease(texture.Texture);
                 }
+                Gpu.Native.ThrowIfLost();
                 // A timeout leaves the surface valid; rebuilding it can wait for the entire shared queue.
                 if (texture.Status != SurfaceGetCurrentTextureStatus.Timeout)
                 {

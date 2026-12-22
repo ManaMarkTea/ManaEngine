@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 
 $tag = "v29.0.1.1"
 $halVersion = "29.0.3"
-$release = "wgpu-native-29.0.1.1-mana.1"
+$release = "wgpu-native-29.0.1.1-mana.2"
 $cache = Join-Path $env:LOCALAPPDATA "ManaRenderer\wgpu-native-$tag"
 $out = Join-Path $env:LOCALAPPDATA "ManaRenderer\wgpu-native\$release\wgpu_native.dll"
 
@@ -91,6 +91,17 @@ Edit-ByAnchor (Join-Path $vulkan "adapter.rs") "        // Optional ``VK_KHR_swa
 
 Copy-Item (Join-Path $PSScriptRoot "WgpuXr\mana_xr.rs") (Join-Path $src "src\mana_xr.rs") -Force
 Edit-ByAnchor (Join-Path $src "src\lib.rs") "pub mod conv;" "pub mod mana_xr;`n" "pub mod mana_xr;"
+
+# A lost parent can surface for the first time inside acquire. Upstream aborts across the C ABI,
+# so the caller never sees the error status and cannot rebuild its device.
+Edit-ByAnchor (Join-Path $src "src\lib.rs") '        Err(cause) => handle_error_fatal(cause, "wgpuSurfaceGetCurrentTexture"),' @'
+        Err(wgc::present::SurfaceError::Device(wgc::device::DeviceError::Lost)) => {
+            surface_texture.texture = std::ptr::null_mut();
+            surface_texture.status = native::WGPUSurfaceGetCurrentTextureStatus_Error;
+            handle_error(&surface_data.error_sink, wgc::device::DeviceError::Lost, None, "wgpuSurfaceGetCurrentTexture");
+        }
+
+'@ 'surface_texture.status = native::WGPUSurfaceGetCurrentTextureStatus_Error;'
 
 $cargoToml = Join-Path $src "Cargo.toml"
 $toml = [IO.File]::ReadAllText($cargoToml)

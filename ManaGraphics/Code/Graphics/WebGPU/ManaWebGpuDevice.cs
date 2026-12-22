@@ -9,16 +9,18 @@ namespace ManaGraphics.Code.Graphics
     /// <summary>What every pass borrows from the context: API, device, queue, formats and shader loading.</summary>
     internal sealed unsafe class ManaWebGpuDevice
     {
-        public ManaWebGpuDevice(WebGPU api, Device* device, Queue* queue, TextureFormat surfaceFormat, TextureFormat depthFormat)
+        public ManaWebGpuDevice(WebGPU api, ManaWebGpuNativeDevice native, TextureFormat surfaceFormat, TextureFormat depthFormat)
         {
             Api = api;
-            Device = device;
-            Queue = queue;
+            Native = native;
+            Device = native.Device;
+            Queue = native.Queue;
             SurfaceFormat = surfaceFormat;
             DepthFormat = depthFormat;
         }
 
         public WebGPU Api { get; }
+        public ManaWebGpuNativeDevice Native { get; }
         public Device* Device { get; }
         public Queue* Queue { get; }
         public TextureFormat SurfaceFormat { get; }
