@@ -38,6 +38,9 @@ namespace ManaCore.Graphics
         /// </summary>
         public static (int Width, int Height)? WindowSize { get; private set; }
 
+        /// <summary>Set by <c>--title &lt;name&gt;</c>: the play window's title, for a game shipped on its own (Rally.exe).</summary>
+        public static string? WindowTitle { get; private set; }
+
         /// <summary>
         /// Set by <c>--vr</c> (or <c>MANA_VR=1</c>): render to a PC VR headset through OpenXR (a Quest over Link or Air
         /// Link), the window mirroring it. Process-wide, as the graphics device is made for it.
@@ -202,6 +205,12 @@ namespace ManaCore.Graphics
                 {
                     WindowSize = ParseWindowSize(windowSizeValue)
                         ?? throw new ArgumentException($"--window-size '{windowSizeValue}' is not WIDTHxHEIGHT, e.g. 1080x1920.");
+                    continue;
+                }
+
+                if (TryReadOptionValue(args, ref i, "--title", out var titleValue))
+                {
+                    WindowTitle = titleValue;
                     continue;
                 }
 

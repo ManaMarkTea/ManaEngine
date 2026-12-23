@@ -153,7 +153,7 @@ namespace Mana.Code.GameModes
         public void RunWebGpu(string? requestedBackend)
         {
             new GameSilkWebGpu(
-                "ManaEditor - Play",
+                ManaLaunchOptions.WindowTitle ?? "ManaEditor - Play",
                 requestedBackend,
                 () => Context.World.CreateRenderScene(),
                 (window, input) => LoadForGraphicsBackend(window, input, new ManaWebGpuGraphicsDevice(requestedBackend)),
