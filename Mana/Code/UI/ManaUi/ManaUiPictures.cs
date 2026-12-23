@@ -79,7 +79,7 @@ namespace Mana.Code.UI.ManaUi
 
                 return new UiPicture(uv, new Vector2(image.Width, image.Height));
             }
-            catch (Exception exception) when (exception is IOException or InvalidOperationException or ArgumentException or NotSupportedException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException or ArgumentException or NotSupportedException or UnauthorizedAccessException)
             {
                 return null;
             }

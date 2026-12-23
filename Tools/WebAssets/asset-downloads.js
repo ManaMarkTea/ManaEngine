@@ -2,6 +2,32 @@
 const active = new Map();
 let panel;
 let dismissTimer;
+// One line for every download in flight: a level fetches dozens of small files, each flashing its own box was noise.
+const progress = new Map();
+let showTimer;
+let showingFailure = false;
+
+function report() {
+    let received = 0, total = 0;
+    for (const entry of progress.values()) { received += entry.received; total += entry.size; }
+    const files = progress.size === 1 ? 'file' : 'files';
+    status(`Loading ${progress.size} ${files}… ${Math.min(100, Math.round(received / Math.max(1, total) * 100))}%`);
+}
+
+function started(url, size) {
+    progress.set(url, { received: 0, size });
+    // Small files from the same server finish before this fires: only a wait worth seeing shows.
+    if (!showTimer && !(panel && panel.style.display === 'block')) showTimer = setTimeout(() => { showTimer = undefined; if (progress.size) report(); }, 600);
+    else if (panel && panel.style.display === 'block') report();
+}
+
+function finished(url) {
+    progress.delete(url);
+    if (progress.size) { if (panel && panel.style.display === 'block') report(); return; }
+    clearTimeout(showTimer);
+    showTimer = undefined;
+    if (panel && !showingFailure) dismissTimer = setTimeout(() => { panel.style.display = 'none'; }, 800);
+}
 
 function status(text, failed = false) {
     if (typeof document === 'undefined') return;
@@ -12,6 +38,7 @@ function status(text, failed = false) {
         document.body.appendChild(panel);
     }
     clearTimeout(dismissTimer);
+    showingFailure = failed;
     panel.textContent = text;
     panel.style.display = 'block';
     if (failed) dismissTimer = setTimeout(() => panel.style.display = 'none', 12000);
@@ -44,9 +71,8 @@ async function fetchAsset(url, hash, size) {
         }
     } catch { /* Private mode/quota restrictions must not prevent uncached use. */ }
 
-    status(`Downloading asset (${(size / 1048576).toFixed(1)} MB)…`);
     const response = await fetch(address, { cache: 'no-cache', signal: AbortSignal.timeout(120000) });
-    if (!response.ok) throw new Error(`Asset download failed (${response.status}). Select the asset again to retry.`);
+    if (!response.ok) throw new Error(`Asset download failed (${response.status}).`);
     let complete;
     if (response.body) {
         const reader = response.body.getReader();
@@ -61,7 +87,9 @@ async function fetchAsset(url, hash, size) {
                 await reader.cancel();
                 throw new Error('Asset download exceeds its catalog size.');
             }
-            status(`Downloading asset… ${Math.min(100, Math.round(received / Math.max(1, size) * 100))}%`);
+            const entry = progress.get(url);
+            if (entry) { entry.received = received; }
+            if (panel && panel.style.display === 'block') report();
         }
         complete = new Response(new Blob(chunks));
     } else complete = response;
@@ -75,15 +103,13 @@ export async function downloadAsset(url, hash, size) {
     if (active.has(url)) return { bytes: await active.get(url) };
     const task = fetchAsset(url, hash, size);
     active.set(url, task);
+    started(url, size);
     try {
-        const bytes = await task;
-        status('Asset ready.');
-        dismissTimer = setTimeout(() => { if (panel) panel.style.display = 'none'; }, 2500);
-        return { bytes };
+        return { bytes: await task };
     } catch (error) {
         status(`${error.message} Select the asset again to retry.`, true);
         throw error;
-    } finally { active.delete(url); }
+    } finally { active.delete(url); finished(url); }
 }
 
 export function readBytes(result) { return result.bytes; }
