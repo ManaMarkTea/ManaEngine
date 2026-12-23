@@ -100,6 +100,48 @@ namespace ManaGraphics.Code.Graphics.Renderers
             return true;
         }
 
+        // Submit before the next UI draw reuses the same instance and uniform buffers.
+        public void DrawToTexture(UiRoot root, Vector2D<int> size, TextureView* view)
+        {
+            CommandEncoder* encoder = null;
+            RenderPassEncoder* pass = null;
+            CommandBuffer* commands = null;
+            try
+            {
+                var encoderDescriptor = new CommandEncoderDescriptor();
+                encoder = Api.DeviceCreateCommandEncoder(Device, &encoderDescriptor);
+                var attachment = new RenderPassColorAttachment
+                {
+                    View = view,
+                    LoadOp = LoadOp.Clear,
+                    StoreOp = StoreOp.Store,
+                    ClearValue = new Color(0, 0, 0, 0)
+                };
+                var descriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &attachment };
+                pass = Api.CommandEncoderBeginRenderPass(encoder, &descriptor);
+                Draw(pass, root, size);
+                Api.RenderPassEncoderEnd(pass);
+                var bufferDescriptor = new CommandBufferDescriptor();
+                commands = Api.CommandEncoderFinish(encoder, &bufferDescriptor);
+                Api.QueueSubmit(Queue, 1, &commands);
+            }
+            finally
+            {
+                if (commands != null)
+                {
+                    Api.CommandBufferRelease(commands);
+                }
+                if (pass != null)
+                {
+                    Api.RenderPassEncoderRelease(pass);
+                }
+                if (encoder != null)
+                {
+                    Api.CommandEncoderRelease(encoder);
+                }
+            }
+        }
+
         public override void Dispose()
         {
             _renderer?.Dispose();

@@ -54,6 +54,17 @@ public static class BindingChecks
         var root = new UiRoot(fonts);
         var vm = new DemoViewModel();
 
+        var signModel = new DemoViewModel();
+        var sign = new ManaUiTexture(new UiRoot(fonts) { Content = new TextBlock().BindText(signModel, v => v.Title) }, 256, 64);
+        sign.Update();
+        var revision = sign.Revision;
+        sign.Update();
+        Check("unchanged world UI reuses its recorded texture", revision == 1 && sign.Revision == revision
+            && sign.Root.Size == new Vector2(256, 64) && sign.Root.DrawList.InstanceCount > 0);
+        signModel.Title = "Finish";
+        sign.Update();
+        Check("a bound label refreshes the world texture", sign.Revision == revision + 1);
+
         // ---------------------------------------------------------------- one-way
         var label = new TextBlock().BindText(vm, v => v.Title);
         root.Content = label;

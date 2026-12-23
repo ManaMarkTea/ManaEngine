@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using ManaCore.Graphics;
+using ManaGraphics.Code.Graphics.Renderers;
+using ManaUI;
 using ManaCore.Imaging;
 using ManaGraphics.Code.Diagnostics;
 using ManaGraphics.Code.Graphics.Bindings;
@@ -14,9 +16,12 @@ namespace ManaGraphics.Code.Graphics.Resources
     {
         private readonly Dictionary<string, ManaWebGpuMeshTexture> _cache = new(StringComparer.OrdinalIgnoreCase);
 
-        public ManaWebGpuMeshTextureCache(ManaWebGpuDevice gpu)
+        private readonly ManaWebGpuUiCompositor _ui;
+
+        public ManaWebGpuMeshTextureCache(ManaWebGpuDevice gpu, ManaWebGpuUiCompositor ui)
             : base(gpu)
         {
+            _ui = ui;
         }
 
         public int Count => _cache.Count;
@@ -34,7 +39,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 {
                     continue;
                 }
-                WriteDynamic(entry.Source, entry.Texture.Texture);
+                WriteDynamic(entry.Source, entry.Texture.Texture, entry.Texture.TextureView);
                 _dynamic[key] = (entry.Source, entry.Texture, revision);
             }
         }
@@ -44,12 +49,14 @@ namespace ManaGraphics.Code.Graphics.Resources
         {
             var width = (uint)Math.Max(1, source.Width);
             var height = (uint)Math.Max(1, source.Height);
+            var canvas = source is ManaUiTexture;
+            var format = canvas ? Gpu.SurfaceFormat : TextureFormat.RGBA8UnormSrgb;
             var textureDescriptor = new TextureDescriptor
             {
-                Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+                Usage = TextureUsage.TextureBinding | (canvas ? TextureUsage.RenderAttachment : TextureUsage.CopyDst),
                 Dimension = TextureDimension.Dimension2D,
                 Size = new Extent3D { Width = width, Height = height, DepthOrArrayLayers = 1 },
-                Format = TextureFormat.RGBA8UnormSrgb,
+                Format = format,
                 MipLevelCount = 1,
                 SampleCount = 1
             };
@@ -60,7 +67,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
             var viewDescriptor = new TextureViewDescriptor
             {
-                Format = TextureFormat.RGBA8UnormSrgb,
+                Format = format,
                 Dimension = TextureViewDimension.Dimension2D,
                 MipLevelCount = 1,
                 ArrayLayerCount = 1,
@@ -72,16 +79,21 @@ namespace ManaGraphics.Code.Graphics.Resources
                 Api.TextureRelease(texture);
                 throw new InvalidOperationException("Failed to create WebGPU dynamic texture view.");
             }
-            WriteDynamic(source, texture);
+            WriteDynamic(source, texture, view);
             var resource = new ManaWebGpuMeshTexture(key, texture, view) { RefCount = 1 };
             _dynamic[key] = (source, resource, source.Revision);
             return resource;
         }
 
-        private void WriteDynamic(ManaDynamicTexture source, Texture* texture)
+        private void WriteDynamic(ManaDynamicTexture source, Texture* texture, TextureView* view)
         {
             lock (source.Sync)
             {
+                if (source is ManaUiTexture canvas)
+                {
+                    _ui.DrawToTexture(canvas.Root, new(canvas.Width, canvas.Height), view);
+                    return;
+                }
                 fixed (byte* pixels = source.Pixels)
                 {
                     var destination = new TexelCopyTextureInfo { Texture = texture, MipLevel = 0, Origin = new Origin3D(), Aspect = TextureAspect.All };

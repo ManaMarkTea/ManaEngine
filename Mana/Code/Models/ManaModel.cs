@@ -1,3 +1,4 @@
+using Mana.Code.Components;
 using Mana.Code.Materials;
 using Mana.Code.Nodes;
 using Mana.Code.Shapes;
@@ -163,6 +164,10 @@ namespace Mana.Code.Models
             copy.Name = node.Name;
             copy.IsEditorTransient = true;
             SetTransform(copy, node.LocalTransform);
+            foreach (var canvas in node.Components.OfType<ManaUiCanvasComponent>())
+            {
+                if (canvas.Space == ManaCanvasSpace.World) copy.Components.Add(canvas.CopyTo(copy));
+            }
             foreach (var light in node.Components.OfType<ManaLightSourceComponent>())
             {
                 copy.Components.Add(new ManaLightSourceComponent(copy)

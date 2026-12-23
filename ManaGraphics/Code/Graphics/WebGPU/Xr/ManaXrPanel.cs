@@ -58,50 +58,14 @@ namespace ManaGraphics.Code.Graphics.Xr
         public Matrix4x4 LocalFromPanel { get; private set; } = Matrix4x4.Identity;
 
         /// <summary>The UI into the panel's texture, in a submit of its own before the eyes sample it.</summary>
-        public void DrawUi(ManaWebGpuUiCompositor compositor, ManaUI.UiRoot root, Vector2D<int> size, Device* device, Queue* queue)
+        public void DrawUi(ManaWebGpuUiCompositor compositor, ManaUI.UiRoot root, Vector2D<int> size)
         {
             if (size.X <= 0 || size.Y <= 0)
             {
                 return;
             }
             Ensure(size);
-            CommandEncoder* encoder = null;
-            RenderPassEncoder* pass = null;
-            CommandBuffer* commands = null;
-            try
-            {
-                var encoderDescriptor = new CommandEncoderDescriptor();
-                encoder = Api.DeviceCreateCommandEncoder(device, &encoderDescriptor);
-                var attachment = new RenderPassColorAttachment
-                {
-                    View = _view,
-                    LoadOp = LoadOp.Clear,
-                    StoreOp = StoreOp.Store,
-                    ClearValue = new Color(0, 0, 0, 0)
-                };
-                var descriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &attachment };
-                pass = Api.CommandEncoderBeginRenderPass(encoder, &descriptor);
-                compositor.Draw(pass, root, size);
-                Api.RenderPassEncoderEnd(pass);
-                var bufferDescriptor = new CommandBufferDescriptor();
-                commands = Api.CommandEncoderFinish(encoder, &bufferDescriptor);
-                Api.QueueSubmit(queue, 1, &commands);
-            }
-            finally
-            {
-                if (commands != null)
-                {
-                    Api.CommandBufferRelease(commands);
-                }
-                if (pass != null)
-                {
-                    Api.RenderPassEncoderRelease(pass);
-                }
-                if (encoder != null)
-                {
-                    Api.CommandEncoderRelease(encoder);
-                }
-            }
+            compositor.DrawToTexture(root, size, _view);
         }
 
         /// <summary>

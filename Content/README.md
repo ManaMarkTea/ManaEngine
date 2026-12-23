@@ -11,4 +11,19 @@ The editor's **Project** panel browses this folder. Imported source art remains 
 
 Assets and prefab-internal nodes/components have persistent IDs. Moving an asset within `Content` preserves its references. Copying an asset file by hand requires a new asset ID. Keep these files in version control along with the source art they reference.
 
-This first version does not support nested prefabs or variants. Prefab creation, placement, and rebuild operations clear editor undo history because existing inspector commands hold references to replaced nodes. Grid preset application supports undo. The source editor uses the normal node/component inspectors; imported model internals remain owned by their source model.
+Prefabs can reference nested prefabs and variants. Prefab creation, placement, and rebuild operations clear editor undo history because existing inspector commands hold references to replaced nodes. Grid preset application supports undo. The source editor uses the normal node/component inspectors; imported model internals remain owned by their source model.
+
+## World-space UI
+
+Add a **UI Canvas** script to a group in a level or prefab. Choose a `.manaui` layout or use
+**New layout for this canvas**. Set **Space** to **World** to draw the layout in the scene.
+Existing canvases default to **Screen** and remain on the HUD.
+
+- The panel is centred on the node, facing local +Z. Width and Height are in metres before node scale.
+- Pixel Width and Pixel Height set the layout size and texture resolution. Match the panel aspect ratio
+  to keep text proportional. The texture refreshes when the layout or its bindings change.
+- For a sign, place the panel slightly in front of the board to avoid depth flicker. Transparent parts
+  are cut out at half opacity. Leave Unlit enabled for readable lettering in the dark.
+- Turn on Billboard to face the main camera. Leave it off for signs fixed to scenery.
+- Set Binding Source to a level mode to use its HUD view model during play. World panels are for
+  display only. Pointer and gamepad input stay with the screen UI.

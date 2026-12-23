@@ -711,6 +711,27 @@ public static class LevelSerializationChecks
         canvasRunner.Tick(0);
         Check("a canvas is not rebuilt while nothing has changed", ((Grid)canvasRunner.HudLayer).Children.Count == 1);
 
+        Check("existing HUDs default to screen space", canvas.Space == ManaCanvasSpace.Screen);
+        canvas.Space = ManaCanvasSpace.World;
+        canvas.Width = 3.25f;
+        canvas.PixelHeight = 128;
+        canvas.Billboard = true;
+        canvasWorld.BeginUiCanvasPass();
+        canvas.UpdateComponent();
+        canvasRunner.Tick(0);
+        Check("changing to world space removes the screen overlay", ((Grid)canvasRunner.HudLayer).Children.Count == 0);
+        var panelLevel = ManaLevel.FromJson(ManaLevelCapture.CaptureScene(canvasWorld, canvasScene, "World UI").ToJson());
+        var panelScene = new ManaScene(canvasContext);
+        var panelLoad = ManaLevelLoader.Load(panelLevel, canvasContext, panelScene, replaceAuthoredNodes: false);
+        var panelCanvas = panelScene.Children.Single().Components.OfType<ManaUiCanvasComponent>().Single();
+        Check("world canvas settings survive level save and reload", panelLoad.Warnings.Count == 0
+            && panelCanvas is { Space: ManaCanvasSpace.World, Width: 3.25f, PixelHeight: 128, Billboard: true });
+        canvas.Space = ManaCanvasSpace.Screen;
+        canvasWorld.BeginUiCanvasPass();
+        canvas.UpdateComponent();
+        canvasRunner.Tick(0);
+        Check("returning to screen space restores exactly one overlay", ((Grid)canvasRunner.HudLayer).Children.Count == 1);
+
         // One the scene graph no longer holds stops announcing itself as the world updates.
         canvasScene.Children.Clear();
         canvasWorld.BeginUiCanvasPass();

@@ -153,11 +153,11 @@ namespace ManaGraphics.Code.Graphics
                 SupportsPointShadows = native.SupportsPointShadows
             };
             ManaConsole.WriteDiagnostic($"WebGPU block-compressed textures: {native.SupportsBlockCompression}; point-light shadows: {native.SupportsPointShadows}.");
-            _meshTextures = new ManaWebGpuMeshTextureCache(_gpu);
+            _ui = new ManaWebGpuUiCompositor(_gpu);
+            _meshTextures = new ManaWebGpuMeshTextureCache(_gpu, _ui);
             _environment = new ManaWebGpuEnvironment(_gpu, EnvironmentLoading);
             _meshes = new ManaWebGpuSceneMeshes(_gpu, _meshTextures, _environment);
             _frameCapture = new ManaWebGpuFrameCapture(_gpu, _readbackRegistry);
-            _ui = new ManaWebGpuUiCompositor(_gpu);
             _uiSurfaces = new ManaWebGpuUiSurfaces(_gpu, _ui);
             HeightSampler = new ManaWebGpuHeightSampleCompute(_gpu, _readbackRegistry, _renderThread);
             _windowSurface = new ManaWebGpuWindowSurface(_gpu, native.Surface);
@@ -408,7 +408,7 @@ namespace ManaGraphics.Code.Graphics
             {
                 // The window's UI into the panel's texture first: the eyes sample it.
                 _xrPanel ??= new ManaXrPanel(_gpu);
-                _xrPanel.DrawUi(_ui!, UiRoot!, _windowSurface!.Size, _native!.Device, _native.Queue);
+                _xrPanel.DrawUi(_ui!, UiRoot!, _windowSurface!.Size);
             }
             try
             {

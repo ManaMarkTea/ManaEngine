@@ -249,7 +249,7 @@ namespace Mana.Code.GameModes
         private ManaPlaySession? _session;
         private Networking.ManaNetLevel? _networkLevel;
         private Networking.ManaNetSession? _network;
-        private readonly Dictionary<ManaUiCanvasComponent, UiElement> _canvases = new();
+        private readonly Dictionary<ManaUiCanvasComponent, UiElement?> _canvases = new();
         private long _canvasPass;
 
         public IReadOnlyList<ManaLevelGameMode> Running => _running;
@@ -328,7 +328,7 @@ namespace Mana.Code.GameModes
             var shown = _canvases.Keys.ToList();
             foreach (var host in _canvases.Values)
             {
-                _hudLayer.Children.Remove(host);
+                if (host != null) _hudLayer.Children.Remove(host);
             }
             _canvases.Clear();
             MatchCanvases(shown);
@@ -414,16 +414,20 @@ namespace Mana.Code.GameModes
             MatchCanvases(world.UiCanvases);
         }
 
+        private bool MatchesCanvas(ManaUiCanvasComponent canvas) =>
+            _canvases.TryGetValue(canvas, out var host) && (host == null) == (canvas.Space == ManaCanvasSpace.World);
+
         private void MatchCanvases(IReadOnlyList<ManaUiCanvasComponent> live)
         {
-            if (_canvases.Count == live.Count && live.All(_canvases.ContainsKey))
+            if (_canvases.Count == live.Count && live.All(MatchesCanvas))
             {
                 return;
             }
 
-            foreach (var old in _canvases.Keys.Where(canvas => !live.Contains(canvas)).ToArray())
+            foreach (var old in _canvases.Keys.Where(canvas => !live.Contains(canvas) || !MatchesCanvas(canvas)).ToArray())
             {
-                _hudLayer.Children.Remove(_canvases[old]);
+                if (_canvases[old] is { } host) _hudLayer.Children.Remove(host);
+                old.BindingMode = null;
                 _canvases.Remove(old);
             }
 
@@ -435,6 +439,12 @@ namespace Mana.Code.GameModes
                 }
 
                 var mode = _running.FirstOrDefault(mode => string.Equals(mode.Type, canvas.BindingSource, StringComparison.OrdinalIgnoreCase));
+                if (canvas.Space == ManaCanvasSpace.World)
+                {
+                    canvas.BindingMode = mode;
+                    _canvases.Add(canvas, null);
+                    continue;
+                }
                 var layout = canvas.Build(_theme, mode?.HudViewModel);
                 foreach (var problem in layout.Problems)
                 {
@@ -534,6 +544,7 @@ namespace Mana.Code.GameModes
             _networkLevel = null;
             _network = null;
             _session = null;
+            foreach (var canvas in _canvases.Keys) canvas.BindingMode = null;
             _canvases.Clear();
             _running.Clear();
             _hudLayer.Children.Clear();

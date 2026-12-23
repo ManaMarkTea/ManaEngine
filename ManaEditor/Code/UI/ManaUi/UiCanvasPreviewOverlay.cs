@@ -67,7 +67,7 @@ namespace ManaEditor.Code.UI.ManaUi
 
         private void Sync()
         {
-            var live = _world.UiCanvases.ToArray();
+            var live = _world.UiCanvases.Where(c => c.Space == ManaCanvasSpace.Screen).ToArray();
             var checkFiles = ++_passesSinceFileCheck >= FileCheckInterval;
             if (checkFiles)
             {
