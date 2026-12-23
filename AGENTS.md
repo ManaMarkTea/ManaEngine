@@ -374,6 +374,12 @@ are baked from; the live editor draws new ones with the GPU instead.
 - **The Sample Course is the source of truth:** patch `Content/Levels/Sample Course.manalevel` by hand or by script,
   never regenerate it -- it carries authored audio and tuning that a rebuild would lose. Other levels too: edit by
   node id, keep every id.
+- **Artifacts/ has a fixed layout** (gitignored; build output and tool output only):
+  `Bin/`, `Obj/` the normal build; `AutomationBin/` the one separate editor build for scripts; `testcheck/` the one
+  separate test build; `Automation/` script screenshots and logs; `Package/` standalone game builds; `Tools/` downloaded
+  tools (butler). Anything else -- one-off scripts, logs, test runs, browser profiles -- goes in `Scratch/` (or the
+  session scratchpad), which anyone may empty. Do not make new top-level folders or `-o Artifacts/<NewName>` builds:
+  each is another copy of the engine, hundreds of MB.
 - **Other agents edit this repo at the same time.** Files can change under you: edit by anchor (the surrounding
   text), not by line number, and stop any running `ManaEditor.exe` before building it. Commit only your own files
   (`git add <paths>`, never `git add -A`) -- the working tree can hold someone else's unfinished change.
