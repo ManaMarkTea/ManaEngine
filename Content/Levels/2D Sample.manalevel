@@ -27,6 +27,11 @@
         "maxJumps": 2,
         "floor": false
       }
+    },
+    {
+      "id": "60854095df3240629f8e2ec76b5f63ae",
+      "type": "PlatformerCoop",
+      "properties": {}
     }
   ],
   "nodes": [

@@ -83,7 +83,7 @@ of `Step`.
 
 ## Replication API (2026-12-18)
 
-Mana, ManaTests and Rally reference ManaNetGenerator as a compiler analyzer. Copy the ProjectReference from
+Mana, ManaEditor, ManaTests and Rally reference ManaNetGenerator as a compiler analyzer. Copy the ProjectReference from
 Rally.csproj for another game. Use a top-level, non-generic partial class directly derived from ManaNetObject.
 
 ```csharp
@@ -153,16 +153,63 @@ to the level URL. An HTTPS site needs a same-origin /relay/ WebSocket proxy or a
 The desktop and web launchers retry a dropped join three times with a fresh identity and a fresh snapshot.
 The transport protocol is version 2. Update all clients and relays together.
 
+## 2D Sample co-op
+
+Open **2D Sample**, select **Co-op**, enter a name and choose **Create a new room**. Give the code to a
+friend on the same level. They enter it under **Co-op** and choose **Join room**. Both use the Hera relay.
+The menu also shows the roster, the host and the option to leave. Anyone with the code can join.
+For LAN play, launch one copy with the first command and the other with the second, substituting the host's address.
+
+```powershell
+dotnet run --project ManaEditor -- --play "Content/Levels/2D Sample.manalevel" --host --name Fern
+dotnet run --project ManaEditor -- --play "Content/Levels/2D Sample.manalevel" --join 127.0.0.1 --name Pip
+```
+
+A/D moves, Space jumps, and a second Space jumps again. Hold F to draw the bow, hold W to aim up and
+release F to fire. Each player controls their own camera and character, health and respawn point. Teammates
+share pickups, enemy defeats, a clock and the goal. One player reaching the flag wins for everyone. Only
+the course host can restart the team run. Joining a room replaces solo progress.
+
+To use this on another level, add **Platformer Co-op** beside **Character** in the Scene Inspector and put
+**Platformer 2D** on the Player Start. The mode uses that sprite sheet and the optional Bow on the same node.
+For a shared patrol use an Enemy with Chase Radius zero. Chasing enemies still follow the local pawn.
+
+- `ManaEditor/Code/Gameplay/Course/PlatformerNetwork.cs` uses a `ManaNetWorld` on channel 247, scoped by
+  the mode id and the ordered ids of the pickups and enemies. Matching levels must preserve these ids.
+- Each peer owns its movement, facing, pose and shot data. Observers interpolate a sprite with no body
+  and replay the shot visually. The shooter reports the hit. Patrols and platforms use the relay clock.
+- The host merges claims into replicated 64-bit pages. Each item counts once. Late arrivals receive the
+  run and pages, and a restart advances the round so delayed claims from the last round are ignored.
+  This trusts clients to report genuine touches, hits and finishes.
+- After a Debug build, run `python Tools/Automation/platformer-coop.py` for two desktop copies, or append
+  `--hera` for a fresh public room. Logs and captures land under `Artifacts/PlatformerCoop`. The check
+  collects two coins, stomps a flying enemy, compares finish times and restarts with both players.
+  `coop_log` reports local progress and remote poses. `coop_wait` accepts `name` of `players`, `coins`,
+  `round` (with `count`) or `won`. `coop_restart` asks the host's local mode to restart. `coop_room`
+  takes a player `name` and code in `path`, or `visible: false` to leave.
+
+## Live checks (2026-12-18)
+
+On Pine Forest Stage through Hera, Windows saw a Pixel 10 Pro player on foot and then in the blue car.
+Both clients reported the other car and one remote engine voice while parked together. The phone waited
+at the grid while the desktop stayed in the paddock. In a separate run, headless Chrome on the same PC
+received the desktop car and Windows received the browser walker. Chrome loaded a locally served Release
+build and connected to the public WSS relay. Two desktop processes agreed on the race start timestamp
+with `python Tools/Automation/rally-race.py --hera --lag 100:20` in ManaGames.
+
+On 2D Sample, two Windows processes shared pickups, an enemy defeat, the same finish time and a restart
+through Hera. A locally served Chrome Release build joined Windows, received the first coin and sent a jump
+and horizontal movement. Two F5 sessions in the editor left the saved level unchanged.
+
 ## Remaining work and limits
 
-- Verify public HTTPS across separate devices. Room names are routing keys. They provide no
+- Run a race across two PCs. Room names are routing keys. They provide no
   authentication. The host is a playing client, and finish times and movement still depend on client reports.
 - A standalone relay allows handover using the successor's last received state. Hidden objects, unsent
   changes and private game state may be lost. Closing a desktop --host closes its embedded relay.
 - Queues disconnect on overflow (512 frames). Profile large baselines and sustained congestion before
   introducing further compression or a datagram transport.
-- Exercise a second game and test cross-device play. Latency and jitter are checked (`--net-lag`); a dropped Wi-Fi
-  link (seconds of silence, then a burst) is not yet.
+- Latency and jitter are checked (`--net-lag`). Wi-Fi interruptions are deferred.
 
 ## Trying it
 

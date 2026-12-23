@@ -8,7 +8,7 @@ These are development tools, not runtime dependencies unless a build explicitly 
 | `Assets` | Generates the model/picture catalog used to author content and checked by tests. |
 | `Audio` | Reproduces the original starter and Sample Course sound packs. |
 | `AudioSmoke.Web` | Isolated browser audio harness; instructions in `ManaAudio/README.md`. |
-| `Automation` | In-app capture/profiling runner, particle benchmark, sizzle reel and scene thumbnails. `Checks/` contains regression scenarios, including focused Train Yard Wars cases. All source level/prefab/asset paths were checked; the old Bistro path was repaired. |
+| `Automation` | In-app capture/profiling runner, particle benchmark, sizzle reel and scene thumbnails. `platformer-coop.py` checks a two-player 2D Sample run locally or through Hera (`--hera`). `Checks/` contains regression scenarios, including focused Train Yard Wars cases. All source level/prefab/asset paths were checked; the old Bistro path was repaired. |
 | `Benchmarks` | Bistro performance measurements and optional NVIDIA reference-image downloads. Opening a checked-in Bistro level now handles the source pack itself. |
 | `Fonts` | Reproduces the adjusted Kenney font metrics from the original licensed pack. |
 | `ManaLidar` | Windows-to-Mac deployment, device installation and signing setup. |

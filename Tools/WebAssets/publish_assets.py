@@ -136,6 +136,12 @@ def publish(root, output):
                 raise ValueError(f"Duplicate asset path: {path}")
             sources[path] = source
 
+    # Sheets are bundled, but their loose pictures (e.g. the platformer's bows) load on demand.
+    for folder in [root / "Content/Sprites", *sorted(games_root(root).glob("Games/*/Content/Sprites"))]:
+        for source in sorted(folder.rglob("*")):
+            if source.is_file() and source.suffix.lower() in (".png", ".jpg", ".jpeg"):
+                sources[repo_path(root, source)] = source
+
     # A game's own models, sounds and HUD pictures (Games/<Name>/Content/Models, /Audio, /UI/Pictures) are referenced by their repo path, as on desktop.
     for folder in ("Models", "Audio", "UI/Pictures"):
         for source in sorted(games_root(root).glob(f"Games/*/Content/{folder}/**/*")):

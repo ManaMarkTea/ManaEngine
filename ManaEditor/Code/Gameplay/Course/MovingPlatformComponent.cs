@@ -33,6 +33,7 @@ namespace ManaEditor.Code.Gameplay.Course
 
         private Vector3 _start;
         private double _elapsedSeconds;
+        internal float? SharedSeconds { get; set; }
         private bool _audioMoving;
 
         public MovingPlatformComponent(ManaSceneNode owner) : base(owner)
@@ -95,6 +96,10 @@ namespace ManaEditor.Code.Gameplay.Course
             }
 
             _elapsedSeconds += ManaTime.GlobalTime.DeltaTime.TotalSeconds;
+            if (SharedSeconds is { } shared)
+            {
+                _elapsedSeconds = shared;
+            }
 
             var fraction = FractionAt(Travel.Length(), Speed, PauseSeconds, (float)_elapsedSeconds + PhaseSeconds);
             var target = _start + (Travel * fraction);

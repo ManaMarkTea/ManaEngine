@@ -109,6 +109,22 @@ public static class AssetCatalogChecks
             catch (InvalidDataException) { rejected = true; }
             check("game catalog paths cannot escape their root", rejected, "");
 
+            var spriteJson = json.Replace("Assets/texture.png", "Content/Sprites/Bows/arrow.png");
+            var sprites = new ManaAssetCatalog(spriteJson, directory.FullName, (_, _, _) => Task.FromResult(new byte[3]));
+            await sprites.EnsureAsync("Content/Sprites/Bows/arrow.png");
+            check("loose sprite pictures download by sheet path", sprites.IsReady("Content/Sprites/Bows/arrow.png"), "");
+            rejected = false;
+            try
+            {
+                _ = new ManaAssetCatalog(spriteJson.Replace("arrow.png", "player.manasheet"), directory.FullName,
+                    (_, _, _) => Task.FromResult(new byte[3]));
+            }
+            catch (InvalidDataException)
+            {
+                rejected = true;
+            }
+            check("the picture catalog cannot overwrite authored sheets", rejected, "");
+
             const string trustedHost = "https://example.github.io/repo/web-assets/AssetLibrary/";
             var externalJson = json.Replace("\"AssetLibrary/model.gltf\"", $"\"{trustedHost}model.gltf\"");
             _ = new ManaAssetCatalog(externalJson, directory.FullName, (_, _, _) => Task.FromResult(Array.Empty<byte>()),

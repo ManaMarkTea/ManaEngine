@@ -85,7 +85,9 @@ public sealed class ManaAssetCatalog
     {
         // Games/: a game's own models and sounds, published under their repo paths.
         var allowed = path.StartsWith("Assets/", StringComparison.Ordinal) || path.StartsWith("Library/Imported/", StringComparison.Ordinal)
-            || path.StartsWith("Games/", StringComparison.Ordinal);
+            || path.StartsWith("Games/", StringComparison.Ordinal)
+            || (path.StartsWith("Content/Sprites/", StringComparison.Ordinal)
+                && Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg");
         if (prefix != null)
         {
             allowed = path.StartsWith(prefix, StringComparison.Ordinal);

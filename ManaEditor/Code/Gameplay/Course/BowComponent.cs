@@ -97,6 +97,7 @@ namespace ManaEditor.Code.Gameplay.Course
             public Vector3 Velocity;
             public float Age;
             public float StuckFor = -1.0f;
+            public byte Remote;
         }
 
         private readonly List<Arrow> _arrows = new();
@@ -118,7 +119,11 @@ namespace ManaEditor.Code.Gameplay.Course
         public bool IsDrawing => _drawing;
 
         [JsonIgnore]
-        public int ArrowsInFlight => _arrows.Count(arrow => arrow.StuckFor < 0.0f);
+        public int ArrowsInFlight => _arrows.Count(arrow => arrow.Remote == 0 && arrow.StuckFor < 0.0f);
+
+        internal event Action<Vector3, Vector3>? Released;
+        internal bool AimingUp => _aimRadians > 0;
+        internal int DrawFrame => _bowSprite?.Frame ?? 0;
 
         /// <summary>0 to 1: how far the current draw has come.</summary>
         [JsonIgnore]
@@ -222,9 +227,16 @@ namespace ManaEditor.Code.Gameplay.Course
         /// <summary>Where the bow is held and how it is turned, for the node that draws it.</summary>
         private Matrix4x4 BowWorld(ManaPawnNode player)
         {
-            var feet = player.WorldTransform.Translation;
-            var sign = _facingRight ? 1.0f : -1.0f;
-            var angle = _aimRadians * sign;
+            return BowWorld(player.WorldTransform.Translation, _facingRight, _aimRadians);
+        }
+
+        internal Matrix4x4 RemoteBow(Vector3 feet, bool right, bool up) =>
+            BowWorld(feet, right, up ? HighShotRadians : 0);
+
+        private Matrix4x4 BowWorld(Vector3 feet, bool right, float aim)
+        {
+            var sign = right ? 1.0f : -1.0f;
+            var angle = aim * sign;
             var position = feet + new Vector3(HandOffset.X * sign, HandOffset.Y, 0.05f);
             return Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateRotationZ(angle) * Matrix4x4.CreateTranslation(position);
         }
@@ -241,12 +253,38 @@ namespace ManaEditor.Code.Gameplay.Course
 
             var feet = player.WorldTransform.Translation;
             var hand = feet + new Vector3(HandOffset.X * sign, HandOffset.Y, 0.1f);
+            var tip = hand + (direction * 0.5f * Scale);
+            SpawnArrow(tip, direction * speed, 0);
+            Released?.Invoke(tip, direction * speed);
+        }
 
+        internal void RemoteShot(byte id, Vector3 tip, Vector3 velocity)
+        {
+            if (id != 0 && float.IsFinite(tip.LengthSquared()) && velocity.Length() <= MathF.Max(MinSpeed, MaxSpeed) + 0.1f
+                && _arrows.Count(a => a.Remote == id) < MaxInFlight)
+            {
+                SpawnArrow(tip, velocity, id);
+            }
+        }
+
+        internal void RemoveShots(byte id)
+        {
+            for (var i = _arrows.Count - 1; i >= 0; --i)
+            {
+                if (_arrows[i].Remote == id)
+                {
+                    Remove(i);
+                }
+            }
+        }
+
+        private void SpawnArrow(Vector3 tip, Vector3 velocity, byte remote)
+        {
             var node = new ManaSceneNode(Owner.Context, Matrix4x4.Identity) { Name = "Arrow", IsEditorTransient = true };
             node.Components.Add(new ManaSpriteSheetComponent(node) { Sheet = ArrowSheet, Animation = string.Empty, Frame = 0, Unlit = true });
             Owner.AddChild(node);
 
-            var arrow = new Arrow { Node = node, Tip = hand + (direction * 0.5f * Scale), Velocity = direction * speed };
+            var arrow = new Arrow { Node = node, Tip = tip, Velocity = velocity, Remote = remote };
             _arrows.Add(arrow);
             Place(arrow);
         }
@@ -281,7 +319,8 @@ namespace ManaEditor.Code.Gameplay.Course
                 var to = from + step;
                 arrow.Velocity = velocity;
 
-                if (EnemyComponent.TryShoot(world, from, to))
+                // The shooter reports the defeat. A replay must never score a second hit.
+                if (arrow.Remote == 0 && EnemyComponent.TryShoot(world, from, to))
                 {
                     Remove(i);
                     continue;

@@ -11,7 +11,11 @@ What is still to do in the engine. Finished work, with notes on how it was built
         visibility, ownership, F5, net_status, room relay, browser join and Rally R2. See ReplicationChecks.
     [x] Public WSS endpoint on Hera (ManaServers mana_relay), Rally R3 avatars, engine audio and lobby.
     [x] Per-world hosts, --net-lag and the traffic graph (2026-12-18): see Plans/Multiplayer.md.
-    Open: cross-device tests, a second game.
+    [x] Rally through Hera (2026-12-18). Windows exchanged player state with a Pixel 10 Pro and with
+        Chrome on the same PC. Two desktop clients agreed on the start time with --net-lag 100:20.
+    [x] Second game (2026-12-18). 2D Sample's Platformer Co-op mode shares the course clock, pickups,
+        defeats and goal. Checked through Hera on Windows and Chrome. See Tools/Automation/platformer-coop.py.
+    Deferred: a race on two PCs and Wi-Fi interruptions.
 
 [ ] - PC VR (Quest over Link, SteamVR; AGENTS.md "PC VR"): try the controllers (walk, snap turn, jump, fire, bow draw)
     and tracked hands in the headset and tune them; the HUD and menus in the headset with aim-ray pointing; comfort

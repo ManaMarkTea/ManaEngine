@@ -12,6 +12,16 @@ EXCLUDED = 'Assets/Generated/oversized.bin'
 
 
 class PublishAssetsTests(unittest.TestCase):
+    def test_loose_sprite_pictures_are_available_to_the_web_preloader(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pictures = ['Content/Sprites/Items/Bows/wooden_bow_draw.png', 'Games/Two/Content/Sprites/face.jpg']
+            for path in pictures + ['Content/Sprites/Bow.manasheet']:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(b'sprite')
+            catalog = publish(root, root / 'output')
+            self.assertCountEqual(pictures, [item['path'] for item in catalog['files']])
+
     def test_scene_dds_uses_existing_small_mips_without_changing_blocks(self):
         header = bytearray(128)
         header[:4] = b'DDS '
@@ -91,6 +101,7 @@ class PublishAssetsTests(unittest.TestCase):
             assets.mkdir(exist_ok=True)
             geodata = assets / 'GeoData'
             geodata.mkdir()
+            (geodata / 'desktop-only.csv').write_bytes(b'tooling')
             with zipfile.ZipFile(geodata / 'ne_10m_lakes.zip', 'w') as archive:
                 archive.writestr('ne_10m_lakes.shp', b'water')
             with zipfile.ZipFile(root / 'Assets/pack.zip', 'w') as archive:
@@ -100,7 +111,8 @@ class PublishAssetsTests(unittest.TestCase):
             self.assertEqual(len(catalog['models']), 2)
             files = {item['path']: item for item in catalog['files']}
             self.assertNotIn(EXCLUDED, files)
-            self.assertNotIn('Assets/GeoData/ne_10m_lakes.zip', files)
+            self.assertIn('Assets/GeoData/ne_10m_lakes.zip', files)
+            self.assertNotIn('Assets/GeoData/desktop-only.csv', files)
             self.assertEqual(files['Assets/Models/test.gltf']['dependencies'],
                              ['Assets/Models/paint red.png', 'Assets/Models/test.bin'])
             for item in files.values():

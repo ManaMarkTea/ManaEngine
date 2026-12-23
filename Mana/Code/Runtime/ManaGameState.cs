@@ -69,6 +69,17 @@ namespace Mana.Code
 
         public float ElapsedSeconds { get; private set; }
 
+        /// <summary>Use a mode's shared clock. After a win the final team totals can still arrive over the network.</summary>
+        public void SyncCourse(float seconds, int coins, int enemiesDefeated)
+        {
+            ElapsedSeconds = Math.Max(0, seconds);
+            if (Status == ManaGameStatus.Won)
+            {
+                Coins = coins;
+                EnemiesDefeated = enemiesDefeated;
+            }
+        }
+
         public ManaGameStatus Status { get; private set; }
 
         /// <summary>Set once anything in the level can hurt, so a level without hazards shows no health.</summary>

@@ -111,6 +111,7 @@ public static class TestRunner
         ("Mana", "moving colliders", MovingColliderChecks.Run),
         ("Mana", "box collider geometry", BoxColliderGeometryChecks.Run),
         ("Mana", "platformer 2D", Platformer2DChecks.Run),
+        ("ManaEditor", "platformer co-op", PlatformerCoopChecks.Run),
         ("Mana", "pawn jump", PawnJumpChecks.Run),
         ("Mana", "parallax", Platformer2DChecks.RunParallax),
         ("ManaCore", "frame profiler", FrameProfilerChecks.Run),

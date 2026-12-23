@@ -64,14 +64,22 @@ namespace ManaEditor.Code.Gameplay.Course
 
         protected override void OnPlayerEnter(ManaPawnNode player, ManaGameState state)
         {
+            Collect(true);
+        }
+
+        internal void Collect(bool playSound)
+        {
             if (IsCollected)
             {
                 return;
             }
 
             IsCollected = true;
-            state.AddCoins(Value);
-            Mana.Code.Audio.ManaAudioCueRouter.EmitAt(Owner, ManaCore.Audio.ManaSoundCue.Pickup);
+            Owner.Context.World.GameState.AddCoins(Value);
+            if (playSound)
+            {
+                Mana.Code.Audio.ManaAudioCueRouter.EmitAt(Owner, ManaCore.Audio.ManaSoundCue.Pickup);
+            }
             _hidden.Hide(Owner);
         }
     }

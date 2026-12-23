@@ -44,6 +44,14 @@ namespace ManaEditor.Code.Levels
                 ModeType = typeof(ManaCharacterGameMode),
                 Create = () => new ManaCharacterGameMode()
             },
+            new Definition
+            {
+                Type = "PlatformerCoop",
+                DisplayName = "Platformer Co-op",
+                Description = "Adds multiplayer to a Character level with Platformer 2D. Share coins, enemy defeats and the goal.",
+                ModeType = typeof(Gameplay.Course.PlatformerCoop),
+                Create = () => new Gameplay.Course.PlatformerCoop()
+            },
             // The sample game (Samples/TargetPractice); a game of your own registers the same way.
             new Definition
             {

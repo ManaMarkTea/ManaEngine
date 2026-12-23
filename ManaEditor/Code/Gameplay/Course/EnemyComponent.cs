@@ -34,6 +34,7 @@ namespace ManaEditor.Code.Gameplay.Course
 
         private Vector3 _start;
         private float _patrolSeconds;
+        internal float? SharedSeconds { get; set; }
         private bool _chasing;
 
         // An animated model (the mini-dungeon orc) plays walk, sprint and idle to match what the enemy is
@@ -168,12 +169,8 @@ namespace ManaEditor.Code.Gameplay.Course
 
             if (IsStomp(feet, top, fallingSpeed))
             {
-                IsDefeated = true;
-                _chasing = false;
-                Defeat();
-                state.DefeatEnemy();
+                DefeatOnce(true);
                 Mana.Code.Audio.ManaAudioCueRouter.EmitAt(Owner, ManaCore.Audio.ManaSoundCue.EnemyStomp);
-                Mana.Code.Audio.ManaAudioCueRouter.EmitAt(Owner, ManaCore.Audio.ManaSoundCue.EnemyDefeat);
                 player.Bounce(BounceSpeed);
                 return;
             }
@@ -209,11 +206,7 @@ namespace ManaEditor.Code.Gameplay.Course
                     continue;
                 }
 
-                enemy.IsDefeated = true;
-                enemy._chasing = false;
-                enemy.Defeat();
-                state.DefeatEnemy();
-                Mana.Code.Audio.ManaAudioCueRouter.EmitAt(enemy.Owner, ManaCore.Audio.ManaSoundCue.EnemyDefeat);
+                enemy.DefeatOnce(true);
                 return true;
             }
 
@@ -261,6 +254,11 @@ namespace ManaEditor.Code.Gameplay.Course
                 return;
             }
 
+            var shared = SharedSeconds.HasValue && ChaseRadius <= 0;
+            if (shared)
+            {
+                _patrolSeconds = SharedSeconds.GetValueOrDefault();
+            }
             var position = Owner.Position;
             var beatPoint = _start + (Travel * MovingPlatformComponent.FractionAt(
                 Travel.Length(), Speed, PauseSeconds, _patrolSeconds));
@@ -282,7 +280,7 @@ namespace ManaEditor.Code.Gameplay.Course
             {
                 next = StepToward(position, player!.WorldTransform.Translation, ChaseSpeed * deltaSeconds);
             }
-            else if (Horizontal(beatPoint - position).Length() > 0.05f + (Speed * deltaSeconds * 2.0f))
+            else if (!shared && Horizontal(beatPoint - position).Length() > 0.05f + (Speed * deltaSeconds * 2.0f))
             {
                 // Off the beat, having chased: go back to it without the beat's clock running on.
                 next = StepToward(position, beatPoint, Speed * deltaSeconds);
@@ -338,6 +336,22 @@ namespace ManaEditor.Code.Gameplay.Course
                 animation.Play(animation.HasClip(clip) ? clip : "walk");
                 _playingClip = clip;
             }
+        }
+
+        internal void DefeatOnce(bool playSound)
+        {
+            if (IsDefeated)
+            {
+                return;
+            }
+            IsDefeated = true;
+            _chasing = false;
+            Owner.Context.World.GameState.DefeatEnemy();
+            if (playSound)
+            {
+                Mana.Code.Audio.ManaAudioCueRouter.EmitAt(Owner, ManaCore.Audio.ManaSoundCue.EnemyDefeat);
+            }
+            Defeat();
         }
 
         private void Defeat()
