@@ -57,7 +57,7 @@ namespace Mana.Code.GameModes
         protected override bool EnableManaUi => true;
 
         protected override string? WindowIconPath =>
-            Path.Combine(AppContext.BaseDirectory, "Assets", "Icons", "AppIcon.ico");
+            Path.Combine(AppContext.BaseDirectory, ManaLaunchOptions.WindowIcon ?? Path.Combine("Assets", "Icons", "AppIcon.ico"));
 
         /// <summary>
         /// A play-only app (the phone): a start screen of the published levels, and a pause button in play that goes
