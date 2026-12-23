@@ -227,6 +227,31 @@ namespace ManaGraphics.Code.Graphics
         }
 
         private bool _loggedFirstRender;
+        private string? _lastFailure;
+        private int _repeatedFailures;
+        private double _lastFailureLog;
+
+        // The first of each failure in full; the same one again at most every 5 s, with how often it happened.
+        private void ReportFailedFrame(Exception ex)
+        {
+            var key = ex.GetType().FullName + ex.Message + ex.StackTrace;
+            var now = Environment.TickCount64 / 1000.0;
+            if (key != _lastFailure)
+            {
+                _lastFailure = key;
+                _repeatedFailures = 0;
+                _lastFailureLog = now;
+                Console.WriteLine($"[Render] Frame failed, carrying on: {ex}");
+                return;
+            }
+            _repeatedFailures++;
+            if (now - _lastFailureLog >= 5.0)
+            {
+                _lastFailureLog = now;
+                Console.WriteLine($"[Render] Frame failed again ({_repeatedFailures} more): {ex.GetType().Name}: {ex.Message}");
+                _repeatedFailures = 0;
+            }
+        }
 
         private void Render(double deltaTime)
         {
@@ -244,9 +269,13 @@ namespace ManaGraphics.Code.Graphics
                 ManaConsole.WriteDiagnostic($"[WebGPU] {ex.Message}. Closing the window because the active renderer is no longer usable.");
                 _window.Close();
             }
+            catch (Exception ex) when (OperatingSystem.IsBrowser())
+            {
+                // Thrown out of the loop, one bad frame stopped the browser game for good (it looked frozen): log it, go on.
+                ReportFailedFrame(ex);
+            }
             catch (Exception ex)
             {
-                // Said in full before it leaves: past here the browser reports only the message, and the loop stops.
                 Console.WriteLine($"[Render] Frame failed: {ex}");
                 throw;
             }
