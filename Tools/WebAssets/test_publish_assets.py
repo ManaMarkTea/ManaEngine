@@ -125,6 +125,13 @@ class PublishAssetsTests(unittest.TestCase):
             self.assertNotEqual(old, new)
             self.assertFalse((output / old).exists())
 
+    def test_game_model_may_keep_its_pictures_beside_it(self):
+        document = {"images": [{"uri": "Textures/colormap.png"}]}
+        self.assertEqual(publish_assets.dependency_paths("Games/Rally/Content/Models/Kit/mushrooms.glb", document),
+                         ["Games/Rally/Content/Models/Kit/Textures/colormap.png"])
+        with self.assertRaises(ValueError):
+            publish_assets.dependency_paths("Games/Rally/Content/Models/a.glb", {"images": [{"uri": "../../../../../x.png"}]})
+
     def test_missing_sidecar_fails_the_build(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

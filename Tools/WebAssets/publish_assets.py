@@ -65,7 +65,8 @@ def dependency_paths(path, document):
             if urlsplit(uri).scheme or uri.startswith(("/", "\\")):
                 raise ValueError(f"External URI in {path}: {uri}")
             target = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(uri)))
-            if not target.startswith(("Assets/", "Library/Imported/")) or "\\" in target:
+            # Games/: a game's own model may keep its pictures beside it, as ManaAssetCatalog allows.
+            if not target.startswith(("Assets/", "Library/Imported/", "Games/")) or "\\" in target:
                 raise ValueError(f"Asset dependency escapes library: {path}: {uri}")
             dependencies.add(target)
     return sorted(dependencies)
