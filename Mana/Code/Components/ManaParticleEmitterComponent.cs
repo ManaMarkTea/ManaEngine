@@ -127,6 +127,10 @@ namespace Mana.Code.Components
         [Category("Look")]
         public Vector4 EndColor { get; set; } = new(1.0f, 0.2f, 0.05f, 0.0f);
 
+        /// <summary>Set from code: each particle keeps one of these, picked by its seed, tinting the gradient (confetti, a rainbow spray).</summary>
+        [System.Text.Json.Serialization.JsonIgnore, Browsable(false)]
+        public Vector4[]? Palette { get; set; }
+
         /// <summary>Scales the colour; above 1 blooms.</summary>
         [Category("Look")]
         public float Brightness { get; set; } = 1.0f;
@@ -383,6 +387,10 @@ namespace Mana.Code.Components
                 var color = UseMidColor
                     ? (gradientT < mid ? Vector4.Lerp(StartColor, MidColor, gradientT / mid) : Vector4.Lerp(MidColor, EndColor, (gradientT - mid) / (1.0f - mid)))
                     : Vector4.Lerp(StartColor, EndColor, gradientT);
+                if (Palette is { Length: > 0 } palette)
+                {
+                    color *= palette[Math.Min(palette.Length - 1, (int)(_seed[i] / MathF.Tau * palette.Length))];
+                }
                 color = new Vector4(color.X * Brightness, color.Y * Brightness, color.Z * Brightness, color.W);
                 var edge = HardEdge ? color : new Vector4(color.X, color.Y, color.Z, 0.0f);
 
