@@ -61,6 +61,10 @@ namespace ManaGraphics.Code.Graphics.Browser
         [JSImport("gpuAdapter", ModuleName)]
         internal static partial string GpuAdapter();
 
+        /// <summary>Sets the page address's query without reloading (<c>history.replaceState</c>).</summary>
+        [JSImport("replaceSearch", ModuleName)]
+        public static partial void ReplaceSearch(string search);
+
         [JSImport("isMobileRendering", ModuleName)]
         internal static partial bool IsMobileRendering();
 

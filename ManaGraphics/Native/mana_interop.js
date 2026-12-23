@@ -73,6 +73,8 @@ let fastWindows = 0;
 let warmupMs = 0;
 
 export function isMobileRendering() { return Boolean(mobileRendering); }
+// A level changed in place: the address follows without a reload, so a reload or a shared link opens the same level.
+export function replaceSearch(search) { history.replaceState(history.state, '', search || location.pathname); }
 export function gpuAdapter() { return globalThis.ManaGpuAdapter || ''; }
 // The sky shader: 0 simple gradients, 1 those plus the real star catalogue, 2 the full atmosphere. Phones start
 // simple; ?sky=simple|stars|full (or the page's Sky setting) picks one anywhere.

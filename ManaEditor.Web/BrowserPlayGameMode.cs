@@ -18,7 +18,7 @@ namespace ManaEditor.Web
     {
         private const float GroundSize = 256.0f;
 
-        private readonly string _levelPath;
+        private string _levelPath;
         private readonly CharacterSpawnService _characterSpawn = new();
         // The level's own game modes (its rules), run as standalone play runs them.
         private readonly Mana.Code.GameModes.ManaGameModeRunner _gameModes = new();
@@ -154,18 +154,139 @@ namespace ManaEditor.Web
             location.SetProperty("search", "?mode=play&" + string.Join("&", settings));
         }
 
-        private static void GoToLevel(string path)
+        // The page's query with ?level= naming this level; the room and settings stay.
+        private static string? SearchFor(string path)
         {
             using var location = System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location");
             if (location == null)
             {
-                return;
+                return null;
             }
             var search = location.GetPropertyAsString("search") ?? "";
             var settings = search.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
                 .Where(parameter => !parameter.StartsWith("level=", StringComparison.Ordinal));
             var level = "level=" + Uri.EscapeDataString(path.Replace('\\', '/'));
-            location.SetProperty("search", "?" + string.Join("&", settings.Append(level)));
+            return "?" + string.Join("&", settings.Append(level));
+        }
+
+        // The last resort: the same page on the other level, which drops any connection.
+        private static void ReloadOnLevel(string path)
+        {
+            using var location = System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location");
+            if (location != null && SearchFor(path) is { } search)
+            {
+                location.SetProperty("search", search);
+            }
+        }
+
+        private string? _pendingLevel;
+        private Task? _pendingAssets;
+
+        /// <summary>
+        /// Goes on to another level in place, as desktop play does: its files are fetched while this one runs, then this
+        /// one is taken out and that one loaded, keeping the page -- and the multiplayer connection -- alive.
+        /// </summary>
+        public void GoToLevel(string path)
+        {
+            if (_pendingLevel != null)
+            {
+                return;
+            }
+            try
+            {
+                _pendingAssets = ManaEditor.Code.Assets.ManaLevelAssetPreloader.EnsureAsync(ManaLevel.Load(path));
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException)
+            {
+                Console.WriteLine($"[BrowserPlay] Could not open '{path}': {exception.Message}");
+                return;
+            }
+            _pendingLevel = path;
+            Console.WriteLine($"[BrowserPlay] Fetching '{path}' to play next.");
+        }
+
+        private void SwapToPendingLevel()
+        {
+            if (_pendingLevel is not { } path || _pendingAssets is not { IsCompleted: true } assets)
+            {
+                return;
+            }
+            _pendingLevel = null;
+            _pendingAssets = null;
+            if (assets.IsFaulted)
+            {
+                Console.WriteLine($"[BrowserPlay] Fetching '{path}' failed ({assets.Exception?.GetBaseException().Message}); reloading on it.");
+                ReloadOnLevel(path);
+                return;
+            }
+            UnloadLevel();
+            _levelPath = path;
+            try
+            {
+                LoadLevel();
+                SpawnPlayer();
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine($"[BrowserPlay] Playing '{path}' in place failed: {exception}");
+                ReloadOnLevel(path);
+                return;
+            }
+            if (SearchFor(path) is { } search)
+            {
+                ManaBrowserInterop.ReplaceSearch(search);
+            }
+        }
+
+        /// <summary>
+        /// Takes the level out of the world -- its modes, its character, everything it placed -- leaving the ground and
+        /// the connection, as VoxelPlayGameMode.UnloadLevel does on desktop.
+        /// </summary>
+        private void UnloadLevel()
+        {
+            _gameModes.End();
+            Context.World.EndPlay();
+            if (_player is { } player)
+            {
+                lock (Context.World.SceneLock)
+                {
+                    player.DisablePhysics();
+                    player.Parent?.RemoveChild(player);
+                    for (var i = Context.World.Scenes.Count - 1; i >= 0; i--)
+                    {
+                        var scene = Context.World.Scenes[i];
+                        if (scene.Children.Remove(player) && !ReferenceEquals(scene, Context.World.DefaultScene) && scene.Children.Count == 0)
+                        {
+                            Context.World.Scenes.RemoveAt(i);
+                        }
+                    }
+                }
+                _pawnController?.Unregister(player);
+            }
+            _player = null;
+            Context.World.GameState.Player = null;
+            Context.World.GameState.Reset();
+            ManaLevelLoader.RemoveAuthoredNodes(Context, _ground);
+            lock (Context.World.SceneLock)
+            {
+                foreach (var scene in Context.World.Scenes)
+                {
+                    scene.GameModes.Clear();
+                }
+            }
+            _planet?.Release();
+            _planet = null;
+            if (_ground != null)
+            {
+                foreach (var renderer in _ground.GetComponents<MeshRendererComponent>())
+                {
+                    renderer.IsVisible = true;
+                }
+            }
+            if (_pawnController != null)
+            {
+                _pawnController.MouseLookControlsEnabled = true;
+            }
         }
 
         public void RunWebGpu()
@@ -401,9 +522,17 @@ namespace ManaEditor.Web
             _playSession = new Mana.Code.GameModes.ManaPlaySession(Context, () => UiWantsMouse, () => UiWantsKeyboard,
                 () => _exitRequested = true, standalone: true)
             {
-                // The page plays one level: another is the same page with that ?level= (only the selected level is fetched).
-                OpenLevel = name => GoToLevel(ManaEditor.Code.Levels.ManaLevelLibrary.ResolveNear(name, _levelPath, _ => true))
+                OpenLevel = name => GoToLevel(ManaEditor.Code.Levels.ManaLevelLibrary.ResolveNear(name, _levelPath, _ => true)),
+                // One connection for the whole visit, so players stay together through level changes.
+                Net = _net,
+                NetworkChanged = next => _net = next
             };
+            if (_joinedFromAddress)
+            {
+                _gameModes.Begin(modes, _playSession);
+                return;
+            }
+            _joinedFromAddress = true;
             using var location = System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location");
             if (location != null)
             {
@@ -419,10 +548,15 @@ namespace ManaEditor.Web
                     _playSession.Net = Mana.Code.Networking.ManaNetSession.Join(address, Mana.Code.Networking.ManaNetLaunch.AppGame,
                         query["name"] ?? "Player");
                     _playSession.Net.ReconnectAttempts = 3;
+                    _net = _playSession.Net;
                 }
             }
             _gameModes.Begin(modes, _playSession);
         }
+
+        private Mana.Code.Networking.ManaNetSession? _net;
+        // ?room= joins once, on the first level; later levels carry that connection on.
+        private bool _joinedFromAddress;
 
         private bool _dismissedLoadingScreen;
 
@@ -464,6 +598,7 @@ namespace ManaEditor.Web
 
         public override void Update(double deltaTime)
         {
+            SwapToPendingLevel();
             _gameModes.Tick((float)deltaTime);
             if (ManaUi != null)
             {
