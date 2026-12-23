@@ -29,8 +29,9 @@ public static partial class ManaBrowserAssets
     /// itch's browser-embed size cap (see Tools/WebAssets/split_for_itch.py). A locally published build's
     /// catalog still uses relative "AssetLibrary/..." URLs and is unaffected -- this only widens what the
     /// catalog is *allowed* to say, it does not change what a given build's catalog actually says.
+    /// A host serving its library from its own site (the games repo's Pages) sets this before it starts.
     /// </summary>
-    private const string ExternalAssetBaseUrl = "https://manamarktea.github.io/ManaEngine/web-assets/AssetLibrary/";
+    public static string ExternalAssetBaseUrl { get; set; } = "https://manamarktea.github.io/ManaEngine/web-assets/AssetLibrary/";
 
     public static async Task InitializeAsync()
     {

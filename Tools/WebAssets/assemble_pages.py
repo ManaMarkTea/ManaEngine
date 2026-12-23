@@ -1,5 +1,6 @@
 """Store one versioned web bundle and preserve the editor/play entry URLs."""
 import argparse
+import html
 import json
 import re
 import shutil
@@ -44,8 +45,16 @@ if __name__ == "__main__":
     parser.add_argument("--build", required=True)
     parser.add_argument("--title", default="ManaEngine", help="The landing page's name (a games repo passes its own)")
     parser.add_argument("--itch-editor", action="store_true", help="Make itch.io open the editor by default")
+    parser.add_argument("--itch-level", help="Make itch.io open this level (a levels.json file) instead of the selector")
     args = parser.parse_args()
     assemble(args.app_bundle, args.output, args.build, args.title)
     if args.itch_editor:
         index = args.app_bundle / "index.html"
         index.write_text(index.read_text(encoding="utf-8").replace('<body>', '<body data-start-mode="editor">'), encoding="utf-8")
+    if args.itch_level:
+        index = args.app_bundle / "index.html"
+        page = index.read_text(encoding="utf-8")
+        if '<body>' not in page:
+            raise ValueError("index.html has no plain <body> tag to mark")
+        level = html.escape(args.itch_level, quote=True)
+        index.write_text(page.replace('<body>', f'<body data-start-level="{level}">', 1), encoding="utf-8")

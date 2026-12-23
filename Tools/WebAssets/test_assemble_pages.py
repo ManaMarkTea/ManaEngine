@@ -59,5 +59,21 @@ class PagesAssemblyTests(unittest.TestCase):
             self.assertEqual((output / "app/v/abc123/index.html").read_text(), "<body>selector</body>")
 
 
+    def test_itch_can_open_one_level_without_changing_pages_default(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            bundle = Path(scratch) / "bundle"
+            (bundle / "apps").mkdir(parents=True)
+            (bundle / "index.html").write_text("<body>selector</body>", encoding="utf-8")
+            output = Path(scratch) / "pages"
+            level = "Games/Rally/Content/Levels/Pine Forest Stage.manalevel"
+            subprocess.run([
+                sys.executable, str(Path(__file__).with_name("assemble_pages.py")),
+                "--app-bundle", str(bundle), "--output", str(output),
+                "--build", "abc123", "--itch-level", level,
+            ], check=True)
+            self.assertIn(f'data-start-level="{level}"', (bundle / "index.html").read_text())
+            self.assertEqual((output / "app/index.html").read_text(), "<body>selector</body>")
+
+
 if __name__ == "__main__":
     unittest.main()

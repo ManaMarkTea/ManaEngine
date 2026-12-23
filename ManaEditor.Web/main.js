@@ -307,7 +307,8 @@ function installPauseMenu(game, graphics) {
 
 const startup = new URLSearchParams(location.search);
 const editorMode = (startup.get('mode') ?? document.body.dataset.startMode) === 'editor';
-const chosenLevel = startup.get('level');
+// An itch.io copy names the game's first level on the page (assemble_pages.py --itch-level): it opens there, not the selector.
+const chosenLevel = startup.get('level') ?? document.body.dataset.startLevel ?? null;
 
 if (editorMode) {
     // The editor draws its own version and frame rate in its status bar.
