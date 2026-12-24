@@ -84,6 +84,9 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
 - **Titles** are drawn in the scene in front of the camera (so the retro filter pixelates them, like an old game's title):
   `position` is the centre on screen, -1..1 across and up; `scale` the height as a share of the screen.
 - **Captions** are clean subtitles over the finished picture, lower third, fading in and out.
+- **Word captions** (`"captions": "words"` on the story or a shot): one big word at a time as it is said, popping in.
+  Times come from each talk's `dialogue.transcript[].words` (voices.py `speak` writes them; `align` adds them to an
+  older recording), else each segment's span is shared out by letters.
 
 The checker (`story.py --check`) reports, in sentences, every level, asset, clip, sound or music file that does not
 exist, an action naming something not on stage, and shots that are too long (20 s each, 90 s in all).

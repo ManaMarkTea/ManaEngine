@@ -530,6 +530,9 @@ def spoken_words(shot):
                     used += len(piece) + 1
                     timed.append({"start": begin, "end": start + span * used / total, "text": piece})
             for word in timed:
+                # voices.py writes [start, end, text].
+                if isinstance(word, list):
+                    word = {"start": word[0], "end": word[1], "text": word[2]}
                 words.append((at + float(word["start"]), at + float(word["end"]), word["text"]))
     words.sort()
     return words
