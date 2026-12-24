@@ -13,8 +13,13 @@ public sealed class ManaCharacterProfile
     public string Prefab { get; }
     public double Height { get; }
     public string Backstory { get; }
+    /// <summary>A voice in OpenAI's VoiceCaster library, or empty for a character voiced only on this machine.</summary>
     public string OpenAiVoiceCasterId { get; }
     public string Direction { get; }
+    /// <summary>The local voice's sample to speak like (Tools/Voices), relative to the game's Content; empty for its default.</summary>
+    public string VoiceReference { get; }
+    /// <summary>Chatterbox's emotion: 0.25 flat, 0.5 natural, 0.8+ theatrical.</summary>
+    public double VoiceExaggeration { get; }
     public JsonObject Config { get; }
 
     private ManaCharacterProfile(string path, JsonObject config)
@@ -41,8 +46,14 @@ public sealed class ManaCharacterProfile
         }
         Height = height;
         var voice = config["voice"] as JsonObject ?? throw new InvalidDataException($"Missing voice in {path}.");
-        OpenAiVoiceCasterId = Required(voice, "openAiVoiceCasterId");
+        OpenAiVoiceCasterId = voice["openAiVoiceCasterId"]?.GetValue<string>() ?? "";
         Direction = Required(voice, "direction");
+        VoiceReference = voice["reference"]?.GetValue<string>() ?? "";
+        VoiceExaggeration = 0.5;
+        if (voice["exaggeration"] is JsonValue lively && lively.TryGetValue<double>(out var exaggeration))
+        {
+            VoiceExaggeration = exaggeration;
+        }
     }
 
     public static IEnumerable<ManaCharacterProfile> ReadAll(string contentRoot, Action<string>? report = null)

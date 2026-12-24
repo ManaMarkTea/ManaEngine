@@ -1,0 +1,51 @@
+# Local voices
+
+Goal: character voice lines made free on this machine, Mac and PC, instead of a paid service (Brindle Bay's first
+reels spent the budget on OpenAI VoiceCaster clips). Stories keep the same `dialogue` shape (`file`, `transcript`,
+`seconds`), so whatever makes the WAV can change without touching a story.
+
+## 1. Python, Chatterbox -- first pass (done, 2026-12-24)
+
+- `Tools/Voices/voices.py`: `setup` (a venv plus PyTorch -- CUDA 12.8 on an NVIDIA card, PyPI's on a Mac for Metal,
+  CPU otherwise -- and `chatterbox-tts`, MIT, ~4 GB with the model), `speak requests.json out.json`, `where`.
+  Lives outside the repo: `%LOCALAPPDATA%/ManaRenderer/Voices`, `~/Library/Application Support/ManaRenderer/Voices`,
+  or `MANA_VOICES` (the folder name moves to ManaEngine with the rename, step 4).
+- Each transcript segment is spoken on its own, silence trimmed, joined with a gap, levelled to -20 dBFS RMS, so the
+  transcript times written back are exact and the mix needs no per-line volume.
+- A character speaks like its sample: `voice.reference` in its profile (relative to the game's Content), else
+  `Audio/<Name>.wav`; `voice.exaggeration` (0.5 natural) sets the emotion, `dialogue.exaggeration` per line.
+  `voice.openAiVoiceCasterId` is optional now.
+- Brindle Bay: `--reel --local-voices "<story>" [--force]` records every line without a recording (never overwrites
+  the paid clips without `--force`) and writes the timings into the story; `--reel --local-voice <id> "text"` auditions
+  into `Artifacts/Scratch/Voices/`. RTX 5070 Ti: ~40 s for the first line (model load), a few seconds a line after.
+
+Open:
+- [ ] First run on the Mac (Metal): check `setup` and the speed; Chatterbox falls back to CPU if mps is missing.
+- [ ] Listen to a whole story re-voiced locally (Trail Mix with `--force` into a copy) against the paid takes.
+- [ ] Better reference samples: 10-20 s of clean speech per character works best; the audition clips are short.
+- [ ] Chatterbox Turbo (`tts_turbo.py`) is faster and takes `[laugh]`-style tags but needs a >5 s sample and has no
+      exaggeration; try it for crowd lines.
+- [ ] Every Chatterbox file carries Resemble's inaudible Perth watermark -- fine, but note it in Credits.txt.
+
+## 2. Kokoro in C# (ONNX Runtime) -- voices live in the engine
+
+- Kokoro-82M (Apache 2.0) has ready ONNX exports; run it with `Microsoft.ML.OnnxRuntime` (DirectML on Windows, CoreML
+  on Mac, CPU anywhere) in a `ManaVoice` service in ManaCore/Mana, so the editor's Characters panel can audition and
+  a game can speak at runtime.
+- The hard part is text to phonemes: espeak-ng as a native library per platform (as ufbx is), or a small C# G2P with a
+  pronunciation dictionary (CMUdict) for English.
+- Stock voices only (no cloning); good for narration and extras.
+
+## 3. Chatterbox in C#
+
+- Four networks: voice encoder, S3 tokenizer, T3 (a 0.5B Llama) and S3Gen (flow matching + HiFi-GAN). Export each to
+  ONNX (check the community exports first) and port the sampling loop (`tts.py`'s `generate`) to C#.
+- Several days; worth it once local voices are the normal way to voice a story. Keep `voices.py`'s requests format so
+  stories and Reels do not change.
+
+## 4. Rename ManaRenderer to ManaEngine (after this)
+
+The GitHub repo is ManaEngine; still old: this checkout's folder, ManaGames' submodule path `ManaRenderer/` (sln,
+csproj, package scripts, build-web.yml, phone deploys), the `ManaRendererRoot` property, `%LOCALAPPDATA%/ManaRenderer`
+(Mac login, OpenSky credentials, Voices -- read the old folder as a fallback), ~30 engine files and ~70 in ManaGames.
+Move the submodule with `git mv`, then run CI and a phone deploy.
