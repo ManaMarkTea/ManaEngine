@@ -25,6 +25,9 @@ Open:
 - [ ] Better reference samples: 10-20 s of clean speech per character works best; the audition clips are short.
 - [ ] Chatterbox Turbo (`tts_turbo.py`) is faster and takes `[laugh]`-style tags but needs a >5 s sample and has no
       exaggeration; try it for crowd lines.
+- [ ] `--local-voices` rewrites the whole story with System.Text.Json's indenting (inline arrays like positions
+      expand: a 480-line diff for one line); patch only the changed dialogue blocks instead.
+- [x] `--character <id>` limits a run to one character (Mark's line redone in Mark's own voice, 2026-12-24).
 - [ ] Every Chatterbox file carries Resemble's inaudible Perth watermark -- fine, but note it in Credits.txt.
 
 ## 2. Kokoro in C# (ONNX Runtime) -- voices live in the engine
