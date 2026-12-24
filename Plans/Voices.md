@@ -38,6 +38,12 @@ Open:
 - The hard part is text to phonemes: espeak-ng as a native library per platform (as ufbx is), or a small C# G2P with a
   pronunciation dictionary (CMUdict) for English.
 - Stock voices only (no cloning); good for narration and extras.
+- The browser too (Ani's pointer): ONNX Runtime Web's WebGPU execution provider
+  (https://onnxruntime.ai/docs/tutorials/web/ep-webgpu.html; `onnxruntime-web/webgpu`, `executionProviders: ['webgpu']`)
+  runs the same .onnx on the player's GPU. Desktop and phones call native ONNX Runtime from C#; the web build calls
+  ORT Web through a JS module like `asset-downloads.js` (JSImport), handing it text/phoneme ids and taking PCM back.
+  One model file for every platform. Kokoro (82M) fits a tab; Chatterbox's 0.5B T3 is a big download for the
+  browser's 2 GB heap, so the browser starts with Kokoro.
 
 ## 3. Chatterbox in C#
 
