@@ -534,7 +534,10 @@ def audio_inputs(story, starts, total):
         for sound in [*shot.get("sounds", []), *lines]:
             trim = ""
             if sound.get("type") == "talk":
-                trim = f"atrim=duration={sound['seconds']},asetpts=PTS-STARTPTS,"
+                # A line cut at the action's length, or starting off zero, clicks: ease both ends.
+                length = float(sound["seconds"])
+                trim = (f"atrim=duration={length},asetpts=PTS-STARTPTS,afade=t=in:d=0.006,"
+                        f"afade=t=out:st={max(0.0, length - 0.02):.3f}:d=0.02,")
             at = starts[index] + float(sound.get("at", 0))
             delay = int(at * 1000)
             inputs += ["-i", str(ROOT / sound["path"])]

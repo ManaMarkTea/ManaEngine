@@ -103,9 +103,21 @@ def trim(samples, rate):
     loud = np.sqrt((frames ** 2).mean(axis=1)) > 10 ** (-45 / 20)
     if not loud.any():
         return samples[:0]
-    first = max(0, int(np.argmax(loud)) - 2) * window
-    last = min(samples.size, (len(loud) - int(np.argmax(loud[::-1])) + 2) * window)
-    return samples[first:last]
+    first = max(0, int(np.argmax(loud)) - 3) * window
+    last = min(samples.size, (len(loud) - int(np.argmax(loud[::-1])) + 3) * window)
+    return fade(samples[first:last], rate)
+
+
+def fade(samples, rate, seconds=0.01):
+    """Eases a cut segment in and out: a waveform stopped mid-swing against silence is an audible click."""
+    import numpy as np
+    n = min(int(rate * seconds), samples.size // 2)
+    if n > 0:
+        ramp = np.linspace(0.0, 1.0, n, dtype=samples.dtype)
+        samples = samples.copy()
+        samples[:n] *= ramp
+        samples[-n:] *= ramp[::-1]
+    return samples
 
 
 def normalise(samples):
