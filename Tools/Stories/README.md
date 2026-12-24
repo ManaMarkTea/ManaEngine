@@ -15,7 +15,7 @@ filter:
 ```bash
 python Tools/Stories/generate.py "Sam Altman took my RAM. Getting it back took a heist." --draft
 python Tools/Stories/story.py "Content/Stories/<Title>.json" --draft     # half size, ~4x quicker: check it
-python Tools/Stories/story.py "Content/Stories/<Title>.json"             # -> Artifacts/Stories/<title>.mp4
+python Tools/Stories/story.py "Content/Stories/<Title>.json"             # -> Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4
 python Tools/Stories/story.py <story> --check                            # only the checker
 python Tools/Stories/story.py <story> --encode-only                      # re-caption / re-mix frames already rendered
 ```
@@ -82,6 +82,37 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
 The checker (`story.py --check`) reports, in sentences, every level, asset, clip, sound or music file that does not
 exist, an action naming something not on stage, and shots that are too long (20 s each, 90 s in all).
 
+## Talking characters
+
+Place a rigged prefab in the set and use its actor name in the action. Supply your own recording.
+
+```json
+{
+  "type": "talk", "name": "Speaker", "at": 0, "seconds": 4.5,
+  "path": "Assets/Audio/Line.wav", "volume": 1,
+  "keys": {
+    "blink": [[0, 0], [0.85, 0], [0.92, 1], [1, 0]],
+    "brow": [[0, 0], [0.35, 1], [0.8, 0]]
+  }
+}
+```
+
+Use an isolated voice recording. FFmpeg reads it while building the script and mixes it once at the
+same offset when encoding. The mouth follows loudness. Music or noise in the recording will also
+move it. The line cuts off at `seconds` and must fit within the shot. Different actors can speak
+together. Leave out `path` for a silent reaction.
+
+Each optional channel holds a list of `[seconds from line start, value]` pairs in increasing time order.
+Values ease between points and hold outside them. The face returns to rest after the line.
+Use 0 to 1 for `open` (overrides automatic opening), `round` (narrows the mouth) and `blink`.
+Use -1 to 1 for `brow` (positive raises), `gaze` (positive toward local +X), `nod` and `tilt`.
+
+To rig a new prefab, group the lips, teeth and tongue under a centred `Mouth` pivot at rest.
+Full opening multiplies its height by six. Optional parts are `Head`, `Left Eye`, `Right Eye`,
+`Left Pupil`, `Right Pupil`, `Left Brow` and `Right Brow`. Parent pupils to their eyes and the face
+to the head. Allow 3.5 cm of pupil travel and 4.5 cm of brow lift in local space. Scale
+the actor as a whole. Existing characters need these named parts to respond to the controls.
+
 ## Running it on a Linux server (a VPS)
 
 No screen is needed: with no `DISPLAY` the editor runs under `xvfb-run`. Without a GPU, Vulkan falls back to Mesa's
@@ -98,5 +129,5 @@ export ANTHROPIC_API_KEY=...            # for generate.py
 MANA_STORY_SOFTWARE=1 python3 Tools/Stories/generate.py "<idea>" --render
 ```
 
-Copy `Artifacts/Stories/<title>.mp4` off the server (`scp`) and post it. The music is Kevin MacLeod's, CC BY 4.0: credit
+Copy `Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4` off the server (`scp`) and post it. The music is Kevin MacLeod's, CC BY 4.0: credit
 him in the post (`Assets/Audio/Music/README.md`).

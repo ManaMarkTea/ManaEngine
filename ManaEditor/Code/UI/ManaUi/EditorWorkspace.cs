@@ -147,6 +147,7 @@ namespace ManaEditor.Code.UI.ManaUi
         // itself should not come back somewhere a screen change has made odd.
         private readonly Dictionary<string, (Vector2? Position, Vector2 Size)> ToolWindowPlaces = new()
         {
+            [CharactersManaView.PanelId] = (null, new Vector2(680.0f, 568.0f)),
             [GridMapToolManaView.PanelId] = (null, new Vector2(300.0f, 520.0f)),
             [MeasureToolManaView.PanelId] = (null, new Vector2(300.0f, 460.0f)),
             [TerrainToolManaView.PanelId] = (null, new Vector2(300.0f, 360.0f)),

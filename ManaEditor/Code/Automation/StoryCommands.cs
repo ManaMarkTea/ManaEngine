@@ -47,6 +47,30 @@ namespace ManaEditor.Code.Automation
                 }
             });
 
+            runner.Register("talk", command =>
+            {
+                var actor = RequireStoryNode(runner, command, "talk");
+                if (command.Poses is not { Length: > 0 } poses)
+                {
+                    throw new InvalidDataException("talk: needs at least one face pose.");
+                }
+                var rig = new ManaFaceRig(actor);
+                rig.Apply(poses[0]);
+                var frame = 0;
+                runner.AddLinearGlide(_ =>
+                {
+                    frame++;
+                    if (frame < poses.Length)
+                    {
+                        rig.Apply(poses[frame]);
+                    }
+                    else
+                    {
+                        rig.Apply(default);
+                    }
+                }, poses.Length, false);
+            });
+
             runner.Register("walk", (command, _) =>
             {
                 var node = RequireStoryNode(runner, command, "walk");

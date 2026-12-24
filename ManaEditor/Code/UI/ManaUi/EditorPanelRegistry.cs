@@ -29,6 +29,14 @@ internal static class EditorPanelRegistry
             context => context.Editor != null && context.World != null ? ProjectManaView.Build(context.Theme, context.World, context.Editor, context.ProjectFolderWidth) : null),
         new("scenes", "Scenes", "Assets", 2, true,
             context => context.Editor != null ? ScenesManaView.Build(context.Theme, context.Editor.Levels) : null),
+        new(CharactersManaView.PanelId, "Characters", "Assets", 4, false, context =>
+        {
+            if (context.World == null)
+            {
+                return null;
+            }
+            return CharactersManaView.Build(context.Theme, context.World);
+        }),
         new("blurtest", "Blur Test", "Debugging", 4, false,
             context => BackdropTestManaView.Build(context.Theme).Scrollable().Configure(viewer => viewer.Padding = new Thickness(0.0f, 4.0f, 0.0f, 4.0f))),
         new("outliner", "Outliner", "Editor", 1, true,

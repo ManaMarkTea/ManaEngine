@@ -26,6 +26,9 @@ namespace Mana.Code.Automation
         /// <summary>wait: number of rendered frames to hold before the next command. move_camera, sky: glide there over this many frames.</summary>
         public int Frames { get; set; }
 
+        /// <summary>talk: one face pose per recorded frame.</summary>
+        public Mana.Code.Components.ManaFacePose[]? Poses { get; set; }
+
         /// <summary>gpu_particles: desired live count on the named GPU emitter.</summary>
         public int Count { get; set; }
 

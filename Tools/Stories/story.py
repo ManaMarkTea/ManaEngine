@@ -16,7 +16,10 @@ On a server with no screen (a VPS) the editor runs under xvfb-run, on the GPU if
 Vulkan (lavapipe) -- slow, but recording steps time by the frame, so the video plays at full speed regardless.
 """
 import argparse
+import array
+import math
 import json
+from datetime import date
 import os
 import re
 import shutil
@@ -28,10 +31,12 @@ import zipfile
 from functools import lru_cache
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ENGINE = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get("MANA_STORY_ROOT", ENGINE))
+HOST_DLL = os.environ.get("MANA_STORY_HOST")
 DEFAULT_FONT = "Assets/Fonts/Antonio/Antonio-Bold.ttf"
 RETRO_LOOKS = ("Default", "VHS", "Console", "CRT")
-ACTIONS = ("walk", "animate", "face", "remove", "place")
+ACTIONS = ("walk", "animate", "face", "remove", "place", "talk")
 MAX_SHOT_SECONDS = 20.0
 MAX_STORY_SECONDS = 90.0
 
@@ -70,6 +75,9 @@ def asset_exists(asset):
         pack, _, entry = asset[4:].partition("/")
         zip_path = ROOT / "Assets" / pack
         return zip_path.exists() and entry in zip_entries(str(zip_path))
+    if asset.startswith("@") and "/" in asset:
+        mount, relative = asset[1:].split("/", 1)
+        return (ROOT / "Games" / mount / "Content" / relative).is_file()
     if asset.endswith(".manaprefab"):
         return (ROOT / "Content" / asset).exists()
     return (ROOT / asset).exists()
@@ -103,6 +111,11 @@ def model_clips(asset):
 
 def is_point(value, size=3):
     return isinstance(value, list) and len(value) == size and all(isinstance(v, (int, float)) for v in value)
+
+
+def action_time(action):
+    at = action.get("at", 0)
+    return at if isinstance(at, (int, float)) else 0
 
 
 def validate(story):
@@ -144,7 +157,8 @@ def validate(story):
             problems.append(f"{where}: retro must be one of {', '.join(RETRO_LOOKS)} or \"off\".")
         for item in shot.get("set", []):
             problems += check_place(item, where, placed)
-        for action in shot.get("actions", []):
+        talking_until = {}
+        for action in sorted(shot.get("actions", []), key=action_time):
             kind = action.get("type")
             at = action.get("at", 0)
             if kind not in ACTIONS:
@@ -159,6 +173,29 @@ def validate(story):
             if name not in placed:
                 problems.append(f"{where}: {kind} names {name!r}, which is not on stage (place it in \"set\" first).")
                 continue
+            if kind == "talk":
+                duration = action.get("seconds")
+                if not isinstance(duration, (int, float)) or not 0 < duration <= seconds or not isinstance(at, (int, float)):
+                    problems.append(f"{where}: talk needs positive seconds within the shot.")
+                    continue
+                if at + duration > seconds + 1e-6 or at < talking_until.get(name, 0) - 1e-6:
+                    problems.append(f"{where}: {name}'s talk overlaps another line or extends past the shot.")
+                talking_until[name] = at + duration
+                if "path" in action and not (ROOT / str(action["path"])).is_file():
+                    problems.append(f"{where}: missing voice file {action['path']!r}.")
+                if not action.get("path") and not action.get("keys"):
+                    problems.append(f"{where}: talk needs a voice path or face keys.")
+                if not isinstance(action.get("keys", {}), dict):
+                    problems.append(f"{where}: talk keys must map channels to lists of points.")
+                    continue
+                for channel, points in action.get("keys", {}).items():
+                    low = 0 if channel in ("open", "round", "blink") else -1
+                    if (channel not in ("open", "round", "blink", "brow", "gaze", "nod", "tilt")
+                            or not isinstance(points, list) or not points
+                            or any(not is_point(pair, 2) or not 0 <= pair[0] <= duration or not low <= pair[1] <= 1
+                                   for pair in points)
+                            or any(a[0] >= b[0] for a, b in zip(points, points[1:]))):
+                        problems.append(f"{where}: invalid talk keys for {channel!r}.")
             if kind == "walk" and not is_point(action.get("position")):
                 problems.append(f"{where}: walk {name} needs a position [x, y, z].")
             if kind == "face" and not is_point(action.get("target")):
@@ -219,12 +256,46 @@ def place_command(item):
     return command
 
 
-def action_command(action, fps):
+def mouth_openings(path, fps, frames, ffmpeg):
+    """Measure mono RMS at film cadence. Gate the room tone and scale against a loud syllable."""
+    pcm = subprocess.check_output([ffmpeg, "-v", "error", "-i", str(ROOT / path), "-t", str(frames / fps),
+                                   "-ac", "1", "-ar", "16000", "-f", "s16le", "-"])
+    samples = array.array("h", pcm)
+    levels = []
+    for i in range(frames):
+        block = samples[round(i * 16000 / fps):round((i + 1) * 16000 / fps)]
+        levels.append(math.sqrt(sum(x * x for x in block) / max(1, len(block))))
+    peak = max(1, max(levels) * 0.25, sorted(levels)[int(0.95 * (frames - 1))])
+    levels = [min(1, max(0, (level / peak - 0.055) / 0.945) ** 0.65) for level in levels]
+    padded = [0, *levels, 0]
+    return [round((a + 4 * b + c) / 6, 3) for a, b, c in zip(padded, padded[1:], padded[2:])]
+
+
+def sample_keys(points, time):
+    if time <= points[0][0]:
+        return points[0][1]
+    for (start, a), (end, b) in zip(points, points[1:]):
+        if time <= end:
+            t = (time - start) / (end - start)
+            return round(a + (b - a) * t * t * (3 - 2 * t), 4)
+    return points[-1][1]
+
+
+def action_command(action, fps, ffmpeg="ffmpeg"):
     kind = action["type"]
     if kind == "place":
         return place_command(action)
     command = {"type": kind, "name": action["name"]}
-    if kind == "walk":
+    if kind == "talk":
+        start = action.get("at", 0)
+        frames = max(1, round((start + action["seconds"]) * fps) - round(start * fps))
+        keys = action.get("keys", {})
+        poses = [{key: sample_keys(points, i / fps) for key, points in keys.items()} for i in range(frames)]
+        if action.get("path") and "open" not in keys:
+            for pose, value in zip(poses, mouth_openings(action["path"], fps, frames, ffmpeg)):
+                pose["open"] = value
+        command["poses"] = poses
+    elif kind == "walk":
         command["position"] = action["position"]
         command["background"] = True
         if "seconds" in action:
@@ -244,7 +315,7 @@ def action_command(action, fps):
     return command
 
 
-def build_script(story, frames_dir, titles):
+def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
     """The ManaEditor command file: each shot staged, posed, then recorded while its camera and actions play out."""
     fps = int(story["fps"])
     commands = [{"type": "gizmos", "visible": False}]
@@ -296,16 +367,16 @@ def build_script(story, frames_dir, titles):
                 move["fov"] = shot["fov"]
             commands.append(move)
 
-        # The timeline: each action at its moment, the waits between them in frames.
+        # wait pauses on its own frame, then skips the requested number of additional frames.
         elapsed = 0
-        for action in sorted(shot.get("actions", []), key=lambda action: action.get("at", 0)):
+        for action in sorted(shot.get("actions", []), key=action_time):
             at = min(frames, max(0, round(float(action.get("at", 0)) * fps)))
             if at > elapsed:
-                commands.append({"type": "wait", "frames": at - elapsed})
+                commands.append({"type": "wait", "frames": at - elapsed - 1})
                 elapsed = at
-            commands.append(action_command(action, fps))
+            commands.append(action_command(action, fps, ffmpeg))
         if frames > elapsed:
-            commands.append({"type": "wait", "frames": frames - elapsed})
+            commands.append({"type": "wait", "frames": frames - elapsed - 1})
         commands += [{"type": "stop_record"}, {"type": "wait", "frames": 3}]
     commands.append({"type": "quit"})
     return commands
@@ -327,7 +398,7 @@ def render_titles(story, out_dir):
     for index, title in wanted:
         if isinstance(title, str):
             title = {"text": title}
-        font_path = ROOT / title.get("font", story.get("titleFont", story.get("font", DEFAULT_FONT)))
+        font_path = ENGINE / title.get("font", story.get("titleFont", story.get("font", DEFAULT_FONT)))
         font = ImageFont.truetype(str(font_path), 200)
         colour = tuple(title.get("color", [255, 255, 255]))
         shadow = tuple(title.get("shadow", [110, 30, 90]))
@@ -354,6 +425,8 @@ def render_titles(story, out_dir):
 # ----- running the editor -------------------------------------------------------------------------------------------
 
 def editor_binary(rebuild):
+    if HOST_DLL:
+        return Path(HOST_DLL)
     output = ROOT / "Artifacts" / "AutomationBin"
     dll = output / "ManaEditor.dll"
     if rebuild or not dll.exists():
@@ -416,7 +489,7 @@ def ffmpeg_font(path):
 def encode_shot(story, index, shot, folder, clip, ffmpeg, size):
     width, height = size
     fps = int(story["fps"])
-    font = ffmpeg_font(ROOT / story.get("font", DEFAULT_FONT))
+    font = ffmpeg_font(ENGINE / story.get("font", DEFAULT_FONT))
     caption_size = int(story.get("captionSize", round(width * 0.062)))
     count = len(list(folder.glob("*.jpg"))) if folder.is_dir() else 0
     if count == 0:
@@ -457,11 +530,15 @@ def audio_inputs(story, starts, total):
         parts.append(f"[{{n}}:a]atrim={start}:{start + total:.3f},asetpts=PTS-STARTPTS,aresample=44100,"
                      f"aformat=channel_layouts=stereo,volume={volume},afade=t=out:st={max(0, total - 1.5):.3f}:d=1.5[a{{n}}]")
     for index, shot in enumerate(story["shots"]):
-        for sound in shot.get("sounds", []):
+        lines = [a for a in shot.get("actions", []) if a["type"] == "talk" and a.get("path")]
+        for sound in [*shot.get("sounds", []), *lines]:
+            trim = ""
+            if sound.get("type") == "talk":
+                trim = f"atrim=duration={sound['seconds']},asetpts=PTS-STARTPTS,"
             at = starts[index] + float(sound.get("at", 0))
             delay = int(at * 1000)
             inputs += ["-i", str(ROOT / sound["path"])]
-            parts.append(f"[{{n}}:a]aresample=44100,aformat=channel_layouts=stereo,volume={float(sound.get('volume', 1.0))},"
+            parts.append(f"[{{n}}:a]{trim}aresample=44100,aformat=channel_layouts=stereo,volume={float(sound.get('volume', 1.0))},"
                          f"adelay={delay}|{delay}[a{{n}}]")
     if not parts:
         return None
@@ -527,6 +604,22 @@ def encode(story, frames_dir, out_path, ffmpeg):
 
 # ----- the whole run ------------------------------------------------------------------------------------------------
 
+def reserve_reel(title):
+    """Reserve a new take even when two encodes finish together."""
+    situation = re.sub(r"[^\w-]+", "_", title).strip("_") or "Story"
+    folder = ROOT / "Artifacts" / "Reels" / f"{situation}_{date.today().isoformat()}"
+    folder.mkdir(parents=True, exist_ok=True)
+    numbers = [int(m[1]) for p in folder.iterdir() if (m := re.fullmatch(r"Reel_(\d+)\.mp4", p.name))]
+    take = max(numbers, default=0) + 1
+    while True:
+        path = folder / f"Reel_{take:02d}.mp4"
+        try:
+            path.touch(exist_ok=False)
+            return path
+        except FileExistsError:
+            take += 1
+
+
 def make(story, *, draft=False, preview=False, out=None, script_only=False, encode_only=False, rebuild=False,
          timeout=3 * 3600, ffmpeg=None):
     problems = validate(story)
@@ -538,8 +631,7 @@ def make(story, *, draft=False, preview=False, out=None, script_only=False, enco
     if preview:
         suffix = "-preview"
     name = slug(story["title"]) + suffix
-    frames_dir = ROOT / "Artifacts" / "Stories" / name
-    out_path = Path(out) if out else ROOT / "Artifacts" / "Stories" / f"{name}.mp4"
+    frames_dir = Path(os.environ.get("MANA_STORY_TAKES", ROOT / "Artifacts" / "Stories" / name))
     script_path = frames_dir / "script.json"
     # A draft renders at half size (a quarter of the pixels) and is scaled back up: the retro filter's blocks hide it.
     render_size = list(story["size"])
@@ -551,10 +643,12 @@ def make(story, *, draft=False, preview=False, out=None, script_only=False, enco
 
     if not encode_only:
         frames_dir.mkdir(parents=True, exist_ok=True)
-        for old in frames_dir.glob("[0-9][0-9]"):
-            shutil.rmtree(old)
+        if not os.environ.get("MANA_STORY_TAKES"):
+            for old in frames_dir.glob("[0-9][0-9]"):
+                shutil.rmtree(old)
         titles = render_titles(story, frames_dir / "titles")
-        script_path.write_text(json.dumps(build_script(story, frames_dir, titles), indent=1), encoding="utf-8")
+        commands = build_script(story, frames_dir, titles, ffmpeg or os.environ.get("FFMPEG") or "ffmpeg")
+        script_path.write_text(json.dumps(commands, indent=1), encoding="utf-8")
         print(f"Script: {script_path.relative_to(ROOT)}")
         if script_only:
             return None
@@ -564,7 +658,13 @@ def make(story, *, draft=False, preview=False, out=None, script_only=False, enco
     ffmpeg = ffmpeg or os.environ.get("FFMPEG") or shutil.which("ffmpeg")
     if not ffmpeg:
         sys.exit("No ffmpeg: install it, pass --ffmpeg or set FFMPEG.")
-    encode(story, frames_dir, out_path, ffmpeg)
+    out_path = Path(out) if out else reserve_reel(story.get("situation") or story["title"])
+    try:
+        encode(story, frames_dir, out_path, ffmpeg)
+    except (Exception, SystemExit, KeyboardInterrupt):
+        if not out:
+            out_path.unlink(missing_ok=True)
+        raise
     return out_path
 
 
@@ -584,7 +684,7 @@ def preview_frames(frames_dir, story, per_shot=3):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("story")
-    parser.add_argument("--out", help="the MP4 (default Artifacts/Stories/<title>.mp4)")
+    parser.add_argument("--out", help="the MP4 (default Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4)")
     parser.add_argument("--draft", action="store_true", help="render at half size for a quick look")
     parser.add_argument("--check", action="store_true", help="only check the story")
     parser.add_argument("--script-only", action="store_true", help="write the command script and stop")
