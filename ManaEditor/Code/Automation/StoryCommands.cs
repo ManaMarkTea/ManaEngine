@@ -71,6 +71,49 @@ namespace ManaEditor.Code.Automation
                 }, poses.Length, false);
             });
 
+            runner.Register("move", command =>
+            {
+                var actor = RequireStoryNode(runner, command, "move");
+                if (command.Motion is not { Count: > 0 } motion)
+                {
+                    throw new InvalidDataException("move: needs motion keyed by part.");
+                }
+                var tracks = new List<(ManaSceneNode Node, Vector3 Position, Vector3 Rotation, float[][] Frames)>();
+                var frames = 0;
+                foreach (var (part, track) in motion)
+                {
+                    var node = actor;
+                    if (part.Length > 0)
+                    {
+                        node = Walk(actor).FirstOrDefault(n => string.Equals(n.Name, part, StringComparison.OrdinalIgnoreCase))
+                            ?? throw new InvalidDataException($"move: {actor.Name} has no part named '{part}'.");
+                    }
+                    tracks.Add((node, node.Position, node.Rotation, track));
+                    frames = Math.Max(frames, track.Length);
+                }
+                var frame = 0;
+                void Apply()
+                {
+                    foreach (var (node, position, rotation, track) in tracks)
+                    {
+                        if (track.Length == 0)
+                        {
+                            continue;
+                        }
+                        // Past its end a track holds its last pose, so a character left lying down stays down.
+                        var key = track[Math.Min(frame, track.Length - 1)];
+                        node.Position = position + new Vector3(key[0], key[1], key[2]);
+                        node.Rotation = rotation + new Vector3(key[3], key[4], key[5]) * (MathF.PI / 180.0f);
+                    }
+                }
+                Apply();
+                runner.AddLinearGlide(_ =>
+                {
+                    frame++;
+                    Apply();
+                }, Math.Max(1, frames), false);
+            });
+
             runner.Register("walk", (command, _) =>
             {
                 var node = RequireStoryNode(runner, command, "walk");

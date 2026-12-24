@@ -74,7 +74,13 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
   2.7 m tall as authored, so scale 0.65 makes a 1.75 m person.
 - **Actions**: `walk` (`position`, `seconds` -- about 1.4 m a second by default; `clip` other than walk, e.g. `sprint`),
   `face` (`target`, `seconds` to turn), `animate` (`clip`, `loop` -- true by default, `speed`), `place` (as in `set`),
-  `remove`. Walks and turns run alongside whatever comes next.
+  `remove`, `move` (below). Walks, turns and moves run alongside whatever comes next.
+- **Move** keys the actor itself (part `""`) and any named part of it over `seconds`: `x`/`y`/`z` metres and
+  `pitch`/`yaw`/`roll` degrees added to where it stood, `[seconds, value]` pairs easing between points; it holds the
+  last pose afterwards. Rigged characters have `Left Arm`/`Right Arm` pivots at the shoulder and `Left Leg`/`Right Leg`
+  at the hip (pitch -90 raises an arm forward). Rolling out of bed:
+  `{"type": "move", "name": "Mark", "at": 1, "seconds": 1.2, "parts": {"": {"y": [[0, 0.5], [1.2, 0]], "roll": [[0, 90], [1.2, 0]]}}}`.
+  Don't walk an actor while moving it whole.
 - **Titles** are drawn in the scene in front of the camera (so the retro filter pixelates them, like an old game's title):
   `position` is the centre on screen, -1..1 across and up; `scale` the height as a share of the screen.
 - **Captions** are clean subtitles over the finished picture, lower third, fading in and out.

@@ -29,6 +29,10 @@ namespace Mana.Code.Automation
         /// <summary>talk: one face pose per recorded frame.</summary>
         public Mana.Code.Components.ManaFacePose[]? Poses { get; set; }
 
+        /// <summary>move: per part name ("" the actor itself), one [dx, dy, dz, pitch, yaw, roll] per recorded frame --
+        /// metres and degrees added to where the part stood when the move began.</summary>
+        public Dictionary<string, float[][]>? Motion { get; set; }
+
         /// <summary>gpu_particles: desired live count on the named GPU emitter.</summary>
         public int Count { get; set; }
 

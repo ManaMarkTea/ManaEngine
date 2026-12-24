@@ -36,7 +36,8 @@ ROOT = Path(os.environ.get("MANA_STORY_ROOT", ENGINE))
 HOST_DLL = os.environ.get("MANA_STORY_HOST")
 DEFAULT_FONT = "Assets/Fonts/Antonio/Antonio-Bold.ttf"
 RETRO_LOOKS = ("Default", "VHS", "Console", "CRT")
-ACTIONS = ("walk", "animate", "face", "remove", "place", "talk")
+ACTIONS = ("walk", "animate", "face", "remove", "place", "talk", "move")
+MOVE_CHANNELS = ("x", "y", "z", "pitch", "yaw", "roll")
 MAX_SHOT_SECONDS = 20.0
 MAX_STORY_SECONDS = 90.0
 
@@ -196,6 +197,24 @@ def validate(story):
                                    for pair in points)
                             or any(a[0] >= b[0] for a, b in zip(points, points[1:]))):
                         problems.append(f"{where}: invalid talk keys for {channel!r}.")
+            if kind == "move":
+                duration = float(action.get("seconds", 0))
+                parts = action.get("parts")
+                if duration <= 0 or at + duration > seconds + 1e-6:
+                    problems.append(f"{where}: move needs positive seconds within the shot.")
+                if not isinstance(parts, dict) or not parts:
+                    problems.append(f"{where}: move needs parts mapping part names (\"\" the actor) to channels.")
+                    continue
+                for part, channels in parts.items():
+                    if not isinstance(channels, dict):
+                        problems.append(f"{where}: move part {part!r} must map channels to lists of points.")
+                        continue
+                    for channel, points in channels.items():
+                        if (channel not in MOVE_CHANNELS or not isinstance(points, list) or not points
+                                or any(not is_point(pair, 2) or not 0 <= pair[0] <= duration + 1e-6 for pair in points)
+                                or any(a[0] >= b[0] for a, b in zip(points, points[1:]))):
+                            problems.append(f"{where}: invalid move keys for {part!r} {channel!r} "
+                                            f"(channels are {', '.join(MOVE_CHANNELS)}; [seconds, value] in time order).")
             if kind == "walk" and not is_point(action.get("position")):
                 problems.append(f"{where}: walk {name} needs a position [x, y, z].")
             if kind == "face" and not is_point(action.get("target")):
@@ -295,6 +314,12 @@ def action_command(action, fps, ffmpeg="ffmpeg"):
             for pose, value in zip(poses, mouth_openings(action["path"], fps, frames, ffmpeg)):
                 pose["open"] = value
         command["poses"] = poses
+    elif kind == "move":
+        frames = max(1, round(float(action["seconds"]) * fps))
+        command["motion"] = {
+            part: [[sample_keys(channels[c], i / fps) if c in channels else 0 for c in MOVE_CHANNELS]
+                   for i in range(frames + 1)]
+            for part, channels in action["parts"].items()}
     elif kind == "walk":
         command["position"] = action["position"]
         command["background"] = True
