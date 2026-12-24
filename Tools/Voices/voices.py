@@ -2,6 +2,7 @@
 
     python Tools/Voices/voices.py setup                         # once: a Python environment and the model (~4 GB)
     python Tools/Voices/voices.py speak requests.json out.json  # every request in one run, the model loaded once
+    python Tools/Voices/voices.py align requests.json out.json  # word timings for lines already recorded
     python Tools/Voices/voices.py where                         # where the environment and models live
 
 Lives outside the repo, shared by every checkout: %LOCALAPPDATA%/ManaRenderer/Voices on Windows,
@@ -10,7 +11,9 @@ or MANA_VOICES. Runs on CUDA, Apple's Metal (mps) or the CPU, whichever is there
 
 A request: {"out": "x.wav", "reference": "voice.wav", "segments": ["Line one.", "Line two."],
 "exaggeration": 0.5, "cfgWeight": 0.5, "gap": 0.25, "seed": 1}. Each segment is spoken on its own and joined with
-`gap` seconds between, so the result's transcript times are exact; out.json lists them per request.
+`gap` seconds between, so the result's transcript times are exact; out.json lists them per request, each segment
+with its `words` ([start, end, word], seconds in the file) for word-by-word captions. An align request is
+{"file": "x.wav", "transcript": [{"start", "end", "text"}]} and gets the same words back.
 """
 import json
 import os
@@ -93,6 +96,122 @@ def load():
     return ChatterboxTTS.from_pretrained(device=where)
 
 
+_recognizer = None
+
+
+def recognizer():
+    """Whisper through transformers (already in the environment): word times on CUDA, Metal or the CPU."""
+    global _recognizer
+    if _recognizer is None:
+        os.environ.setdefault("HF_HOME", str(home() / "models"))
+        os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+        import torch
+        import transformers
+        from transformers import pipeline
+        transformers.logging.set_verbosity_error()
+        transformers.logging.disable_progress_bar()
+        where = device()
+        _recognizer = pipeline("automatic-speech-recognition", model="openai/whisper-base.en", device=where,
+                               torch_dtype=torch.float32)
+    return _recognizer
+
+
+def tokens(text):
+    import re
+    return [w for w in text.split() if re.search(r"\w", w)]
+
+
+def plain(word):
+    import re
+    return re.sub(r"[^a-z0-9]", "", word.lower())
+
+
+def word_times(samples, rate, text, offset):
+    """The script's words, timed by Whisper: the script keeps its spelling, only times come from recognition.
+    A word Whisper missed is placed between its neighbours; with nothing heard, words share the span by length."""
+    import difflib
+    import numpy as np
+    script = tokens(text)
+    if not script:
+        return []
+    span = samples.size / rate
+    heard = []
+    try:
+        import librosa
+        audio = samples.astype(np.float32)
+        if rate != 16000:
+            audio = librosa.resample(audio, orig_sr=rate, target_sr=16000)
+        result = recognizer()({"raw": audio, "sampling_rate": 16000}, return_timestamps="word")
+        for chunk in result.get("chunks", []):
+            start, end = chunk["timestamp"]
+            if start is None:
+                continue
+            if end is None:
+                end = span
+            heard.append((plain(chunk["text"]), float(start), float(end)))
+    except Exception as error:  # recognition is a nicety: fall back to even timing rather than fail a render
+        print(f"  (word timing fell back to even spacing: {error})", flush=True)
+    times = [None] * len(script)
+    matcher = difflib.SequenceMatcher(a=[plain(w) for w in script], b=[h[0] for h in heard], autojunk=False)
+    for block in matcher.get_matching_blocks():
+        for k in range(block.size):
+            times[block.a + k] = heard[block.b + k][1:]
+    # Fill the gaps: between known neighbours, by character count.
+    known = [i for i, t in enumerate(times) if t]
+    edges = [(-1, 0.0)] + [(i, None) for i in known] + [(len(script), span)]
+    filled = []
+    i = 0
+    while i < len(script):
+        if times[i]:
+            filled.append(times[i])
+            i += 1
+            continue
+        j = i
+        while j < len(script) and not times[j]:
+            j += 1
+        left = filled[-1][1] if filled else 0.0
+        right = times[j][0] if j < len(script) else span
+        weights = [max(1, len(script[k])) for k in range(i, j)]
+        total = sum(weights)
+        at = left
+        for k, weight in zip(range(i, j), weights):
+            length = (right - left) * weight / total
+            filled.append((at, at + length))
+            at += length
+        i = j
+    return [[round(offset + a, 3), round(offset + max(b, a + 0.05), 3), word] for (a, b), word in zip(filled, script)]
+
+
+def read_wav(path):
+    import numpy as np
+    with wave.open(str(path), "rb") as source:
+        rate = source.getframerate()
+        channels = source.getnchannels()
+        width = source.getsampwidth()
+        data = source.readframes(source.getnframes())
+    if width != 2:
+        raise SystemExit(f"{path}: only 16-bit WAVs can be aligned")
+    samples = np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768.0
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    return samples, rate
+
+
+def align(requests_path, results_path):
+    results = []
+    for request in json.loads(Path(requests_path).read_text(encoding="utf-8")):
+        samples, rate = read_wav(request["file"])
+        transcript = []
+        for part in request["transcript"]:
+            start = max(0.0, float(part["start"]) - 0.05)
+            end = min(samples.size / rate, float(part["end"]) + 0.1)
+            piece = samples[int(start * rate):int(end * rate)]
+            transcript.append({**part, "words": word_times(piece, rate, part["text"], start)})
+        print(f"  {Path(request['file']).name}: {sum(len(p['words']) for p in transcript)} words", flush=True)
+        results.append({"file": request["file"], "transcript": transcript})
+    Path(results_path).write_text(json.dumps(results, indent=1), encoding="utf-8")
+
+
 def trim(samples, rate):
     """Cuts the silence the model leaves before and after a line, keeping a few milliseconds of air."""
     import numpy as np
@@ -169,7 +288,8 @@ def speak(requests_path, results_path):
             spoken = trim(wav.squeeze(0).detach().cpu().numpy().astype(np.float32), rate)
             pieces.append(spoken)
             length = spoken.size / rate
-            transcript.append({"start": round(at, 3), "end": round(at + length, 3), "text": text})
+            words = word_times(spoken, rate, text, at)
+            transcript.append({"start": round(at, 3), "end": round(at + length, 3), "text": text, "words": words})
             at += length
         pieces.append(np.zeros(int(rate * TAIL), dtype=np.float32))
         samples = normalise(np.concatenate(pieces))
@@ -197,6 +317,8 @@ def main():
         load()
     elif command == "speak" and len(sys.argv) == 4:
         speak(sys.argv[2], sys.argv[3])
+    elif command == "align" and len(sys.argv) == 4:
+        align(sys.argv[2], sys.argv[3])
     else:
         raise SystemExit(__doc__)
 

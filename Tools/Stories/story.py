@@ -486,6 +486,47 @@ def ffmpeg_font(path):
     return Path(path).resolve().as_posix().replace(":", "\\:")
 
 
+def spoken_words(shot):
+    """(start, end, word) for every word said in the shot, in shot seconds: aligned times when the transcript has them
+    (voices.py speak/align), else each segment's span shared out by letters."""
+    words = []
+    for action in shot.get("actions", []):
+        if action.get("type") != "talk" or not isinstance(action.get("dialogue"), dict):
+            continue
+        at = float(action.get("at", 0))
+        for segment in action["dialogue"].get("transcript", []):
+            timed = segment.get("words")
+            if not timed:
+                pieces = segment.get("text", "").split()
+                total = sum(len(piece) + 1 for piece in pieces) or 1
+                start, span, timed, used = float(segment["start"]), float(segment["end"]) - float(segment["start"]), [], 0
+                for piece in pieces:
+                    begin = start + span * used / total
+                    used += len(piece) + 1
+                    timed.append({"start": begin, "end": start + span * used / total, "text": piece})
+            for word in timed:
+                words.append((at + float(word["start"]), at + float(word["end"]), word["text"]))
+    words.sort()
+    return words
+
+
+def word_captions(shot, font, text_size, seconds):
+    """Meme-style captions: one big word at a time as it is said, popping in larger and settling."""
+    words = spoken_words(shot)
+    filters = []
+    for number, (start, end, text) in enumerate(words):
+        stop = end + 0.25
+        if number + 1 < len(words) and words[number + 1][0] - end < 0.4:
+            stop = min(stop, words[number + 1][0])
+        stop = min(max(stop, start + 0.12), seconds)
+        size = f"{text_size}*(1+0.3*max(0\\,1-(t-{start:.3f})/0.1))"
+        filters.append(
+            f"drawtext=fontfile='{font}':text='{escape(text.upper())}':fontsize='{size}':fontcolor=white:"
+            f"x=(w-text_w)/2:y=h*0.68-text_h/2:borderw={max(4, text_size // 9)}:bordercolor=black:"
+            f"shadowcolor=black@0.5:shadowx=4:shadowy=6:enable='between(t\\,{start:.3f}\\,{stop:.3f})'")
+    return filters
+
+
 def encode_shot(story, index, shot, folder, clip, ffmpeg, size):
     width, height = size
     fps = int(story["fps"])
@@ -505,6 +546,8 @@ def encode_shot(story, index, shot, folder, clip, ffmpeg, size):
         top = f"h*0.74-{len(lines) * caption_size * 0.6:.0f}"
         for number, line in enumerate(lines):
             texts.append((line, caption_size, f"{top}+{number * int(caption_size * 1.2)}"))
+    if shot.get("captions", story.get("captions")) == "words":
+        filters += word_captions(shot, font, int(caption_size * 1.6), seconds)
     for text, text_size, y in texts:
         filters.append(
             f"drawtext=fontfile='{font}':text='{escape(text)}':fontsize={text_size}:fontcolor=white:alpha='{fade}':"
