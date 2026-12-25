@@ -30,6 +30,23 @@ Open:
 - [x] `--character <id>` limits a run to one character (Mark's line redone in Mark's own voice, 2026-12-24).
 - [ ] Every Chatterbox file carries Resemble's inaudible Perth watermark -- fine, but note it in Credits.txt.
 
+### Recording a reference sample
+
+Only voices of people who agreed to it. A quiet room, the phone a hand's width away, no music or echo; m4a is fine
+(convert to a 24 kHz mono WAV in the game's `Audio/`). Read as if talking to a friend -- Chatterbox copies the
+delivery too, so a careful reading voice gives careful, flat lines -- and add 5-10 s of free talk at the end. Either
+passage covers nearly every English sound:
+
+- **Rainbow Passage** (public domain, ~25 s): "When the sunlight strikes raindrops in the air, they act as a prism
+  and form a rainbow. The rainbow is a division of white light into many beautiful colors. These take the shape of a
+  long round arch, with its path high above, and its two ends apparently beyond the horizon. There is, according to
+  legend, a boiling pot of gold at one end. People look, but no one ever finds it. When a man looks for something
+  beyond his reach, his friends say he is looking for the pot of gold at the end of the rainbow."
+- **Please call Stella** (Speech Accent Archive, ~15 s): "Please call Stella. Ask her to bring these things with her
+  from the store: six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother
+  Bob. We also need a small plastic snake and a big toy frog for the kids. She can go meet us Wednesday at the train
+  station."
+
 ## 2. Kokoro in C# (ONNX Runtime) -- voices live in the engine
 
 - Kokoro-82M (Apache 2.0) has ready ONNX exports; run it with `Microsoft.ML.OnnxRuntime` (DirectML on Windows, CoreML
