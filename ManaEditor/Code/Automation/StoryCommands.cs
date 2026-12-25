@@ -85,8 +85,7 @@ namespace ManaEditor.Code.Automation
                     var node = actor;
                     if (part.Length > 0)
                     {
-                        node = Walk(actor).FirstOrDefault(n => string.Equals(n.Name, part, StringComparison.OrdinalIgnoreCase))
-                            ?? throw new InvalidDataException($"move: {actor.Name} has no part named '{part}'.");
+                        node = FindPart(actor, part, "move");
                     }
                     tracks.Add((node, node.Position, node.Rotation, track));
                     frames = Math.Max(frames, track.Length);
@@ -113,6 +112,41 @@ namespace ManaEditor.Code.Automation
                     Apply();
                 }, Math.Max(1, frames), false);
             });
+
+            runner.Register("attach", command =>
+            {
+                var prop = RequireStoryNode(runner, command, "attach");
+                var holder = runner.FindNode(command.Parent ?? "")
+                    ?? throw new InvalidDataException($"attach: nothing named '{command.Parent}' to hold {prop.Name}.");
+                var part = holder;
+                if (!string.IsNullOrEmpty(command.Part))
+                {
+                    part = FindPart(holder, command.Part, "attach");
+                }
+                var offset = Vector3.Zero;
+                if (command.Position is { Length: 3 } p)
+                {
+                    offset = new Vector3(p[0], p[1], p[2]);
+                }
+                var turn = Vector3.Zero;
+                if (command.Rotation is { Length: 3 } r)
+                {
+                    turn = new Vector3(r[0], r[1], r[2]);
+                }
+                prop.Components.RemoveAll(component => component is StoryAttachmentComponent);
+                var attachment = new StoryAttachmentComponent(prop, holder, part, offset, turn, command.Upright ?? false);
+                prop.Components.Add(attachment);
+                attachment.UpdateComponent();
+            });
+
+            // The prop stays where it was let go.
+            runner.Register("detach", command =>
+            {
+                RequireStoryNode(runner, command, "detach").Components.RemoveAll(component => component is StoryAttachmentComponent);
+            });
+
+            runner.Register("show", command => Show(runner, command, true));
+            runner.Register("hide", command => Show(runner, command, false));
 
             runner.Register("walk", (command, _) =>
             {
@@ -216,6 +250,43 @@ namespace ManaEditor.Code.Automation
                     stage.Children.Add(node);
                 }
             });
+        }
+
+        private static ManaSceneNode FindPart(ManaSceneNode actor, string part, string type)
+        {
+            return Walk(actor).FirstOrDefault(n => string.Equals(n.Name, part, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException($"{type}: {actor.Name} has no part named '{part}'.");
+        }
+
+        private static void Show(ManaCommandRunner runner, ManaCommand command, bool shown)
+        {
+            var type = "hide";
+            if (shown)
+            {
+                type = "show";
+            }
+            var node = RequireStoryNode(runner, command, type);
+            foreach (var renderer in Walk(node).SelectMany(part => part.Components).OfType<MeshRendererComponent>())
+            {
+                renderer.IsVisible = shown;
+            }
+            if (string.IsNullOrEmpty(command.Effect))
+            {
+                return;
+            }
+            // The effect plays from a still anchor where the node stands, so it carries on after a hide.
+            var at = StoryAttachmentComponent.WorldOf(node).Translation;
+            if (command.Position is { Length: 3 } p)
+            {
+                at += new Vector3(p[0], p[1], p[2]);
+            }
+            var anchor = new ManaSceneNode(runner.Context, Matrix4x4.Identity) { Name = $"{node.Name} effect", IsEditorTransient = true, Position = at };
+            var stage = StoryScene(runner.Context);
+            lock (runner.Context.World.SceneLock)
+            {
+                stage.Children.Add(anchor);
+            }
+            ManaPixelFxSpawner.Spawn(anchor, command.Effect, Vector3.Zero, scale: command.Scale ?? 1.0f);
         }
 
         /// <summary>The scene the story's things go in, made the first time (and again after a level change took it).</summary>
@@ -345,6 +416,65 @@ namespace ManaEditor.Code.Automation
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Carries a story prop on part of another story node -- a glass in a hand -- reading the parts' poses afresh each
+    /// frame, so it never lags a limb a move just set. Upright props turn only with the holder's heading.
+    /// </summary>
+    public sealed class StoryAttachmentComponent : ManaComponent
+    {
+        private readonly ManaSceneNode _holder;
+        private readonly ManaSceneNode _part;
+        private readonly Vector3 _offset;
+        private readonly Vector3 _turn;
+        private readonly bool _upright;
+
+        public StoryAttachmentComponent(ManaSceneNode owner, ManaSceneNode holder, ManaSceneNode part, Vector3 offset, Vector3 turn, bool upright)
+            : base(owner)
+        {
+            Name = "Story Attachment";
+            _holder = holder;
+            _part = part;
+            _offset = offset;
+            _turn = turn;
+            _upright = upright;
+        }
+
+        public override bool UpdatesBeforeNodeTransform => true;
+
+        public override void UpdateComponent()
+        {
+            var part = WorldOf(_part);
+            if (_upright)
+            {
+                Owner.Position = Vector3.Transform(_offset, part);
+                Owner.Rotation = new Vector3(_turn.X, WorldOf(_holder).Yaw() + _turn.Y, _turn.Z);
+                return;
+            }
+            var local = Matrix4x4.CreateFromYawPitchRoll(_turn.Y, _turn.X, _turn.Z) * Matrix4x4.CreateTranslation(_offset);
+            Matrix4x4.Decompose(local * part, out _, out var rotation, out var position);
+            Owner.Position = position;
+            Owner.Rotation = rotation.ToEuler();
+        }
+
+        /// <summary>A node's world matrix built from its and its parents' position, rotation and scale as they stand now.</summary>
+        public static Matrix4x4 WorldOf(ManaSceneNode node)
+        {
+            var world = Matrix4x4.Identity;
+            for (var at = node; at != null; at = at.Parent)
+            {
+                world *= Matrix4x4.CreateScale(at.Scale) * Matrix4x4.CreateFromYawPitchRoll(at.Rotation.Y, at.Rotation.X, at.Rotation.Z)
+                    * Matrix4x4.CreateTranslation(at.Position);
+            }
+            return world;
+        }
+    }
+
+    internal static class StoryMatrixExtensions
+    {
+        /// <summary>The heading of a matrix's forward (+Z) axis about world up.</summary>
+        public static float Yaw(this Matrix4x4 m) => MathF.Atan2(m.M31, m.M33);
     }
 
     /// <summary>

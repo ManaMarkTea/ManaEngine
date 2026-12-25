@@ -33,13 +33,24 @@ namespace Mana.Code.Automation
         /// metres and degrees added to where the part stood when the move began.</summary>
         public Dictionary<string, float[][]>? Motion { get; set; }
 
+        /// <summary>attach: the story node to hold the prop, and the part of it (by name) the prop rides on.</summary>
+        public string? Parent { get; set; }
+
+        public string? Part { get; set; }
+
+        /// <summary>attach: keep the prop level (turning only with the holder's heading), as a hand keeps a glass.</summary>
+        public bool? Upright { get; set; }
+
+        /// <summary>show / hide: a pixelfx effect id played where the node is (explosions/smoke-bomb for a poof).</summary>
+        public string? Effect { get; set; }
+
         /// <summary>gpu_particles: desired live count on the named GPU emitter.</summary>
         public int Count { get; set; }
 
         /// <summary>move_camera: world-space camera position.</summary>
         public float[]? Position { get; set; }
 
-        /// <summary>transform_node: optional local Euler rotation in radians.</summary>
+        /// <summary>transform_node, attach: optional local Euler rotation in radians.</summary>
         public float[]? Rotation { get; set; }
 
         /// <summary>move_camera: optional world-space point to face; omit to leave rotation untouched.</summary>

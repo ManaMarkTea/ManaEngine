@@ -36,8 +36,11 @@ ROOT = Path(os.environ.get("MANA_STORY_ROOT", ENGINE))
 HOST_DLL = os.environ.get("MANA_STORY_HOST")
 DEFAULT_FONT = "Assets/Fonts/Antonio/Antonio-Bold.ttf"
 RETRO_LOOKS = ("Default", "VHS", "Console", "CRT")
-ACTIONS = ("walk", "animate", "face", "remove", "place", "talk", "move")
+ACTIONS = ("walk", "animate", "face", "remove", "place", "talk", "move", "pose", "attach", "detach", "show", "hide")
 MOVE_CHANNELS = ("x", "y", "z", "pitch", "yaw", "roll")
+# Effect names a show or hide may play; anything with a "/" is taken as a pixelfx id as it is.
+EFFECTS = {"poof": "explosions/smoke-bomb", "sparkle": "impacts/hit-spark", "pop": "impacts/crit-hit"}
+POSES_FILE = Path(__file__).resolve().parent / "poses.json"
 MAX_SHOT_SECONDS = 20.0
 MAX_STORY_SECONDS = 90.0
 
@@ -114,6 +117,53 @@ def is_point(value, size=3):
     return isinstance(value, list) and len(value) == size and all(isinstance(v, (int, float)) for v in value)
 
 
+def pose_library(story):
+    """poses.json's poses, with the story's own "poses" added over them: name -> part -> channel -> value."""
+    poses = json.loads(POSES_FILE.read_text(encoding="utf-8"))["poses"]
+    return {**poses, **story.get("poses", {})}
+
+
+@lru_cache(maxsize=None)
+def part_names(asset):
+    """The node names in a prefab, so a pose can skip parts a rig does not have; None when it cannot be read."""
+    if asset.startswith("@") and "/" in asset:
+        mount, relative = asset[1:].split("/", 1)
+        path = ROOT / "Games" / mount / "Content" / relative
+    elif asset.endswith(".manaprefab"):
+        path = ROOT / "Content" / asset
+    else:
+        return None
+    try:
+        root = json.loads(path.read_text(encoding="utf-8")).get("root")
+    except (OSError, ValueError):
+        return None
+    names, stack = set(), [root]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            names.add(node.get("name", ""))
+            stack += node.get("children", [])
+    return frozenset(names)
+
+
+def combined_pose(poses, pose):
+    """A pose by name, or a list of names layered in order (later ones win per part and channel); None if unknown."""
+    names = pose if isinstance(pose, list) else [pose]
+    merged = {}
+    for name in names:
+        if not isinstance(name, str) or name not in poses:
+            return None
+        for part, channels in poses[name].items():
+            merged.setdefault(part, {}).update(channels)
+    return merged
+
+
+def effect_id(name):
+    if not name:
+        return None
+    return EFFECTS.get(name, name)
+
+
 def action_time(action):
     at = action.get("at", 0)
     return at if isinstance(at, (int, float)) else 0
@@ -158,8 +208,14 @@ def validate(story):
             problems.append(f"{where}: retro must be one of {', '.join(RETRO_LOOKS)} or \"off\".")
         if "exposure" in shot and not (isinstance(shot["exposure"], (int, float)) and 0.05 <= shot["exposure"] <= 4):
             problems.append(f"{where}: exposure must be a number from 0.05 to 4.")
+        poses = pose_library(story)
         for item in shot.get("set", []):
             problems += check_place(item, where, placed)
+        for item in shot.get("set", []):
+            if "pose" in item and combined_pose(poses, item["pose"]) is None:
+                problems.append(f"{where}: {item.get('name')}: no pose {item['pose']!r} (poses: {', '.join(sorted(poses))}).")
+            if "attach" in item:
+                problems += check_attach(item["attach"], item.get("name"), where, placed)
         talking_until = {}
         for action in sorted(shot.get("actions", []), key=action_time):
             kind = action.get("type")
@@ -217,6 +273,17 @@ def validate(story):
                                 or any(a[0] >= b[0] for a, b in zip(points, points[1:]))):
                             problems.append(f"{where}: invalid move keys for {part!r} {channel!r} "
                                             f"(channels are {', '.join(MOVE_CHANNELS)}; [seconds, value] in time order).")
+            if kind == "pose":
+                if combined_pose(poses, action.get("pose")) is None:
+                    problems.append(f"{where}: {name}: no pose {action.get('pose')!r} (poses: {', '.join(sorted(poses))}).")
+                blend = action.get("seconds", 0.3)
+                if not isinstance(blend, (int, float)) or blend < 0 or at + blend > seconds + 1e-6:
+                    problems.append(f"{where}: pose {name} blends for {blend!r}s, past the shot's end.")
+            if kind == "attach":
+                problems += check_attach(action, name, where, placed)
+            if kind in ("show", "hide") and action.get("effect") and action["effect"] not in EFFECTS and "/" not in action["effect"]:
+                problems.append(f"{where}: {kind} {name}: effect {action['effect']!r} is not one of {', '.join(EFFECTS)} "
+                                "or a pixelfx id like explosions/smoke-bomb.")
             if kind == "walk" and not is_point(action.get("position")):
                 problems.append(f"{where}: walk {name} needs a position [x, y, z].")
             if kind == "face" and not is_point(action.get("target")):
@@ -240,6 +307,21 @@ def validate(story):
                 problems.append(f"{where}: sound {sound.get('path')!r} does not exist.")
     if total > MAX_STORY_SECONDS:
         problems.append(f"The story runs {total:g}s; keep it under {MAX_STORY_SECONDS:g}s.")
+    return problems
+
+
+def check_attach(attach, name, where, placed):
+    problems = []
+    if not isinstance(attach, dict) or attach.get("to") not in placed or attach.get("to") == name:
+        problems.append(f"{where}: attach {name} needs \"to\": something else on stage to hold it.")
+        return problems
+    names = part_names(placed[attach["to"]])
+    if attach.get("part") and names is not None and attach["part"] not in names:
+        problems.append(f"{where}: attach {name}: {attach['to']} has no part {attach['part']!r}.")
+    if "position" in attach and not is_point(attach["position"]):
+        problems.append(f"{where}: attach {name}: position must be [x, y, z].")
+    if "rotation" in attach and not is_point(attach["rotation"]):
+        problems.append(f"{where}: attach {name}: rotation must be [pitch, yaw, roll] in degrees.")
     return problems
 
 
@@ -316,6 +398,8 @@ def action_command(action, fps, ffmpeg="ffmpeg"):
             for pose, value in zip(poses, mouth_openings(action["path"], fps, frames, ffmpeg)):
                 pose["open"] = value
         command["poses"] = poses
+    elif kind == "move" and "motion" in action:
+        command["motion"] = action["motion"]
     elif kind == "move":
         frames = max(1, round(float(action["seconds"]) * fps))
         command["motion"] = {
@@ -333,6 +417,15 @@ def action_command(action, fps, ffmpeg="ffmpeg"):
         command["target"] = action["target"]
         command["frames"] = max(1, round(float(action.get("seconds", 0.4)) * fps))
         command["background"] = True
+    elif kind == "attach":
+        command.update(attach_command(action, action["name"]))
+    elif kind in ("show", "hide"):
+        if action.get("effect"):
+            command["effect"] = effect_id(action["effect"])
+            if "effectScale" in action:
+                command["scale"] = action["effectScale"]
+            if "effectOffset" in action:
+                command["position"] = action["effectOffset"]
     elif kind == "animate":
         command["clip"] = action["clip"]
         if "loop" in action:
@@ -340,6 +433,81 @@ def action_command(action, fps, ffmpeg="ffmpeg"):
         if "speed" in action:
             command["speed"] = action["speed"]
     return command
+
+
+def attach_command(attach, name):
+    command = {"type": "attach", "name": name, "parent": attach["to"]}
+    if attach.get("part"):
+        command["part"] = attach["part"]
+    if "position" in attach:
+        command["position"] = attach["position"]
+    if "rotation" in attach:
+        command["rotation"] = [math.radians(v) for v in attach["rotation"]]
+    if attach.get("upright"):
+        command["upright"] = True
+    return command
+
+
+def compile_motion(shot, story, fps):
+    """The shot's actions with each actor's poses and moves folded into one move from the start: poses blend into a
+    base, and moves add their offsets on top (holding their last values), so none of them fights another."""
+    poses = pose_library(story)
+    frames = max(1, round(float(shot["seconds"]) * fps))
+    assets = {item["name"]: item.get("asset", "") for item in shot.get("set", [])}
+    timelines = {}
+    for item in shot.get("set", []):
+        if "pose" in item:
+            timelines.setdefault(item["name"], {"start": item["pose"], "poses": [], "moves": []})
+    others = []
+    for action in shot.get("actions", []):
+        if action["type"] == "pose":
+            timelines.setdefault(action["name"], {"start": None, "poses": [], "moves": []})["poses"].append(action)
+        elif action["type"] == "move":
+            timelines.setdefault(action["name"], {"start": None, "poses": [], "moves": []})["moves"].append(action)
+        else:
+            others.append(action)
+    for name, timeline in timelines.items():
+        names = part_names(assets.get(name, ""))
+        def has(part):
+            return part == "" or names is None or part in names
+        start = combined_pose(poses, timeline["start"]) if timeline["start"] else None
+        steps = [(0.0, 0.0, start)] + sorted(
+            ((float(a.get("at", 0)), float(a.get("seconds", 0.3)), combined_pose(poses, a["pose"])) for a in timeline["poses"]),
+            key=lambda step: step[0])
+        parts = {part for _, _, pose in steps if pose for part in pose if has(part)}
+        for move in timeline["moves"]:
+            parts |= set(move["parts"])
+        def pose_value(pose, part, channel):
+            if not pose:
+                return 0.0
+            return float(pose.get(part, {}).get(channel, 0.0))
+        motion = {}
+        for part in sorted(parts):
+            track = []
+            for i in range(frames + 1):
+                t = i / fps
+                row = []
+                for channel in MOVE_CHANNELS:
+                    value = pose_value(steps[0][2], part, channel)
+                    for at, blend, pose in steps[1:]:
+                        if t < at:
+                            break
+                        target = pose_value(pose, part, channel)
+                        share = 1.0
+                        if blend > 0 and t < at + blend:
+                            share = (t - at) / blend
+                            share = share * share * (3 - 2 * share)
+                        value += (target - value) * share
+                    for move in timeline["moves"]:
+                        keys = move["parts"].get(part, {}).get(channel)
+                        start = float(move.get("at", 0))
+                        if keys and t >= start:
+                            value += sample_keys(keys, t - start)
+                    row.append(round(value, 4))
+                track.append(row)
+            motion[part] = track
+        others.append({"type": "move", "name": name, "at": 0, "motion": motion})
+    return others
 
 
 def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
@@ -359,6 +527,8 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
         commands.append(retro_command(shot.get("retro", story.get("retro", "Default")), shot.get("lines", story.get("lines"))))
         commands += shot.get("commands", [])
         commands += [place_command(item) for item in shot.get("set", [])]
+        commands += [attach_command(item["attach"], item["name"]) for item in shot.get("set", []) if "attach" in item]
+        commands += [{"type": "hide", "name": item["name"]} for item in shot.get("set", []) if item.get("hidden")]
 
         # Exposure holds until changed, so once any shot dims, every shot says its own (0.92 is the engine's default).
         if uses_exposure:
@@ -401,7 +571,7 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
 
         # wait pauses on its own frame, then skips the requested number of additional frames.
         elapsed = 0
-        for action in sorted(shot.get("actions", []), key=action_time):
+        for action in sorted(compile_motion(shot, story, fps), key=action_time):
             at = min(frames, max(0, round(float(action.get("at", 0)) * fps)))
             if at > elapsed:
                 commands.append({"type": "wait", "frames": at - elapsed - 1})

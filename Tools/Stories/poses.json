@@ -1,0 +1,62 @@
+{
+  "about": "Named poses for story actors: part -> channel -> value, added to the part's home pose (metres, degrees). Parts a rig lacks are skipped. Arms pivot at the shoulder (Left/Right Arm), legs at the hip (Left/Right Leg), Head at the neck; \"\" is the actor itself. Reaches (facepalm, think) are worked out for a Brindle Bay person's proportions.",
+  "poses": {
+    "stand": {},
+    "sit": {
+      "Left Leg": { "pitch": -88 }, "Right Leg": { "pitch": -88 }
+    },
+    "sit_back": {
+      "": { "pitch": -12, "y": 0.013, "z": 0.121 },
+      "Left Leg": { "pitch": -88 }, "Right Leg": { "pitch": -88 },
+      "Left Arm": { "pitch": -20 }, "Right Arm": { "pitch": -20 }
+    },
+    "lie_side": {
+      "": { "roll": 90 }
+    },
+    "cheer": {
+      "Left Arm": { "roll": -155 }, "Right Arm": { "roll": 155 }, "Head": { "pitch": -10 }
+    },
+    "hug": {
+      "Left Arm": { "pitch": -55, "roll": 28 }, "Right Arm": { "pitch": -55, "roll": -28 }, "Head": { "pitch": 10 }
+    },
+    "shrug": {
+      "Left Arm": { "pitch": -25, "roll": -30 }, "Right Arm": { "pitch": -25, "roll": 30 }, "Head": { "roll": 8 }
+    },
+    "point": {
+      "Right Arm": { "pitch": -90 }
+    },
+    "point_up": {
+      "Right Arm": { "roll": 170 }, "Head": { "pitch": -12 }
+    },
+    "hold": {
+      "Right Arm": { "pitch": -78, "roll": -12 }
+    },
+    "toast": {
+      "Right Arm": { "pitch": -105, "roll": -12 }, "Head": { "pitch": -5 }
+    },
+    "facepalm": {
+      "Right Arm": { "pitch": -136, "roll": -34 }, "Head": { "pitch": 15 }
+    },
+    "think": {
+      "Right Arm": { "pitch": -130, "roll": -39 }, "Head": { "roll": 10, "pitch": -5 }
+    },
+    "hands_on_hips": {
+      "Left Arm": { "roll": -28, "yaw": 30 }, "Right Arm": { "roll": 28, "yaw": -30 }
+    },
+    "sad": {
+      "Head": { "pitch": 20 }, "Left Arm": { "pitch": 5 }, "Right Arm": { "pitch": 5 }
+    },
+    "look_left": {
+      "Head": { "yaw": -40 }
+    },
+    "look_right": {
+      "Head": { "yaw": 40 }
+    },
+    "look_up": {
+      "Head": { "pitch": -22 }
+    },
+    "head_tilt": {
+      "Head": { "roll": 14 }
+    }
+  }
+}
