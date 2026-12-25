@@ -18,6 +18,7 @@ python Tools/Stories/story.py "Content/Stories/<Title>.json" --draft     # half 
 python Tools/Stories/story.py "Content/Stories/<Title>.json"             # -> Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4
 python Tools/Stories/story.py <story> --check                            # only the checker
 python Tools/Stories/story.py <story> --encode-only                      # re-caption / re-mix frames already rendered
+python Tools/Stories/story.py <story> --shot 3 --draft                   # just shot 3 (or 2,4), to look at it quickly
 ```
 
 ## The story format
@@ -30,7 +31,9 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
   "retro": "VHS",                               // Default, VHS, Console, CRT, or "off"; "lines": 240 sets its pixel height
   "transition": 0.4,                            // crossfade seconds between shots; 0 cuts
   "font": "Assets/Fonts/Antonio/Antonio-Bold.ttf",        // captions and titles ("titleFont" for titles alone)
-  "music": { "path": "Assets/Audio/Music/Monkeys Spinning Monkeys.wav", "volume": 0.5, "start": 0 },
+  "music": { "path": "Assets/Audio/Music/Monkeys Spinning Monkeys.wav", "volume": 0.5, "start": 0, "duck": 0.45 },
+  "handheld": 0,                                // optional: a slow camera sway in every shot (0.3 subtle, 1 shaky)
+  "idle": true,                                 // characters breathe, glance about and blink on their own
   "shots": [
     {
       "level": "Content/Levels/Stages/Empty Stage.manalevel",
@@ -40,7 +43,8 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
           "position": [46, 0, 48], "yaw": 90, "scale": 0.65 },
         { "name": "Desk", "asset": "zip:kenney_furniture-kit.zip/Models/GLTF format/desk.glb",
           "position": [49, 0, 47], "yaw": 0, "scale": 2.5 },
-        { "name": "Lamp", "asset": "Prefabs/Lamp.manaprefab", "position": [51, 0, 46] }
+        { "name": "Lamp", "asset": "Prefabs/Lamp.manaprefab", "position": [51, 0, 46] },
+        { "name": "Lamp Glow", "light": "lamp", "position": [51, 1.6, 46] }   // a light: lamp, candle, screen, moon, neon, fire
       ],
       "from": { "position": [48, 1.6, 53], "target": [48, 1.1, 47] },    // the camera at the start
       "to":   { "position": [48, 1.4, 51], "target": [48, 1.1, 47] },    // and the end (leave out to hold still)
@@ -48,6 +52,11 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
       "seconds": 4,
       "sky": { "name": "DayNightCycle", "timeOfDay": 0.8, "toTimeOfDay": 0.9 },   // optional
       "exposure": 0.5,                                                    // optional: dims (or brightens) this shot
+      "night": true,                            // optional: the sky after dark and the set's own light well down
+      "zoom":  [ { "at": 1.6, "amount": 1.4, "seconds": 0.12, "sound": "whoosh" } ],   // a punch in (or "fov": 30)
+      "shake": [ { "at": 2.5, "seconds": 0.5, "strength": 1.5 } ],                   // dies away over seconds
+      "cards": [ { "style": "banner", "at": 0.6, "seconds": 2, "app": "Mia Cam", "color": "#ff8a3d",
+                   "title": "Mia is on the move", "text": "Motion near your desk." } ],
       "actions": [                              // the timeline, "at" seconds into the shot
         { "at": 0.2, "type": "walk", "name": "Mio", "position": [48, 0, 48], "seconds": 1.5 },
         { "at": 1.8, "type": "face", "name": "Mio", "target": [48, 1, 53] },
@@ -57,7 +66,7 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
       ],
       "title": { "text": "NUCLEI", "position": [0, 0.5], "scale": 0.09 },  // or just "NUCLEI"
       "caption": "Sam Altman took my RAM.",     // the subtitle under the picture
-      "sounds": [ { "path": "Assets/Audio/Starter/UI/notification.wav", "at": 0.5, "volume": 0.8 } ],
+      "sounds": [ { "sound": "ding", "at": 0.5, "volume": 0.8 }, { "path": "Assets/Audio/Line.wav", "at": 2 } ],
       "retro": "CRT",                           // optional, this shot only
       "commands": []                            // optional raw ManaEditor script commands before the shot (AGENTS.md)
     }
@@ -95,6 +104,26 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
   `{"type": "move", "name": "Mark", "at": 1, "seconds": 1.2, "parts": {"": {"y": [[0, 0.5], [1.2, 0]], "roll": [[0, 90], [1.2, 0]]}}}`.
   An actor's poses and moves fold into one track: poses set the base and moves add on top, so a hop (`y`) works in
   any pose and two moves on one part add up. Don't walk an actor while moving it whole.
+- **Life** comes free: every character in the set (a prefab with a `Head`) breathes, lets its gaze wander, blinks now
+  and then and, if it is a dog, sways its tail -- under any pose, talk or move. Walking swings a person's legs and arms
+  (or trots a dog's paws), sized to the rig's legs. `"idle": false` on the story, a shot or a set item stops it
+  (`"idleStrength": 0.5` calms one); `"cycle": false` on a walk keeps the legs still.
+- **Camera**: `zoom` changes the field of view at `at` over `seconds` (`amount` 2 is twice as close, or a `fov` in
+  degrees; add one with `amount` 1 to come back out), `shake` jolts it and dies away, `handheld` sways it slowly. They
+  layer on the shot's `from`-`to` glide.
+- **Cards** are laid over the finished picture, sharp (the retro filter never touches them): `banner` (a phone
+  notification sliding down: `app`, `icon` letter, `color`, `title`, `text`, `when`), `bubble` (a text message popping
+  in: `text`, `side` right for ours or left with `from`), `label` (a bold sticker: `text`, `color`, `ink`, `size`).
+  `y` places them (a share of the height down); each plays its own sound (`notify`, `message`, `pop`; `"sound": false`).
+- **Sounds** name a file (`path`, the story's root first, then the engine's) or an effect in [sounds.json](sounds.json)
+  (`sound`: `poof`, `sparkle`, `pop`, `boing`, `ding`, `message`, `heartbeat`, `scratch`, `typing`, `sad-trombone`,
+  `tada`, `notify`, `click`, `whoosh`, `thud`, `crash`, `jump`, `land`...; `make_sounds.py` synthesizes the new ones; a
+  story's `"soundLibrary"` adds its own). Effects make their own (`poof` puffs); any action, zoom or shake can name one
+  with `"sound"`. The music ducks under every line (`duck`, the share it keeps; 1 never ducks).
+- **Lights** are set items with `light` instead of `asset`: a preset name or `{"preset", "color", "intensity",
+  "range", "shadows"}`. They take `attach` (a phone screen lighting a face) and `show`/`hide` (a lamp switched off).
+  `"night": true` darkens the sky and turns the set's ambient, fill and soft glow down to 0.22 (`stageLight` sets the
+  share; glow of 1 and more -- screens, stars -- stays lit), so the placed lights carry the shot.
 - **Titles** are drawn in the scene in front of the camera (so the retro filter pixelates them, like an old game's title):
   `position` is the centre on screen, -1..1 across and up; `scale` the height as a share of the screen.
 - **Captions** are clean subtitles over the finished picture, lower third, fading in and out.
@@ -102,8 +131,8 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
   Times come from each talk's `dialogue.transcript[].words` (voices.py `speak` writes them; `align` adds them to an
   older recording), else each segment's span is shared out by letters.
 
-The checker (`story.py --check`) reports, in sentences, every level, asset, clip, sound or music file that does not
-exist, an action naming something not on stage, and shots that are too long (20 s each, 90 s in all).
+The checker (`story.py --check`) reports, in sentences, every level, asset, clip, sound (or sound name) or music file
+that does not exist, a card, zoom or shake it cannot read, an action naming something not on stage, and shots that are too long (20 s each, 90 s in all).
 
 ## Talking characters
 
@@ -126,7 +155,9 @@ move it. The line cuts off at `seconds` and must fit within the shot. Different 
 together. Leave out `path` for a silent reaction.
 
 Each optional channel holds a list of `[seconds from line start, value]` pairs in increasing time order.
-Values ease between points and hold outside them. The face returns to rest after the line.
+Values ease between points and hold outside them. The face returns to rest after the line. A rigged prefab's lines and
+blinks fold into one face track for the shot, and `nod`/`tilt` turn its `Head` as part of its move, so a pose's head
+turn and a nod add up rather than fight.
 Use 0 to 1 for `open` (overrides automatic opening), `round` (narrows the mouth) and `blink`.
 Use -1 to 1 for `brow` (positive raises), `gaze` (positive toward local +X), `nod` and `tilt`.
 
