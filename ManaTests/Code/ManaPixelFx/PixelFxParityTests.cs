@@ -7,9 +7,10 @@ using ManaUI;
 namespace ManaTests;
 
 /// <summary>
-/// The C# port of pixelfx draws exactly what the JavaScript does: every ported effect is played one run at its fps,
-/// as pixelfx's sheet renderer plays it, and both buffers of every frame -- colour and light -- are hashed and
-/// compared with the hashes pixelfx itself wrote (Tools/PixelFx/parity.mjs, ManaTests/Data/PixelFx/).
+/// The C# port of pixelfx draws what the JavaScript does: every ported effect is played one run at its fps, as
+/// pixelfx's sheet renderer plays it, and both buffers of every third frame -- colour and light -- are hashed and
+/// compared with the hashes pixelfx itself wrote (Tools/PixelFx/parity.mjs, ManaTests/Data/PixelFx/); a frame whose
+/// hash differs must still look the same within a small tolerance (last-bit maths differs between platforms).
 /// </summary>
 public static class PixelFxParityChecks
 {
@@ -47,22 +48,105 @@ public static class PixelFxParityChecks
         }
         using var json = JsonDocument.Parse(File.ReadAllText(file));
         var expected = json.RootElement.GetProperty("frames").EnumerateArray().Select(frame => frame.GetString() ?? "").ToList();
+        var looks = new List<int[]>();
+        if (json.RootElement.TryGetProperty("looks", out var looksElement))
+        {
+            looks = looksElement.EnumerateArray()
+                .Select(look => (look.GetString() ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray())
+                .ToList();
+        }
+        var size = json.RootElement.GetProperty("size");
+        var (width, height) = (size[0].GetInt32(), size[1].GetInt32());
         var count = PixelFxRun.FrameCount(effect.Meta, effect.Meta.Fps);
-        var actual = new Dictionary<int, string>();
-        PixelFxRun.Play(effect, null, 0, (i, frame) => actual[i] = $"{Fnv(frame.Color)} {Fnv(frame.Light)}", i => i % Every == 0 || i == count - 1);
+        var actual = new Dictionary<int, (string Hash, int[] Look)>();
+        PixelFxRun.Play(effect, null, 0, (i, frame) => actual[i] = ($"{Fnv(frame.Color)} {Fnv(frame.Light)}", Look(frame.Color, frame.Light, width, height)),
+            i => i % Every == 0 || i == count - 1);
         var what = $"{id}: draws what pixelfx draws, frame for frame";
         if (expected.Count != count)
         {
             return (what, false, $"{count} frames, pixelfx drew {expected.Count}");
         }
-        foreach (var (i, hash) in actual.OrderBy(pair => pair.Key))
+        // Exact first; then, as V8 and .NET round sin, cos and exp differently from platform to platform (pixelfx's own
+        // references differ between a PC and a Mac), the frame's look within a small tolerance.
+        var close = 0;
+        foreach (var (i, (hash, look)) in actual.OrderBy(pair => pair.Key))
         {
-            if (expected[i] != hash)
+            if (expected[i] == hash)
             {
-                return (what, false, $"frame {i} differs (colour, light: pixelfx {expected[i]}, ours {hash})");
+                continue;
+            }
+            if (i >= looks.Count)
+            {
+                return (what, false, $"frame {i} differs (colour, light: pixelfx {expected[i]}, ours {hash}); no look to compare within tolerance");
+            }
+            if (Mismatch(looks[i], look) is { } why)
+            {
+                return (what, false, $"frame {i} differs beyond tolerance: {why}");
+            }
+            close++;
+        }
+        var detail = $"{actual.Count} of {count} frames";
+        if (close > 0)
+        {
+            detail += $", {close} within tolerance";
+        }
+        return (what, true, detail);
+    }
+
+    // A frame's look as Tools/PixelFx/parity.mjs takes it: for the colour and the light buffer, the pixels with anything
+    // in them and each channel's total, then where the colour's pixels are, as counts in a 4 x 4 grid.
+    private static int[] Look(uint[] color, uint[] light, int width, int height)
+    {
+        var look = new List<int>();
+        foreach (var words in new[] { color, light })
+        {
+            long count = 0, r = 0, g = 0, b = 0, a = 0;
+            foreach (var v in words)
+            {
+                if (v == 0)
+                {
+                    continue;
+                }
+                count++;
+                r += v & 255;
+                g += (v >> 8) & 255;
+                b += (v >> 16) & 255;
+                a += v >> 24;
+            }
+            look.AddRange([(int)count, (int)r, (int)g, (int)b, (int)a]);
+        }
+        var grid = new int[16];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                if ((color[y * width + x] >> 24) != 0)
+                {
+                    grid[Math.Min(3, y * 4 / height) * 4 + Math.Min(3, x * 4 / width)]++;
+                }
             }
         }
-        return (what, true, $"{actual.Count} of {count} frames");
+        look.AddRange(grid);
+        return look.ToArray();
+    }
+
+    // Within 1% (or a few pixels' worth) everywhere: a pixel moved by a rounded last bit, not a missing burst, a wrong
+    // colour or something in the wrong place. Null when close enough, else what is off.
+    private static string? Mismatch(int[] expected, int[] actual)
+    {
+        string[] names = ["colour pixels", "colour red", "colour green", "colour blue", "colour alpha",
+            "light pixels", "light red", "light green", "light blue", "light alpha"];
+        for (var i = 0; i < Math.Min(expected.Length, actual.Length); i++)
+        {
+            var isCount = i == 0 || i == 5 || i >= 10;
+            var slack = Math.Max(isCount ? 6 : 6 * 255, 0.01 * Math.Max(Math.Abs(expected[i]), Math.Abs(actual[i])));
+            if (Math.Abs(expected[i] - actual[i]) > slack)
+            {
+                var name = i < names.Length ? names[i] : $"grid cell {i - 10}";
+                return $"{name}: pixelfx {expected[i]}, ours {actual[i]}";
+            }
+        }
+        return null;
     }
 
     // 32-bit FNV-1a over a buffer's bytes, as the reference tool hashes them.

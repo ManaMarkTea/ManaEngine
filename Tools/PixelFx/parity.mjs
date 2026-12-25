@@ -1,6 +1,9 @@
 // Writes what pixelfx itself draws, as references for the C# port (ManaPixelFx): for every frame of one run at the
 // effect's fps -- as its sheet renderer plays it, light eased off the edges -- a hash of the colour buffer and of the
-// light buffer. PixelFxParityChecks plays the port the same way and compares, frame by frame.
+// light buffer, and a coarse look at each ("looks": lit pixels, channel totals and a 4 x 4 grid of where they are).
+// PixelFxParityChecks plays the port the same way and compares, frame by frame: the hashes first, then -- as V8 and
+// .NET round sin, cos and exp differently from one platform to the next, and a last bit can move a pixel frames
+// later -- the looks, within a small tolerance.
 //
 //   node Tools/PixelFx/parity.mjs fire/torch fire/campfire      (or a category: fire)
 //
@@ -44,6 +47,29 @@ function fnv(words) {
   return h.toString(16).padStart(8, "0");
 }
 
+// A frame's look, for comparing within a tolerance: for the colour and the light buffer, the pixels with anything in
+// them and each channel's total, then where the colour's pixels are, as counts in a 4 x 4 grid.
+function look(raw, light, w, h) {
+  const out = [];
+  for (const words of [raw, light]) {
+    let count = 0, r = 0, g = 0, b = 0, a = 0;
+    for (let i = 0; i < words.length; i++) {
+      const v = words[i] >>> 0;
+      if (v === 0) continue;
+      count++;
+      r += v & 255; g += (v >>> 8) & 255; b += (v >>> 16) & 255; a += v >>> 24;
+    }
+    out.push(count, r, g, b, a);
+  }
+  const grid = new Array(16).fill(0);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((raw[y * w + x] >>> 24) !== 0) grid[Math.min(3, (y * 4 / h) | 0) * 4 + Math.min(3, (x * 4 / w) | 0)]++;
+    }
+  }
+  return out.concat(grid);
+}
+
 let failed = 0;
 for (const id of resolveIds(ids)) {
   try {
@@ -52,7 +78,8 @@ for (const id of resolveIds(ids)) {
     const out = join(REPO, "ManaTests", "Data", "PixelFx", ...id.split("/")) + ".json";
     mkdirSync(dirname(out), { recursive: true });
     const frames = r.frames.map((f) => `${fnv(f.raw)} ${fnv(f.light)}`);
-    writeFileSync(out, JSON.stringify({ id, fps: r.fps, size: [r.w, r.h], frames }, null, 1) + "\n");
+    const looks = r.frames.map((f) => look(f.raw, f.light, r.w, r.h).join(" "));
+    writeFileSync(out, JSON.stringify({ id, fps: r.fps, size: [r.w, r.h], frames, looks }, null, 1) + "\n");
     console.log(`${id}  ${frames.length} frames  ->  ${relative(REPO, out)}`);
   } catch (e) {
     failed++;
