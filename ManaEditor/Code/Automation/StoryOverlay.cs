@@ -9,8 +9,10 @@ namespace ManaEditor.Code.Automation
     /// <summary>
     /// A story's captions and cards, drawn by the engine over the picture (clean recordings included), sharp above the
     /// retro filter: pictures the story builder drew, each moved, scaled and faded a frame at a time by the
-    /// <c>overlay</c> command. One per context; its tree goes to the WebGPU context's overlay and is dropped (with its
-    /// picture atlas) when cleared, so a long story never fills the atlas.
+    /// <c>overlay</c> command. One per context, with one tree and picture atlas for its life: clearing between shots
+    /// resets the atlas (so a long story never fills it) rather than making a new one -- a new atlas starts its
+    /// generation at 0 again, and the renderer, which re-uploads only when the generation moves, would go on drawing the
+    /// last shot's pictures at the new ones' places.
     /// </summary>
     internal sealed class StoryOverlay
     {
@@ -43,15 +45,15 @@ namespace ManaEditor.Code.Automation
                 // The story's frame, centred in the window: positions are in its own pixels.
                 _frame = new Canvas
                 {
-                    Width = frameSize.X,
-                    Height = frameSize.Y,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
                 _root.ContentLayer.Child = _frame;
-                gpu.OverlaySize = frameSize;
-                gpu.OverlayRoot = _root;
             }
+            _frame.Width = frameSize.X;
+            _frame.Height = frameSize.Y;
+            gpu.OverlaySize = frameSize;
+            gpu.OverlayRoot = _root;
             Remove(name);
             var image = new UiImage { Picture = picture, Width = size.X, Height = size.Y, Opacity = 0 };
             _frame.Children.Add(image);
@@ -82,12 +84,12 @@ namespace ManaEditor.Code.Automation
             }
         }
 
-        /// <summary>Takes everything away, and the tree with it (a fresh atlas next time).</summary>
+        /// <summary>Takes everything away and empties the picture atlas (its generation moves on, so it is re-uploaded).</summary>
         public void Clear()
         {
             _items.Clear();
-            _frame = null;
-            _root = null;
+            _frame?.Children.Clear();
+            _root?.Images.Reset();
             if (Gpu is { } gpu)
             {
                 gpu.OverlayRoot = null;

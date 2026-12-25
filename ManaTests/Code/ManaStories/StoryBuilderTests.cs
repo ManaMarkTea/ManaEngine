@@ -32,6 +32,11 @@ public static class StoryBuilderChecks
         check("keys ease by smoothstep, round halves to even as Python does, and hold their ends", StoryJson.SampleKeys(keys, 0.5) == 0.5 && StoryJson.SampleKeys(keys, 0.25) == 0.1562
             && StoryJson.SampleKeys(keys, 2) == 1);
 
+        var wrapped = StoryEncoder.Wrap("The fountains never clock out.", 26);
+        check("captions wrap balanced, never leaving one word alone on the last line",
+            wrapped.Count == 2 && wrapped.All(line => line.Split(' ').Length > 1), string.Join(" / ", wrapped));
+        check("a caption that fits stays on one line", StoryEncoder.Wrap("Worth it.", 26).Count == 1);
+
         var root = StoryWorkspace.FindEngine(Environment.CurrentDirectory);
         var workspace = new StoryWorkspace(root, root);
 

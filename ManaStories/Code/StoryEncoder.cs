@@ -9,7 +9,28 @@ namespace ManaStories
     /// music, sounds and lines mixed into an H.264 + AAC MP4.</summary>
     public static class StoryEncoder
     {
+        /// <summary>A caption in lines of at most <paramref name="width"/> characters, balanced: as many lines as filling
+        /// them would take, but each as even as it can be, so no word is left alone on the last (an orphan reads as cut
+        /// off).</summary>
         public static List<string> Wrap(string text, int width)
+        {
+            var greedy = Fill(text, width);
+            var balanced = greedy;
+            // The narrowest width that still takes no more lines.
+            for (var narrower = width - 1; narrower > 0; narrower--)
+            {
+                var trial = Fill(text, narrower);
+                if (trial.Count > greedy.Count || trial.Any(line => line.Length > narrower))
+                {
+                    break;
+                }
+                balanced = trial;
+            }
+            return balanced;
+        }
+
+        // Each line filled before the next starts.
+        private static List<string> Fill(string text, int width)
         {
             var lines = new List<string>();
             var line = "";
