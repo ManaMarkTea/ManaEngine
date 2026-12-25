@@ -5,8 +5,8 @@ A story (JSON, the format below) becomes a 1080 x 1920 MP4 for Instagram or TikT
 - **The story builder** is the engine's `ManaStories` project (C#; it was `story.py` until 2026-12-25 and writes the
   same scripts). `ManaEditor --story <story.json>` checks a story, writes the ManaEditor command script, renders it in
   a portrait window (`--window-size 1080x1920`), draws its titles and cards, and has ffmpeg caption, crossfade, mix
-  music and sound, and encode it. No Python. ffmpeg must have `drawtext` (on a Mac `brew install ffmpeg-full`, which
-  it finds by itself; Homebrew's plain ffmpeg lacks it). A game's reel command (Brindle Bay's `--reel`) calls it in
+  music and sound, and encode it. No Python. Captions and cards are pictures it draws itself, so any ffmpeg will do
+  (`brew install ffmpeg`). A game's reel command (Brindle Bay's `--reel`) calls it in
   process after resolving its characters.
 - `generate.py "<idea>"` (Python, still) asks Claude for a story, checks it, films a small preview and shows Claude
   three frames of each shot to fix framing, scale and blocking, and saves it in `Content/Stories/`. Needs an Anthropic

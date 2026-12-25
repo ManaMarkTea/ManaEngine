@@ -98,6 +98,8 @@ namespace ManaStories
             };
             var shots = Objects(story.Get("shots")).ToList();
             string? currentLevel = null;
+            // A shot's sky (or night) holds until changed; another level should get its own, not the last one's.
+            var skyChanged = false;
             var usesExposure = story.Has("exposure") || shots.Any(s => s.Has("exposure"));
             var usesStageLight = shots.Any(s => s.Has("stageLight") || Truthy(s.Get("night")));
             for (var index = 0; index < shots.Count; index++)
@@ -107,6 +109,12 @@ namespace ManaStories
                 var level = Str(shot.Get("level"));
                 if (level != currentLevel)
                 {
+                    if (skyChanged)
+                    {
+                        // Day is the engine's default; a level with a sky of its own sets it as it opens.
+                        commands.Add(new JsonObject { ["type"] = "sky", ["name"] = "Day" });
+                        skyChanged = false;
+                    }
                     commands.Add(new JsonObject { ["type"] = "remove", ["name"] = "*" });
                     commands.Add(new JsonObject { ["type"] = "open_level", ["path"] = level });
                     commands.Add(new JsonObject { ["type"] = "wait", ["frames"] = (int)Num(story.Get("loadFrames"), 120) });
@@ -172,6 +180,7 @@ namespace ManaStories
                         start["timeOfDay"] = sky.Get("timeOfDay")?.DeepClone();
                     }
                     commands.Add(start);
+                    skyChanged = true;
                 }
                 if (titles.TryGetValue(index, out var title))
                 {
@@ -201,8 +210,10 @@ namespace ManaStories
 
                 // Recording held (visible false) for the clean full-window view to settle, then let go.
                 var frames = Math.Max(1, RoundInt(Num(shot.Get("seconds")) * fps));
-                var relative = Path.GetRelativePath(workspace.Root, folder).Replace('\\', '/');
-                commands.Add(new JsonObject { ["type"] = "record", ["path"] = relative, ["clean"] = true, ["frames"] = fps, ["visible"] = false });
+                // Absolute: the app filming may run from another folder than the story's root (a game repo's app
+                // moves to its own).
+                var takeFolder = Path.GetFullPath(folder).Replace('\\', '/');
+                commands.Add(new JsonObject { ["type"] = "record", ["path"] = takeFolder, ["clean"] = true, ["frames"] = fps, ["visible"] = false });
                 commands.Add(new JsonObject { ["type"] = "wait", ["frames"] = 4 });
                 commands.Add(new JsonObject { ["type"] = "record", ["clean"] = true });
                 if (sky != null && sky.Has("toTimeOfDay"))

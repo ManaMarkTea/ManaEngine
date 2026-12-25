@@ -249,6 +249,17 @@ namespace ManaStories
             }
         }
 
+        /// <summary>Each pixel's coverage, 0..1, row by row.</summary>
+        public float[] AlphaChannel()
+        {
+            var alpha = new float[Width * Height];
+            for (var i = 0; i < alpha.Length; i++)
+            {
+                alpha[i] = _pixels[i * 4 + 3];
+            }
+            return alpha;
+        }
+
         public void Save(string path)
         {
             var bytes = new byte[_pixels.Length];

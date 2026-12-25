@@ -9,11 +9,6 @@ namespace ManaStories
     /// music, sounds and lines mixed into an H.264 + AAC MP4.</summary>
     public static class StoryEncoder
     {
-        private static string Escape(string text)
-        {
-            return text.Replace("\\", "\\\\").Replace("'", "\u2019").Replace(":", "\\:").Replace(",", "\\,").Replace("%", "\\%");
-        }
-
         private static List<string> Wrap(string text, int width)
         {
             var lines = new List<string>();
@@ -37,36 +32,11 @@ namespace ManaStories
             return lines;
         }
 
-        // drawtext's own escaping: a Windows drive colon must be escaped.
-        private static string FfmpegFont(string path) => Path.GetFullPath(path).Replace('\\', '/').Replace(":", "\\:");
-
-        /// <summary>Meme-style captions: one big word at a time as it is said, popping in larger and settling.</summary>
-        private static List<string> WordCaptions(JsonObject shot, string font, int textSize, double seconds)
-        {
-            var words = StoryAudio.SpokenWords(shot);
-            var filters = new List<string>();
-            for (var number = 0; number < words.Count; number++)
-            {
-                var (start, end, text) = words[number];
-                var stop = end + 0.25;
-                if (number + 1 < words.Count && words[number + 1].Start - end < 0.4)
-                {
-                    stop = Math.Min(stop, words[number + 1].Start);
-                }
-                stop = Math.Min(Math.Max(stop, start + 0.12), seconds);
-                var size = $"{textSize}*(1+0.3*max(0\\,1-(t-{F(start, 3)})/0.1))";
-                filters.Add(
-                    $"drawtext=fontfile='{font}':text='{Escape(text.ToUpperInvariant())}':fontsize='{size}':fontcolor=white:"
-                    + $"x=(w-text_w)/2:y=h*0.68-text_h/2:borderw={Math.Max(4, textSize / 9)}:bordercolor=black:"
-                    + $"shadowcolor=black@0.5:shadowx=4:shadowy=6:enable='between(t\\,{F(start, 3)}\\,{F(stop, 3)})'");
-            }
-            return filters;
-        }
 
         private static double EncodeShot(JsonObject story, int index, JsonObject shot, string folder, string clip, string ffmpeg, int width, int height, StoryWorkspace workspace)
         {
             var fps = (int)Num(story.Get("fps"), 30);
-            var font = FfmpegFont(workspace.InEngine(Str(story.Get("font")) ?? StoryScript.DefaultFont));
+            var fontPath = workspace.InEngine(Str(story.Get("font")) ?? StoryScript.DefaultFont);
             var captionSize = (int)Num(story.Get("captionSize"), RoundInt(width * 0.062));
             var count = 0;
             if (Directory.Exists(folder))
@@ -78,17 +48,16 @@ namespace ManaStories
                 throw new InvalidOperationException($"Shot {index + 1} has no frames in {folder}: render first.");
             }
             var seconds = (double)count / fps;
-            var fade = $"min(1\\,max(0\\,(t-0.25)/0.35))*min(1\\,max(0\\,({F(seconds, 3)}-0.2-t)/0.35))";
-            var filters = new List<string> { $"scale={width}:{height}:flags=neighbor", "setsar=1" };
-            var texts = new List<(string Text, int Size, string Y)>();
+            // (text, size, the top of its box in output pixels as an ffmpeg expression of H)
+            var texts = new List<(string Text, int Size, string Top)>();
             if (index == 0 && Truthy(story.Get("subtitle")) && !Truthy(shot.Get("title")))
             {
-                texts.Add((story.Get("subtitle")!.ToString(), (int)(captionSize * 0.7), "h*0.12"));
+                texts.Add((story.Get("subtitle")!.ToString(), (int)(captionSize * 0.7), "H*0.12"));
             }
             if (Truthy(shot.Get("caption")))
             {
                 var lines = Wrap(shot.Get("caption")!.ToString(), (int)Num(story.Get("captionWidth"), 26));
-                var top = $"h*0.74-{F(lines.Count * captionSize * 0.6, 0)}";
+                var top = $"H*0.74-{F(lines.Count * captionSize * 0.6, 0)}";
                 for (var number = 0; number < lines.Count; number++)
                 {
                     texts.Add((lines[number], captionSize, $"{top}+{number * (int)(captionSize * 1.2)}"));
@@ -99,29 +68,61 @@ namespace ManaStories
             {
                 captions = Str(shot.Get("captions"));
             }
-            if (captions == "words")
-            {
-                filters.AddRange(WordCaptions(shot, font, (int)(captionSize * 1.6), seconds));
-            }
-            foreach (var (text, textSize, y) in texts)
-            {
-                filters.Add(
-                    $"drawtext=fontfile='{font}':text='{Escape(text)}':fontsize={textSize}:fontcolor=white:alpha='{fade}':"
-                    + $"x=(w-text_w)/2:y={y}:box=1:boxcolor=black@0.45:boxborderw={Math.Max(8, textSize / 5)}:"
-                    + "shadowcolor=black@0.6:shadowx=3:shadowy=3");
-            }
-            var graph = new List<string> { "[0:v]" + string.Join(",", filters) + "[base]" };
+
+            // Every overlay is a looped picture input; captions and cards are drawn here, not by drawtext.
+            var graph = new List<string> { $"[0:v]scale={width}:{height}:flags=neighbor,setsar=1[base]" };
             var inputs = new List<string>();
             var label = "base";
+            var input = 0;
+            var pictures = Path.Combine(Path.GetDirectoryName(folder)!, "cards");
+            Directory.CreateDirectory(pictures);
+            string AddPicture(string picture)
+            {
+                inputs.AddRange(["-loop", "1", "-framerate", fps.ToString(CultureInfo.InvariantCulture), "-t", F(seconds, 3), "-i", picture]);
+                input++;
+                return input.ToString(CultureInfo.InvariantCulture);
+            }
+            if (captions == "words")
+            {
+                var words = StoryAudio.SpokenWords(shot);
+                var wordSize = (int)(captionSize * 1.6);
+                for (var number = 0; number < words.Count; number++)
+                {
+                    var (start, end, text) = words[number];
+                    var stop = end + 0.25;
+                    if (number + 1 < words.Count && words[number + 1].Start - end < 0.4)
+                    {
+                        stop = Math.Min(stop, words[number + 1].Start);
+                    }
+                    stop = Math.Min(Math.Max(stop, start + 0.12), seconds);
+                    var picture = Path.Combine(pictures, $"{index + 1:00}-w{number + 1}.png");
+                    StoryCaptions.RenderWord(text.ToUpperInvariant(), fontPath, wordSize, picture);
+                    var n = AddPicture(picture);
+                    // Drawn at Pop times its size: it pops in there and settles to 1 over a tenth of a second.
+                    var grow = $"(1+{F(StoryCaptions.Pop - 1)}*max(0\\,1-(t-{F(start, 3)})/0.1))/{F(StoryCaptions.Pop)}";
+                    graph.Add($"[{n}:v]format=rgba,scale=w='trunc(iw*{grow}/2)*2':h=-2:eval=frame[w{n}]");
+                    graph.Add($"[{label}][w{n}]overlay=x='(W-w)/2':y='H*0.68-h/2':enable='between(t\\,{F(start, 3)}\\,{F(stop, 3)})'[o{n}]");
+                    label = $"o{n}";
+                }
+            }
+            foreach (var (text, textSize, top) in texts)
+            {
+                var picture = Path.Combine(pictures, $"{index + 1:00}-t{input + 1}.png");
+                StoryCaptions.RenderLine(text, fontPath, textSize, picture);
+                var n = AddPicture(picture);
+                var pad = Math.Max(8, textSize / 5);
+                graph.Add($"[{n}:v]format=rgba,fade=t=in:st=0.25:d=0.35:alpha=1,fade=t=out:st={F(Math.Max(0.25, seconds - 0.55), 3)}:d=0.35:alpha=1[t{n}]");
+                graph.Add($"[{label}][t{n}]overlay=x='(W-w)/2':y='{top}-{pad}'[o{n}]");
+                label = $"o{n}";
+            }
             var cards = Objects(shot.Get("cards")).ToList();
             for (var number = 0; number < cards.Count; number++)
             {
-                var picture = Path.Combine(Path.GetDirectoryName(folder)!, "cards", $"{index + 1:00}-{number + 1}.png");
-                Directory.CreateDirectory(Path.GetDirectoryName(picture)!);
+                var picture = Path.Combine(pictures, $"{index + 1:00}-{number + 1}.png");
                 StoryCards.Render(cards[number], width, picture, workspace);
-                inputs.AddRange(["-loop", "1", "-framerate", fps.ToString(CultureInfo.InvariantCulture), "-t", F(seconds, 3), "-i", picture]);
-                graph.AddRange(StoryCards.Overlay(cards[number], number + 1, label, $"k{number + 1}", seconds, width, height));
-                label = $"k{number + 1}";
+                var n = AddPicture(picture);
+                graph.AddRange(StoryCards.Overlay(cards[number], input, label, $"k{n}", seconds, width, height));
+                label = $"k{n}";
             }
             graph.Add($"[{label}]format=yuv420p[out]");
             var args = new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-framerate", fps.ToString(CultureInfo.InvariantCulture), "-i", Path.Combine(folder, "%05d.jpg") };
@@ -281,20 +282,13 @@ namespace ManaStories
             }
         }
 
-        /// <summary>ffmpeg from FFMPEG, Homebrew's ffmpeg-full (its plain ffmpeg has no drawtext, which captions need)
-        /// or the PATH; null when there is none.</summary>
+        /// <summary>ffmpeg from FFMPEG or the PATH (Homebrew's folders too); null when there is none. Any build will do:
+        /// captions and cards are pictures drawn here, so drawtext is not needed.</summary>
         public static string? FindFfmpeg()
         {
             if (Environment.GetEnvironmentVariable("FFMPEG") is { Length: > 0 } configured)
             {
                 return configured;
-            }
-            foreach (var full in new[] { "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg", "/usr/local/opt/ffmpeg-full/bin/ffmpeg" })
-            {
-                if (File.Exists(full))
-                {
-                    return full;
-                }
             }
             var name = "ffmpeg";
             if (OperatingSystem.IsWindows())

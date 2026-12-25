@@ -217,8 +217,8 @@ Patterns that work:
   the viewport, whose rectangle depends on the layout (open the PNG once and read it off).
 - **Story videos** (portrait MP4s for Instagram/TikTok): a story is `Content/Stories/*.json` (shots with sets, an action
   timeline, titles, captions, cards, music, sounds); `ManaEditor --story <absolute path>` (`ManaStories`) checks, films
-  (`--window-size 1080x1920`, xvfb and lavapipe on a headless server) and encodes it -- no Python; ffmpeg needs
-  `drawtext` (`brew install ffmpeg-full` on a Mac). `Tools/Stories/generate.py "<idea>"` still has Claude write one
+  (`--window-size 1080x1920`, xvfb and lavapipe on a headless server) and encodes it -- no Python; any ffmpeg will do (captions and
+  cards are drawn by the builder). `Tools/Stories/generate.py "<idea>"` still has Claude write one
   against `catalog.py`'s list of what exists. `Tools/Stories/README.md`.
   `Content/Levels/Stages/Empty Stage.manalevel` is the bare floor sets are built on.
 - Scripts worth keeping -- tours, highlight reels, demos -- live in `Content/Scripts/` (`Highlights/Showcase Levels.json`,
