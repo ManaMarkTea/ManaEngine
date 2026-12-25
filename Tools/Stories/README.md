@@ -75,13 +75,26 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
   2.7 m tall as authored, so scale 0.65 makes a 1.75 m person.
 - **Actions**: `walk` (`position`, `seconds` -- about 1.4 m a second by default; `clip` other than walk, e.g. `sprint`),
   `face` (`target`, `seconds` to turn), `animate` (`clip`, `loop` -- true by default, `speed`), `place` (as in `set`),
-  `remove`, `move` (below). Walks, turns and moves run alongside whatever comes next.
+  `remove`, `move`, `pose`, `attach`/`detach`, `show`/`hide` (below). Walks, turns and moves run alongside whatever
+  comes next.
+- **Poses** are named in [poses.json](poses.json) (`sit`, `sit_back`, `lie_side`, `cheer`, `hug`, `shrug`, `point`,
+  `hold`, `toast`, `facepalm`, `think`, `sad`, `look_left`...; a story's own `"poses"` add more). A set item starts in
+  one (`"pose": "sit"`); `{"type": "pose", "name": "Mark", "pose": "cheer", "at": 2, "seconds": 0.2}` blends to another
+  over `seconds`. A list layers them, later ones winning per part: `["sit_back", "hold", "look_right"]`. Parts a rig
+  lacks are skipped, so a dog takes `look_up` or `head_tilt` and ignores the arms.
+- **Attach** carries a prop on another actor's part: `{"type": "attach", "name": "Wine", "to": "Mark", "part":
+  "Right Hand", "position": [0, 0, 0.12], "upright": true}` (`position` in the part's frame, `rotation` degrees;
+  `upright` keeps it level as a hand keeps a glass), or `"attach": {...}` on a set item. `detach` leaves it where it is.
+- **Show / hide** turn something's meshes on or off, with an optional `effect`: `poof`, `sparkle`, `pop` or any pixelfx
+  id (`effectScale`, 1 about a prop's size; `effectOffset` metres). A set item can start `"hidden": true` -- a swap is a
+  hide and a show at the same moment: `{"type": "hide", "name": "Beer", "at": 1.1, "effect": "poof"}`.
 - **Move** keys the actor itself (part `""`) and any named part of it over `seconds`: `x`/`y`/`z` metres and
   `pitch`/`yaw`/`roll` degrees added to where it stood, `[seconds, value]` pairs easing between points; it holds the
   last pose afterwards. Rigged characters have `Left Arm`/`Right Arm` pivots at the shoulder and `Left Leg`/`Right Leg`
   at the hip (pitch -90 raises an arm forward). Rolling out of bed:
   `{"type": "move", "name": "Mark", "at": 1, "seconds": 1.2, "parts": {"": {"y": [[0, 0.5], [1.2, 0]], "roll": [[0, 90], [1.2, 0]]}}}`.
-  Don't walk an actor while moving it whole.
+  An actor's poses and moves fold into one track: poses set the base and moves add on top, so a hop (`y`) works in
+  any pose and two moves on one part add up. Don't walk an actor while moving it whole.
 - **Titles** are drawn in the scene in front of the camera (so the retro filter pixelates them, like an old game's title):
   `position` is the centre on screen, -1..1 across and up; `scale` the height as a share of the screen.
 - **Captions** are clean subtitles over the finished picture, lower third, fading in and out.

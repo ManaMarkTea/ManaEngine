@@ -39,7 +39,9 @@ RETRO_LOOKS = ("Default", "VHS", "Console", "CRT")
 ACTIONS = ("walk", "animate", "face", "remove", "place", "talk", "move", "pose", "attach", "detach", "show", "hide")
 MOVE_CHANNELS = ("x", "y", "z", "pitch", "yaw", "roll")
 # Effect names a show or hide may play; anything with a "/" is taken as a pixelfx id as it is.
-EFFECTS = {"poof": "explosions/smoke-bomb", "sparkle": "impacts/hit-spark", "pop": "impacts/crit-hit"}
+EFFECTS = {"poof": "impacts/blunt-hit", "sparkle": "impacts/hit-spark", "pop": "impacts/crit-hit"}
+# Effects are drawn 20 pixels to the metre, a few metres across; effectScale 1 is about a prop's size.
+EFFECT_SCALE = 0.1
 POSES_FILE = Path(__file__).resolve().parent / "poses.json"
 MAX_SHOT_SECONDS = 20.0
 MAX_STORY_SECONDS = 90.0
@@ -422,8 +424,7 @@ def action_command(action, fps, ffmpeg="ffmpeg"):
     elif kind in ("show", "hide"):
         if action.get("effect"):
             command["effect"] = effect_id(action["effect"])
-            if "effectScale" in action:
-                command["scale"] = action["effectScale"]
+            command["scale"] = EFFECT_SCALE * float(action.get("effectScale", 1))
             if "effectOffset" in action:
                 command["position"] = action["effectOffset"]
     elif kind == "animate":
