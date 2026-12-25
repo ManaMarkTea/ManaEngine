@@ -78,6 +78,9 @@ namespace ManaEditor.Code.UI
         public EditorSnapSettings Snap { get; } = new();
         /// <summary>The measuring tool (M): distances, radii and paths, snapped to the scene.</summary>
         public ManaEditor.Code.Measure.MeasureTool Measure { get; } = new();
+
+        /// <summary>The Story Timeline panel's live preview of a story or a shot.</summary>
+        public ManaEditor.Code.Stories.StoryPreview Stories { get; } = new();
         public bool HasHoverVoxel { get; private set; }
         public Vector3 HoverVoxelPosition { get; private set; }
         public Vector3 HoverVoxelNormal { get; private set; }

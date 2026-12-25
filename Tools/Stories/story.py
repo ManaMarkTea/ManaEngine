@@ -1031,6 +1031,21 @@ def audio_inputs(story, starts, total):
     return inputs, parts
 
 
+def audio_cues(story):
+    """What the editor's live preview plays: the music, and each shot's lines and sounds by seconds into that shot."""
+    cues = {"shots": []}
+    music = story.get("music")
+    if music:
+        if isinstance(music, str):
+            music = {"path": music}
+        cues["music"] = {"path": str(media_path(music["path"]).resolve()), "volume": float(music.get("volume", 0.6))}
+    for shot in story["shots"]:
+        lines = [a for a in shot.get("actions", []) if a["type"] == "talk" and a.get("path")]
+        cues["shots"].append([{"at": float(sound.get("at", 0)), "path": str(media_path(sound["path"]).resolve()),
+                               "volume": float(sound.get("volume", 1.0))} for sound in [*shot_sounds(story, shot), *lines]])
+    return cues
+
+
 def encode(story, frames_dir, out_path, ffmpeg):
     size = story["size"]
     fps = int(story["fps"])
@@ -1135,6 +1150,7 @@ def make(story, *, draft=False, preview=False, out=None, script_only=False, enco
         titles = render_titles(story, frames_dir / "titles")
         commands = build_script(story, frames_dir, titles, ffmpeg or os.environ.get("FFMPEG") or "ffmpeg")
         script_path.write_text(json.dumps(commands, indent=1), encoding="utf-8")
+        (frames_dir / "audio.json").write_text(json.dumps(audio_cues(story), indent=1), encoding="utf-8")
         print(f"Script: {script_path.relative_to(ROOT)}")
         if script_only:
             return None
@@ -1177,12 +1193,31 @@ def only_shots(story, wanted):
     if any(not 1 <= n <= len(shots) for n in numbers):
         sys.exit(f"--shot: the story has shots 1 to {len(shots)}.")
     cut = dict(story)
-    cut["shots"] = [shots[n - 1] for n in numbers]
+    cut["shots"] = [carried_set(shots, n - 1) for n in numbers]
     suffix = " shot " + "+".join(str(n) for n in numbers)
     cut["title"] = story["title"] + suffix
     if story.get("situation"):
         cut["situation"] = story["situation"] + suffix
     return cut
+
+
+def carried_set(shots, index):
+    """A shot that builds on the ones before it (same level, no "clear") with their set added, so it stands alone."""
+    shot = dict(shots[index])
+    names = {item.get("name") or item.get("characterId") for item in shot.get("set", [])}
+    carried = []
+    back = index
+    while back > 0 and not shots[back].get("clear") and shots[back - 1]["level"] == shot["level"]:
+        back -= 1
+        for item in shots[back].get("set", []):
+            name = item.get("name") or item.get("characterId")
+            if name not in names:
+                names.add(name)
+                carried.append(item)
+    if carried:
+        shot["set"] = carried + list(shot.get("set", []))
+        shot["clear"] = True
+    return shot
 
 
 def main():

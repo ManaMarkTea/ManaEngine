@@ -37,6 +37,14 @@ internal static class EditorPanelRegistry
             }
             return CharactersManaView.Build(context.Theme, context.World);
         }),
+        new(StoryTimelineManaView.PanelId, "Story Timeline", "Assets", 5, false, context =>
+        {
+            if (context.World == null || context.Editor == null)
+            {
+                return null;
+            }
+            return StoryTimelineManaView.Build(context.Theme, context.World, context.Editor.Stories);
+        }),
         new("blurtest", "Blur Test", "Debugging", 4, false,
             context => BackdropTestManaView.Build(context.Theme).Scrollable().Configure(viewer => viewer.Padding = new Thickness(0.0f, 4.0f, 0.0f, 4.0f))),
         new("outliner", "Outliner", "Editor", 1, true,

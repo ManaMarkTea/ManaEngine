@@ -36,6 +36,8 @@ namespace Mana.Code.Automation
         private readonly Action<string>? _dumpEnvironment;
 
         private int _index;
+        private readonly System.Diagnostics.Stopwatch _paceClock = System.Diagnostics.Stopwatch.StartNew();
+        private double _paceAhead;
         private int _waitFramesRemaining;
         private Task? _pendingScreenshot;
 
@@ -72,6 +74,22 @@ namespace Mana.Code.Automation
 
         public ManaContext Context { get; }
 
+        /// <summary>When set, the script steps at most once per this many real seconds: a script written for a
+        /// 30 fps recording plays at its own speed in a live preview on a faster display.</summary>
+        public double? PaceSeconds { get; set; }
+
+        /// <summary>Every command has run and no glide is under way.</summary>
+        public bool IsFinished => _index >= _commands.Count && _glides.Count == 0 && _waitFramesRemaining == 0;
+
+        /// <summary>Runs one command at once, outside the script (a preview's clean-up).</summary>
+        public void Run(ManaCommand command)
+        {
+            if (_handlers.TryGetValue(command.Type, out var handler))
+            {
+                handler(command, this);
+            }
+        }
+
         /// <summary>Adds (or replaces) a command by its <c>type</c> name.</summary>
         public ManaCommandRunner Register(string type, ManaCommandHandler handler)
         {
@@ -91,6 +109,17 @@ namespace Mana.Code.Automation
 
         public void Tick()
         {
+            if (PaceSeconds is { } pace)
+            {
+                _paceAhead += _paceClock.Elapsed.TotalSeconds;
+                _paceClock.Restart();
+                if (_paceAhead < pace)
+                {
+                    return;
+                }
+                // Steps one at a time; a long hitch drops the backlog rather than racing to catch up.
+                _paceAhead = Math.Min(_paceAhead - pace, pace);
+            }
             CaptureRecordedFrame();
             if (_recordFolder == null && _recordTasks.Count > 0)
             {

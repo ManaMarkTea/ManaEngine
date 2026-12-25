@@ -973,65 +973,185 @@ namespace Mana.Code.GameModes
                     return;
                 }
 
-                _commandRunner = new ManaCommandRunner(
-                    CommandFilePath,
-                    Context,
-                    _webGpuContext == null ? null : _webGpuContext.CaptureFrameAsync,
-                    _webGpuContext == null ? null : _webGpuContext.DumpEnvironmentFaces);
-                VoxelCommands.Register(
-                    _commandRunner,
-                    OpenLevel,
-                    on =>
-                    {
-                        if (on != IsMatchRunning)
-                        {
-                            TogglePlay();
-                        }
-                    },
-                    DropSelectedToFloor);
-                StoryCommands.Register(_commandRunner);
-                // Steps out of (or back into) the running match, as F8 does.
-                _commandRunner.Register("eject", _ => ToggleEject());
-                // File > Save View As Preview, for the open level.
-                _commandRunner.Register("save_preview", _ => SavePreview());
-                _commandRunner.Register("measure", command => MeasureInput.RunMeasureCommand(command.Name, command.Position));
-                // With a path, saves the open level there as Save As does; without one, drops the Save As box down.
-                _commandRunner.Register("save_as", command =>
-                {
-                    if (string.IsNullOrWhiteSpace(command.Path))
-                    {
-                        _viewModel.Levels.RequestSaveAs();
-                        return;
-                    }
-                    SaveLevelAs(Path.GetFullPath(command.Path));
-                    ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"Command file: saved as {_viewModel.Levels.CurrentPath} ({_viewModel.Levels.LevelName})");
-                });
-                _commandRunner.Register("terrain", command => TerrainInput.RunTerrainCommand(command.Name, command.Position, command.Target, command.Count));
-                _commandRunner.Register("gizmo_mode", command =>
-                    _viewModel.TransformGizmoMode = Enum.Parse<SceneTransformGizmoMode>(command.Name ?? nameof(SceneTransformGizmoMode.Translate), true));
-                // The View menu's wireframe and vertex-normal overlays: name "normals" for the second.
-                _commandRunner.Register("wireframe", command =>
-                {
-                    if (command.Name == "normals")
-                    {
-                        _viewModel.ShowVertexNormals = command.Visible ?? !_viewModel.ShowVertexNormals;
-                    }
-                    else
-                    {
-                        _viewModel.ShowWireframe = command.Visible ?? !_viewModel.ShowWireframe;
-                    }
-                });
-                _commandRunner.Register("scale_box", command => RunScaleBoxCommand(command.Name, command.Position));
-                _commandRunner.Register("viewport_menu", command => ViewportMenu.RunViewportMenuCommand(command.Name, command.Position));
-#if !MANA_BROWSER
-                _commandRunner.Register("live_scan", command => LiveScanCommands.Run(Context, _viewModel, command.Name, command.Path));
-#endif
+                _commandRunner = CreateCommandRunner(CommandFilePath);
             }
 
             if (!_openingLevel)
             {
                 _commandRunner.Tick();
             }
+        }
+
+        /// <summary>A runner for a script with every command the editor has: the --command-file one and the
+        /// Story Timeline's previews.</summary>
+        private ManaCommandRunner CreateCommandRunner(string path)
+        {
+            var runner = new ManaCommandRunner(
+                path,
+                Context,
+                _webGpuContext == null ? null : _webGpuContext.CaptureFrameAsync,
+                _webGpuContext == null ? null : _webGpuContext.DumpEnvironmentFaces);
+            VoxelCommands.Register(
+                runner,
+                OpenLevel,
+                on =>
+                {
+                    if (on != IsMatchRunning)
+                    {
+                        TogglePlay();
+                    }
+                },
+                DropSelectedToFloor);
+            StoryCommands.Register(runner);
+            // Steps out of (or back into) the running match, as F8 does.
+            runner.Register("eject", _ => ToggleEject());
+            // File > Save View As Preview, for the open level.
+            runner.Register("save_preview", _ => SavePreview());
+            runner.Register("measure", command => MeasureInput.RunMeasureCommand(command.Name, command.Position));
+            // With a path, saves the open level there as Save As does; without one, drops the Save As box down.
+            runner.Register("save_as", command =>
+            {
+                if (string.IsNullOrWhiteSpace(command.Path))
+                {
+                    _viewModel.Levels.RequestSaveAs();
+                    return;
+                }
+                SaveLevelAs(Path.GetFullPath(command.Path));
+                ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"Command file: saved as {_viewModel.Levels.CurrentPath} ({_viewModel.Levels.LevelName})");
+            });
+            runner.Register("terrain", command => TerrainInput.RunTerrainCommand(command.Name, command.Position, command.Target, command.Count));
+            runner.Register("gizmo_mode", command =>
+                _viewModel.TransformGizmoMode = Enum.Parse<SceneTransformGizmoMode>(command.Name ?? nameof(SceneTransformGizmoMode.Translate), true));
+            // The View menu's wireframe and vertex-normal overlays: name "normals" for the second.
+            runner.Register("wireframe", command =>
+            {
+                if (command.Name == "normals")
+                {
+                    _viewModel.ShowVertexNormals = command.Visible ?? !_viewModel.ShowVertexNormals;
+                }
+                else
+                {
+                    _viewModel.ShowWireframe = command.Visible ?? !_viewModel.ShowWireframe;
+                }
+            });
+            // The Story Timeline's buttons: a story's path plays it (count = one shot); name "stop" or "clear".
+            runner.Register("story_preview", command =>
+            {
+                if (command.Name == "stop")
+                {
+                    _viewModel.Stories.Stop();
+                    return;
+                }
+                if (command.Name == "clear")
+                {
+                    _viewModel.Stories.ClearStage();
+                    return;
+                }
+                int? shot = null;
+                if (command.Count > 0)
+                {
+                    shot = command.Count;
+                }
+                _viewModel.Stories.Request(ManaEditor.Code.Stories.StoryTimeline.Load(ManaCommandRunner.RequirePath(command)), shot);
+            });
+            runner.Register("scale_box", command => RunScaleBoxCommand(command.Name, command.Position));
+            runner.Register("viewport_menu", command => ViewportMenu.RunViewportMenuCommand(command.Name, command.Position));
+#if !MANA_BROWSER
+            runner.Register("live_scan", command => LiveScanCommands.Run(Context, _viewModel, command.Name, command.Path));
+#endif
+            return runner;
+        }
+
+        private ManaCommandRunner? _storyRunner;
+        // The last preview's runner, kept to clear its stage.
+        private ManaCommandRunner? _storyStage;
+
+        /// <summary>Runs the Story Timeline's preview: the render script paced to its frame rate, its recording
+        /// commands turned into shot marks for the timeline's playhead and sounds.</summary>
+        private void TickStoryPreview()
+        {
+            var stories = _viewModel.Stories;
+            if (stories.TakeClearRequest() && _storyRunner == null && _storyStage != null)
+            {
+                _storyStage.Run(new ManaCommand { Type = "remove", Name = "*" });
+                _storyStage.Run(new ManaCommand { Type = "title", Name = "Story Title", Visible = false });
+            }
+            if (_storyRunner == null)
+            {
+                if (stories.TakeScript() is not { } script)
+                {
+                    return;
+                }
+                var unsaved = Context.World.Scenes.FirstOrDefault(scene => scene.LevelPath != null && SceneHasChanges(scene));
+                if (unsaved != null)
+                {
+                    stories.Refuse($"Save {unsaved.Name} first: the preview opens the story's own level.");
+                    return;
+                }
+                if (IsPlaying)
+                {
+                    stories.Refuse("Stop play first.");
+                    return;
+                }
+                var runner = CreateCommandRunner(script.ScriptPath);
+                // Staging runs flat out; only a shot being filmed is held to its frame rate.
+                runner.Register("record", command =>
+                {
+                    if (command.Path != null)
+                    {
+                        stories.ShotHeld(command.Path);
+                    }
+                    else if (command.Visible != false)
+                    {
+                        runner.PaceSeconds = 1.0 / Math.Max(1, script.Fps);
+                        stories.ShotStarted();
+                    }
+                });
+                runner.Register("stop_record", _ =>
+                {
+                    runner.PaceSeconds = null;
+                    stories.ShotEnded();
+                });
+                runner.Register("screenshot", _ => { });
+                runner.Register("quit", _ => { });
+                _storyRunner = runner;
+                _storyStage = runner;
+                stories.Begin(script, Context.Audio);
+            }
+
+            if (stories.StopRequested || _storyRunner.IsFinished)
+            {
+                EndStoryPreview(stories.StopRequested);
+                return;
+            }
+            if (!_openingLevel)
+            {
+                try
+                {
+                    _storyRunner.Tick();
+                }
+                catch (Exception exception)
+                {
+                    EndStoryPreview(true);
+                    stories.Refuse($"The preview stopped: {exception.Message}");
+                    return;
+                }
+            }
+            stories.Update();
+        }
+
+        private void EndStoryPreview(bool stopped)
+        {
+            // Back to editing: helpers, the grid floor, the set's own light and a plain picture; props stay until cleared.
+            if (_storyRunner != null)
+            {
+                _storyRunner.Run(new ManaCommand { Type = "gizmos", Visible = true });
+                _storyRunner.Run(new ManaCommand { Type = "floor", Visible = true });
+                _storyRunner.Run(new ManaCommand { Type = "stage_light", Value = 1.0f });
+                _storyRunner.Run(new ManaCommand { Type = "retro", Visible = false });
+            }
+            _storyRunner = null;
+            _viewModel.Stories.End(stopped);
         }
 
         // A Scale box handle of the selection dragged to a world point, then where that left the node.
