@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ManaRelay", "ManaRelay\Mana
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ManaNetGenerator", "ManaNetGenerator\ManaNetGenerator.csproj", "{38AD8B52-51AE-4C60-9FD3-53DB051337FC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ManaVoices", "ManaVoices\ManaVoices.csproj", "{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -207,6 +209,18 @@ Global
 		{38AD8B52-51AE-4C60-9FD3-53DB051337FC}.Release|x64.Build.0 = Release|Any CPU
 		{38AD8B52-51AE-4C60-9FD3-53DB051337FC}.Release|x86.ActiveCfg = Release|Any CPU
 		{38AD8B52-51AE-4C60-9FD3-53DB051337FC}.Release|x86.Build.0 = Release|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Debug|x64.Build.0 = Debug|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Debug|x86.Build.0 = Debug|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Release|x64.ActiveCfg = Release|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Release|x64.Build.0 = Release|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Release|x86.ActiveCfg = Release|Any CPU
+		{5FF9442D-81EE-4B9D-B5A1-59C16F89D952}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

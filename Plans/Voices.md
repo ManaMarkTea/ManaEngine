@@ -62,12 +62,24 @@ passage covers nearly every English sound:
   One model file for every platform. Kokoro (82M) fits a tab; Chatterbox's 0.5B T3 is a big download for the
   browser's 2 GB heap, so the browser starts with Kokoro.
 
-## 3. Chatterbox in C#
+## 3. Chatterbox in C# (done, 2026-12-25)
 
-- Four networks: voice encoder, S3 tokenizer, T3 (a 0.5B Llama) and S3Gen (flow matching + HiFi-GAN). Export each to
-  ONNX (check the community exports first) and port the sampling loop (`tts.py`'s `generate`) to C#.
-- Several days; worth it once local voices are the normal way to voice a story. Keep `voices.py`'s requests format so
-  stories and Reels do not change.
+- `ManaVoices` (desktop only; referenced by ManaEditor): onnx-community/chatterbox-ONNX (MIT) through
+  `Microsoft.ML.OnnxRuntime` (MIT) -- speech encoder (voice from a sample, cached per file), embed tokens, the 0.5B
+  Llama with a key/value cache (repetition penalty 1.2, temperature 0.8, min-p 0.05, a seed), conditional decoder to
+  24 kHz. `ChatterboxTokenizer` is tokenizer.json's BPE plus Chatterbox's punctuation clean-up; `ManaWave` reads,
+  resamples and writes WAVs (an INFO comment marks them synthetic: the ONNX export has no Perth watermark).
+- `ManaEditor --speak requests.json results.json [--voice-model language_model_q4]` takes voices.py's requests and
+  writes its results (`ManaVoiceLines`: lead-in, gap, trim, -20 dBFS), downloading the model (~3.3 GB) into the
+  Voices home's `onnx/chatterbox/` on first use. Brindle Bay's `--local-voices` calls it in process
+  (`MANA_VOICES_PYTHON=1` goes back to voices.py).
+- This PC's CPU, fp32: models load in ~45 s, a line takes ~2x its length. q4 is a sixth the size but slurred "Mia".
+- No classifier-free guidance (the export leaves it out) and word times are estimated from the voiced stretch, not
+  heard: `--reel --words` (voices.py's Whisper) still aligns them properly.
+
+Open:
+- [ ] DirectML/CoreML execution providers for the Llama loop; cache the optimized graphs to cut the load.
+- [ ] A Characters panel audition button, and runtime lines in a game.
 
 ## 4. Rename ManaRenderer to ManaEngine (after this)
 

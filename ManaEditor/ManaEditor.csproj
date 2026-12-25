@@ -82,6 +82,7 @@
     <!-- Live scans from the phone (ScanStream, colouring, the textured export): desktop only, where there is a
          network to listen on; the browser build leaves the LiveScan code out (MANA_BROWSER). -->
     <ProjectReference Include="..\ManaLidar.Core\ManaLidar.Core.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
+    <ProjectReference Include="..\ManaVoices\ManaVoices.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
     <!-- Games live in their own repo, which references this project and registers them (ManaGames/). -->
     <InternalsVisibleTo Include="ManaGames" />
     <InternalsVisibleTo Include="ManaTests" />
