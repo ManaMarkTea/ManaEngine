@@ -17,7 +17,7 @@ A story (JSON, the format below) becomes a 1080 x 1920 MP4 for Instagram or TikT
 dotnet run --project ManaEditor -- --story "$PWD/Content/Stories/<Title>.json" --draft    # half size, ~4x quicker: check it
 dotnet run --project ManaEditor -- --story "$PWD/Content/Stories/<Title>.json"            # -> Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4
 dotnet run --project ManaEditor -- --story <story> --check                                 # only the checker
-dotnet run --project ManaEditor -- --story <story> --encode-only --takes <folder>          # re-caption / re-mix frames already rendered
+dotnet run --project ManaEditor -- --story <story> --encode-only --takes <folder>          # re-mix and re-encode frames already rendered
 dotnet run --project ManaEditor -- --story <story> --shot 3 --draft                        # just shot 3 (or 2,4), to look at it quickly
 ```
 
@@ -124,7 +124,8 @@ the video. The `story_preview` script command does the same (`path`, `count` a s
 - **Camera**: `zoom` changes the field of view at `at` over `seconds` (`amount` 2 is twice as close, or a `fov` in
   degrees; add one with `amount` 1 to come back out), `shake` jolts it and dies away, `handheld` sways it slowly. They
   layer on the shot's `from`-`to` glide.
-- **Cards** are laid over the finished picture, sharp (the retro filter never touches them): `banner` (a phone
+- **Cards** are drawn by the engine over the picture as it films (the `overlay` command; the builder draws each
+  card as a picture), sharp -- the retro filter never touches them -- and they show in the Story Timeline preview: `banner` (a phone
   notification sliding down: `app`, `icon` letter, `color`, `title`, `text`, `when`), `bubble` (a text message popping
   in: `text`, `side` right for ours or left with `from`), `label` (a bold sticker: `text`, `color`, `ink`, `size`).
   `y` places them (a share of the height down); each plays its own sound (`notify`, `message`, `pop`; `"sound": false`).
@@ -139,7 +140,8 @@ the video. The `story_preview` script command does the same (`path`, `count` a s
   share; glow of 1 and more -- screens, stars -- stays lit), so the placed lights carry the shot.
 - **Titles** are drawn in the scene in front of the camera (so the retro filter pixelates them, like an old game's title):
   `position` is the centre on screen, -1..1 across and up; `scale` the height as a share of the screen.
-- **Captions** are clean subtitles over the finished picture, lower third, fading in and out.
+- **Captions** are clean subtitles over the picture, lower third, fading in and out -- drawn by the engine while it
+  films, like cards, so they are in the frames (re-captioning means filming again).
 - **Word captions** (`"captions": "words"` on the story or a shot): one big word at a time as it is said, popping in.
   Times come from each talk's `dialogue.transcript[].words` (voices.py `speak` writes them; `align` adds them to an
   older recording), else each segment's span is shared out by letters.

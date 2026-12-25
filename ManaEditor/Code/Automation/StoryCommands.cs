@@ -215,6 +215,52 @@ namespace ManaEditor.Code.Automation
                 }, Math.Max(1, track.Length - 1), false);
             });
 
+            // A caption or card over the picture (StoryOverlay): path a picture, position its [width, height], size the
+            // story's frame, motion.overlay one [centre x, centre y, scale, opacity] a frame (frame pixels). Name "*"
+            // with visible false clears them all.
+            runner.Register("overlay", command =>
+            {
+                var overlay = StoryOverlay.For(context);
+                if (command.Visible == false)
+                {
+                    if (command.Name == "*")
+                    {
+                        overlay.Clear();
+                    }
+                    else
+                    {
+                        overlay.Remove(RequireName(command, "overlay"));
+                    }
+                    return;
+                }
+                var name = RequireName(command, "overlay");
+                var picture = ManaCommandRunner.RequirePath(command);
+                if (command.Position is not { Length: >= 2 } size || command.Size is not { Length: >= 2 } frame)
+                {
+                    throw new InvalidDataException("overlay: needs position [width, height] and size [frame width, frame height].");
+                }
+                if (command.Motion is not { } motion || !motion.TryGetValue("overlay", out var track) || track.Length == 0)
+                {
+                    throw new InvalidDataException("overlay: needs motion.overlay, one [x, y, scale, opacity] a frame.");
+                }
+                overlay.Show(name, picture, new System.Numerics.Vector2(size[0], size[1]), new System.Numerics.Vector2(frame[0], frame[1]));
+                var step = 0;
+                void Apply()
+                {
+                    var key = track[Math.Min(step, track.Length - 1)];
+                    overlay.Place(name, key[0], key[1], Channel(key, 2), Channel(key, 3));
+                }
+                Apply();
+                if (track.Length > 1)
+                {
+                    runner.AddLinearGlide(_ =>
+                    {
+                        step++;
+                        Apply();
+                    }, track.Length - 1, false);
+                }
+            });
+
             // A point light on the stage: a lamp's glow, a phone screen lighting a face (attach it to the phone).
             runner.Register("light", command =>
             {
@@ -496,6 +542,16 @@ namespace ManaEditor.Code.Automation
 
         // Despawn ends scripts, frees colliders and sounds, and detaches -- right for a model as for a prefab.
         private static void Remove(ManaSceneNode node) => ManaPrefabs.Despawn(node);
+
+        // A key's channel, 1 when the row leaves it out.
+        private static float Channel(float[] key, int index)
+        {
+            if (key.Length > index)
+            {
+                return key[index];
+            }
+            return 1f;
+        }
 
         private static string RequireName(ManaCommand command, string type)
         {

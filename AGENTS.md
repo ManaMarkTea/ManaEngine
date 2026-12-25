@@ -189,6 +189,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `title` | `name`, `path` (PNG), `position` (screen x, y in -1..1), `scale` (share of screen height), `visible` | Stories: a picture held in the scene just in front of the camera, so the retro filter pixelates it |
 | `talk` / `move` / `attach` / `detach` / `show` / `hide` | `name`, `poses` / `motion` / `parent`, `part`, `position`, `rotation`, `upright` / `effect`, `scale`, `position` | Stories: a face pose a frame; per-part offsets a frame; carry a prop on a part; switch meshes and lights on or off with a pixelfx puff |
 | `story_preview` | `path` (a story), `count` (one shot), `name` (`stop`, `clear`) | Stories: the Story Timeline panel's preview -- compiles the story's script and plays it live in the viewport with its sounds |
+| `overlay` | `name`, `path` (a picture), `position` ([width, height]), `size` (the story's frame), `motion.overlay` ([centre x, centre y, scale, opacity] a frame, frame pixels); `name: "*"` with `visible: false` clears | Stories: a caption or card drawn over everything, clean recordings included, sharp above the retro filter (`StoryOverlay`, the WebGPU context's `OverlayRoot`) |
 | `camera_track` / `light` / `stage_light` / `floor` | `motion.camera` ([x, y, z, tx, ty, tz, fov] a frame) / `name`, `position`, `color`, `value` (intensity), `radius`, `shadows` / `value` / `visible` | Stories: a per-frame camera path (shakes, zooms); a point light on the stage; the set's ambient, fill and soft glow (under 1) as a share of the level's own; the editor grid floor on or off |
 | `select_flight` | `name` (callsign or ICAO address; none clears), optional `path` (recorded OpenSky snapshot) | Picks a flight in a planet's traffic as the viewport's flight search does. A snapshot replays from the current frame and replaces the live feed |
 | `quit` | | Closes the editor (always end with it, or the runner times out) |
@@ -217,8 +218,8 @@ Patterns that work:
   the viewport, whose rectangle depends on the layout (open the PNG once and read it off).
 - **Story videos** (portrait MP4s for Instagram/TikTok): a story is `Content/Stories/*.json` (shots with sets, an action
   timeline, titles, captions, cards, music, sounds); `ManaEditor --story <absolute path>` (`ManaStories`) checks, films
-  (`--window-size 1080x1920`, xvfb and lavapipe on a headless server) and encodes it -- no Python; any ffmpeg will do (captions and
-  cards are drawn by the builder). `Tools/Stories/generate.py "<idea>"` still has Claude write one
+  (`--window-size 1080x1920`, xvfb and lavapipe on a headless server) and encodes it -- no Python; any ffmpeg will do (the engine draws
+  captions and cards over the picture as it films: the `overlay` command). `Tools/Stories/generate.py "<idea>"` still has Claude write one
   against `catalog.py`'s list of what exists. `Tools/Stories/README.md`.
   `Content/Levels/Stages/Empty Stage.manalevel` is the bare floor sets are built on.
 - Scripts worth keeping -- tours, highlight reels, demos -- live in `Content/Scripts/` (`Highlights/Showcase Levels.json`,

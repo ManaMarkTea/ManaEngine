@@ -78,12 +78,23 @@ namespace ManaGraphics.Code.Graphics
         public bool IsEnvironmentInitializationPending => _environment?.IsInitializationPending ?? true;
         private ManaWebGpuUiCompositor? _ui;
         private ManaWebGpuUiSurfaces? _uiSurfaces;
+        private ManaWebGpuUiCompositor? _overlayUi;
 
         /// <summary>
         /// The ManaUI tree to draw over the scene, or null. The app records its draw list; this only submits it, so a UI
         /// bug cannot stall the GPU timeline.
         /// </summary>
         public ManaUI.UiRoot? UiRoot { get; set; }
+
+        /// <summary>
+        /// A second tree drawn over everything, clean captures included: a story's captions and cards, sharp above the
+        /// retro filter. Laid out here at <see cref="OverlaySize"/> (the story's frame, in its own pixels) and scaled to
+        /// fit the window; drawn by a compositor of its own, as two trees cannot share one's buffers in a frame.
+        /// </summary>
+        public ManaUI.UiRoot? OverlayRoot { get; set; }
+
+        /// <summary>The frame <see cref="OverlayRoot"/> is laid out in, in its own pixels.</summary>
+        public Vector2 OverlaySize { get; set; } = new(1080, 1920);
 
         /// <summary>
         /// Skips refreshing and drawing the scene this frame (clear, tone map and UI still run). The app sets it while
@@ -154,6 +165,7 @@ namespace ManaGraphics.Code.Graphics
             };
             ManaConsole.WriteDiagnostic($"WebGPU block-compressed textures: {native.SupportsBlockCompression}; point-light shadows: {native.SupportsPointShadows}.");
             _ui = new ManaWebGpuUiCompositor(_gpu);
+            _overlayUi = new ManaWebGpuUiCompositor(_gpu);
             _meshTextures = new ManaWebGpuMeshTextureCache(_gpu, _ui);
             _environment = new ManaWebGpuEnvironment(_gpu, EnvironmentLoading);
             _meshes = new ManaWebGpuSceneMeshes(_gpu, _meshTextures, _environment);
@@ -1080,6 +1092,22 @@ namespace ManaGraphics.Code.Graphics
                     }
                 }
 
+                if (OverlayRoot is { } overlay && size.X > 0 && size.Y > 0)
+                {
+                    using (ManaFrameProfiler.Measure("GPU: Draw story overlay"))
+                    {
+                        // The story's frame fitted to the window: it fills a capture of the same shape.
+                        var fit = MathF.Min(size.X / OverlaySize.X, size.Y / OverlaySize.Y);
+                        overlay.SetScale(fit);
+                        overlay.UpdateLayout(new Vector2(size.X, size.Y) / fit);
+                        overlay.Render();
+                        if (!_overlayUi!.Draw(toneMapPass, overlay, size))
+                        {
+                            OverlayRoot = null;
+                        }
+                    }
+                }
+
                 _api.RenderPassEncoderEnd(toneMapPass);
                 copies = _frameCapture?.Encode(encoder, surfaceTexture, size, _environment?.Map);
 
@@ -1164,8 +1192,10 @@ namespace ManaGraphics.Code.Graphics
             _meshes?.DrainDeferred(force: true);
 
             UiRoot = null;
+            OverlayRoot = null;
             _uiSurfaces?.Dispose();
             _ui?.Dispose();
+            _overlayUi?.Dispose();
 
 #if !MANA_BROWSER
             StopXr("The app is closing.");

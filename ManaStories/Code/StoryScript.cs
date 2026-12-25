@@ -247,7 +247,8 @@ namespace ManaStories
 
                 // wait pauses on its own frame, then skips the requested number of additional frames.
                 var elapsed = 0;
-                foreach (var action in StoryMotion.Compile(shot, story, fps, workspace, ffmpeg).OrderBy(StoryChecker.ActionTime))
+                var overlays = StoryOverlays.ForShot(story, shot, index, Path.Combine(framesDir, "overlays"), workspace);
+                foreach (var action in StoryMotion.Compile(shot, story, fps, workspace, ffmpeg).Concat(overlays).OrderBy(StoryChecker.ActionTime))
                 {
                     var at = Math.Min(frames, Math.Max(0, RoundInt(Num(action.Get("at")) * fps)));
                     if (at > elapsed)
@@ -262,6 +263,7 @@ namespace ManaStories
                     commands.Add(new JsonObject { ["type"] = "wait", ["frames"] = frames - elapsed - 1 });
                 }
                 commands.Add(new JsonObject { ["type"] = "stop_record" });
+                commands.Add(new JsonObject { ["type"] = "overlay", ["name"] = "*", ["visible"] = false });
                 commands.Add(CleanHold());
                 commands.Add(new JsonObject { ["type"] = "wait", ["frames"] = 3 });
                 if (usesStageLight)

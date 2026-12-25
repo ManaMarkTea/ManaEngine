@@ -14,7 +14,7 @@ namespace ManaStories
 
         /// <summary>One spoken word at <paramref name="size"/> pixels times <see cref="Pop"/>: outline size/9 (at least
         /// 4), shadow 4 by 6 at half black, as drawtext's borderw and shadowx/y had it.</summary>
-        public static void RenderWord(string text, string fontPath, int size, string path)
+        public static (int Width, int Height) RenderWord(string text, string fontPath, int size, string path)
         {
             var scale = Pop;
             var border = (int)Math.Round(Math.Max(4, size / 9) * scale);
@@ -28,11 +28,12 @@ namespace ManaStories
             Composite(picture, mask.Width, outline, 0, 0, (0, 0, 0), 1f);
             Composite(picture, mask.Width, mask, 0, 0, (1, 1, 1), 1f);
             Save(picture, mask.Width, mask.Height, path);
+            return (mask.Width, mask.Height);
         }
 
         /// <summary>A subtitle line: white text on a box of black at 45% padded size/5 (at least 8), shadow 3 by 3 at
         /// 60% black, as drawtext's box and shadow had it.</summary>
-        public static void RenderLine(string text, string fontPath, int size, string path)
+        public static (int Width, int Height) RenderLine(string text, string fontPath, int size, string path)
         {
             var pad = Math.Max(8, size / 5);
             using var font = new StoryFont(fontPath, size);
@@ -45,6 +46,7 @@ namespace ManaStories
             Composite(picture, mask.Width, mask, 3, 3, (0, 0, 0), 0.6f);
             Composite(picture, mask.Width, mask, 0, 0, (1, 1, 1), 1f);
             Save(picture, mask.Width, mask.Height, path);
+            return (mask.Width, mask.Height);
         }
 
         // A coverage mask over a straight-alpha picture, moved by (dx, dy).

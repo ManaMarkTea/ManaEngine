@@ -221,6 +221,13 @@ namespace ManaStories
             {
                 return PlaceCommand(action);
             }
+            if (kind == "overlay")
+            {
+                // Made whole by StoryOverlays; the engine takes it as it is, less its time.
+                var overlay = Clone(action);
+                overlay.Remove("at");
+                return overlay;
+            }
             var command = new JsonObject { ["type"] = kind, ["name"] = action.Get("name")?.DeepClone() };
             if (kind == "talk" && action.Has("poses"))
             {
