@@ -64,6 +64,11 @@ namespace Mana
                     return;
                 }
 
+                if (ManaStories.StoryCommand.TryRun(args))
+                {
+                    return;
+                }
+
                 if (launchOptions.PrecacheThumbnails)
                 {
                     ManaEditor.Code.Assets.MeshThumbnailCache.PrecacheLibrary(Console.WriteLine);

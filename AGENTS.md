@@ -18,6 +18,7 @@ C# .NET 11 renderer / game engine using Silk.NET for windows, input, audio and O
 | `ManaEditor.iOS` | The game natively on iPhone/iPad: `VoxelPlayGameMode` on wgpu-native's Metal backend (`Tools/Mobile/build-wgpu-ios.sh` makes wgpu-native's iOS release into a framework), a platform window and touch controls through `IManaWebGpuNativeHost`, and `Game/` in the bundle (`Tools/Mobile/game_assets.py`). Deploy with `-App ManaEditor.iOS`; `Documents/commands.json` on the phone runs as `--command-file` (`@@DOCUMENTS@@` for paths). Build settings are `ManaIosHost.props`, which the ManaGames repo's `ManaGames.iOS` (the games on the phone: `Tools/deploy-phone.ps1` there) imports with `game_assets.py --games`. Touch controls are a lettered gamepad (A/B/X/Y, RT/LT; X is a mode's `TouchAction`) in a bar under the picture, on the phone and the web alike |
 | `ManaEditor.Android` | The game natively on Android phones: `VoxelPlayGameMode` on wgpu-native's Vulkan backend (its official arm64 release, fetched and checked by `Tools/Mobile/fetch_wgpu_android.py`) in a SurfaceView, Choreographer frames, the same lettered pad as an Android view, a software mixer into AudioTrack. Game files ship as apk assets (`game_assets.py`) unpacked into the app's files folder once per new apk. Builds on Windows with the `android` workload and Android Studio's SDK and JDK: `Tools/Mobile/deploy-android.ps1` (`-Project` for the ManaGames repo's `ManaGames.Android`, `-Commands` a script for the next launch, `@@DOCUMENTS@@` = `/sdcard/Android/data/<app>/files`, where logs and screenshots land; `adb logcat -s Mana`). Settings in `ManaAndroidHost.props`; engine projects are not restored per Android runtime (`GlobalPropertiesToRemove`). Android remakes its surface whenever the app returns to the front: the host bumps `ManaWebGpuNativeHost.SurfaceGeneration` and the renderer moves onto the new one |
 | `ManaVoices` | Voice lines in a character's voice from a short sample: Chatterbox (MIT) through ONNX Runtime, desktop only; `ManaEditor --speak requests.json results.json` (Plans/Voices.md) |
+| `ManaStories` | The story builder: checks a story, writes the command script ManaEditor films it from (poses, idle life, mouth from each line's loudness, camera tracks), draws its titles and cards, and has ffmpeg caption, mix and encode it; `ManaEditor --story <story.json>`, the Story Timeline preview and a game's reel command use it (Tools/Stories/README.md). The C# port of `story.py`, script for script: Python's random numbers included (`StoryRandom`) |
 | `ManaLidar` / `ManaLidar.Core` | iPhone LiDAR room scanner (`net11.0-ios`, built on the Mac; `ManaLidar/README.md`) and its Apple-free half -- ARKit mesh (or fused ARCore depth) plus keyframe photos to a simplified, textured, unlit GLB that Mana opens |
 
 **Runnable entry point:** `ManaEditor`
@@ -214,10 +215,11 @@ Patterns that work:
   they keep moving along their path.
 - **A picture of play:** `play`, `wait` ~120 frames, `screenshot`. Editor screenshots include the panels: crop to
   the viewport, whose rectangle depends on the layout (open the PNG once and read it off).
-- **Story videos** (portrait MP4s for Instagram/TikTok): `Tools/Stories/` -- `generate.py "<idea>"` has Claude write a
-  story (`Content/Stories/*.json`: shots with sets, an action timeline, titles, captions, music, sounds) against
-  `catalog.py`'s list of what exists, checks it, films a small preview and lets Claude fix what it sees; `story.py`
-  renders it (`--window-size 1080x1920`, xvfb and lavapipe on a headless server) and encodes it. `Tools/Stories/README.md`.
+- **Story videos** (portrait MP4s for Instagram/TikTok): a story is `Content/Stories/*.json` (shots with sets, an action
+  timeline, titles, captions, cards, music, sounds); `ManaEditor --story <absolute path>` (`ManaStories`) checks, films
+  (`--window-size 1080x1920`, xvfb and lavapipe on a headless server) and encodes it -- no Python; ffmpeg needs
+  `drawtext` (`brew install ffmpeg-full` on a Mac). `Tools/Stories/generate.py "<idea>"` still has Claude write one
+  against `catalog.py`'s list of what exists. `Tools/Stories/README.md`.
   `Content/Levels/Stages/Empty Stage.manalevel` is the bare floor sets are built on.
 - Scripts worth keeping -- tours, highlight reels, demos -- live in `Content/Scripts/` (`Highlights/Showcase Levels.json`,
   `Highlights/Sample Course Tour.json` shoot DevPhotos with `@@PHOTO@@`); one-off scripts and every output belong in

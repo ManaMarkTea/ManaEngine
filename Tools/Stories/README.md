@@ -1,29 +1,33 @@
 # Stories: portrait videos from an idea
 
-Three tools turn an idea into a 1080 x 1920 MP4 for Instagram or TikTok stories, filmed by ManaEngine through the retro
-filter:
+A story (JSON, the format below) becomes a 1080 x 1920 MP4 for Instagram or TikTok stories, filmed by ManaEngine:
 
-- `generate.py "<idea>"` asks Claude for a story (JSON, the format below), checks it against what the engine has and
-  sends any problems back to be fixed, then films a small preview (270 x 480, about a minute) and shows Claude three
-  frames of each shot to fix framing, scale and blocking (`--reviews N`, 1 by default, 0 to skip), and saves it in
-  `Content/Stories/`. Needs an Anthropic API key; a story costs roughly a few tens of cents.
-- `story.py <story.json>` checks a story, writes the ManaEditor command script, renders it in a portrait window
-  (`--window-size 1080x1920`), and captions, crossfades, mixes music and sound, and encodes it with ffmpeg.
-- `catalog.py` prints what a story can use: levels, every placeable model with its size, characters and their
-  animation clips, prefabs, music, sounds and fonts. It is what Claude reads; read it yourself to write one by hand.
+- **The story builder** is the engine's `ManaStories` project (C#; it was `story.py` until 2026-12-25 and writes the
+  same scripts). `ManaEditor --story <story.json>` checks a story, writes the ManaEditor command script, renders it in
+  a portrait window (`--window-size 1080x1920`), draws its titles and cards, and has ffmpeg caption, crossfade, mix
+  music and sound, and encode it. No Python. ffmpeg must have `drawtext` (on a Mac `brew install ffmpeg-full`, which
+  it finds by itself; Homebrew's plain ffmpeg lacks it). A game's reel command (Brindle Bay's `--reel`) calls it in
+  process after resolving its characters.
+- `generate.py "<idea>"` (Python, still) asks Claude for a story, checks it, films a small preview and shows Claude
+  three frames of each shot to fix framing, scale and blocking, and saves it in `Content/Stories/`. Needs an Anthropic
+  API key. It and `catalog.py` (what a story can use: levels, models with sizes, clips, prefabs, music, sounds, fonts)
+  still import `story.py`, which is kept for them only.
 
 ```bash
-python Tools/Stories/generate.py "Sam Altman took my RAM. Getting it back took a heist." --draft
-python Tools/Stories/story.py "Content/Stories/<Title>.json" --draft     # half size, ~4x quicker: check it
-python Tools/Stories/story.py "Content/Stories/<Title>.json"             # -> Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4
-python Tools/Stories/story.py <story> --check                            # only the checker
-python Tools/Stories/story.py <story> --encode-only                      # re-caption / re-mix frames already rendered
-python Tools/Stories/story.py <story> --shot 3 --draft                   # just shot 3 (or 2,4), to look at it quickly
+dotnet run --project ManaEditor -- --story "$PWD/Content/Stories/<Title>.json" --draft    # half size, ~4x quicker: check it
+dotnet run --project ManaEditor -- --story "$PWD/Content/Stories/<Title>.json"            # -> Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4
+dotnet run --project ManaEditor -- --story <story> --check                                 # only the checker
+dotnet run --project ManaEditor -- --story <story> --encode-only --takes <folder>          # re-caption / re-mix frames already rendered
+dotnet run --project ManaEditor -- --story <story> --shot 3 --draft                        # just shot 3 (or 2,4), to look at it quickly
 ```
+
+Give the story as an absolute path (the app moves to its project folder on start). `--script-only` stops after the
+script, `--out` names the MP4, `--takes` the folder for frames and clips, `--host` the app that films (a game repo's,
+for its prefabs), `--root` the checkout paths are named from.
 
 **In the editor:** Panels > Assets > Story Timeline lists every story in every content folder's `Stories/` and draws
 each shot as lanes -- lines (with what is said), actions, camera zooms and shakes, cards, sounds -- at the second
-they happen. Preview shot (or Preview story) compiles the same script a render runs (`story.py --script-only`, plus
+they happen. Preview shot (or Preview story) compiles the same script a render runs (the story builder's `--script-only`, plus
 `audio.json`: each shot's lines and sounds, and the music) and plays it live in the viewport with sound, a playhead
 crossing the shot as it films; Stop ends it, Clear stage takes the props away. It opens the story's level, so save
 the open level first (it refuses otherwise). A shot that builds on the shots before it (same level, no `clear`)
@@ -140,7 +144,7 @@ the video. The `story_preview` script command does the same (`path`, `count` a s
   Times come from each talk's `dialogue.transcript[].words` (voices.py `speak` writes them; `align` adds them to an
   older recording), else each segment's span is shared out by letters.
 
-The checker (`story.py --check`) reports, in sentences, every level, asset, clip, sound (or sound name) or music file
+The checker (`--story <file> --check`) reports, in sentences, every level, asset, clip, sound (or sound name) or music file
 that does not exist, a card, zoom or shake it cannot read, an action naming something not on stage, and shots that are too long (20 s each, 90 s in all).
 
 ## Talking characters

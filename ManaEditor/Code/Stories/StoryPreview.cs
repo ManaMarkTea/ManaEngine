@@ -8,7 +8,7 @@ using ManaEditor.Code.Assets;
 
 namespace ManaEditor.Code.Stories
 {
-    /// <summary>A command script made from a story by <c>story.py --script-only</c>, ready for the editor to run.</summary>
+    /// <summary>A command script made from a story by the story compiler (ManaStories), ready for the editor to run.</summary>
     /// <param name="Shots">The story's shot numbers, in the order the script films them.</param>
     public sealed record StoryPreviewScript(string StoryPath, string ScriptPath, int Fps, IReadOnlyList<int> Shots, JsonObject? Audio);
 
@@ -290,52 +290,20 @@ namespace ManaEditor.Code.Stories
         private static StoryPreviewScript Compile(StoryTimeline timeline, int? shot, string contentRoot)
         {
             var root = Environment.CurrentDirectory;
-            var compiler = System.IO.Path.Combine(ManaProjectFolder.Resolve("Tools"), "Stories", "story.py");
-            if (!File.Exists(compiler))
-            {
-                throw new FileNotFoundException($"No story compiler at {compiler}.");
-            }
             var slug = System.Text.RegularExpressions.Regex.Replace(System.IO.Path.GetFileNameWithoutExtension(timeline.Path), @"[^\w-]+", "_");
             var takes = System.IO.Path.Combine(root, "Artifacts", "Automation", "StoryPreview", slug);
             Directory.CreateDirectory(takes);
             var story = JsonNode.Parse(File.ReadAllText(timeline.Path))!.AsObject();
             Resolve(story, timeline.Path, contentRoot, root);
-            var source = System.IO.Path.Combine(takes, "Story.json");
-            File.WriteAllText(source, story.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(System.IO.Path.Combine(takes, "Story.json"), story.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
-            var python = "python3";
-            if (OperatingSystem.IsWindows())
-            {
-                python = "python";
-            }
-            var start = new ProcessStartInfo(python)
-            {
-                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
-                WorkingDirectory = root,
-            };
-            start.ArgumentList.Add(compiler);
-            start.ArgumentList.Add(source);
-            start.ArgumentList.Add("--script-only");
+            var workspace = new ManaStories.StoryWorkspace(root, ManaStories.StoryWorkspace.FindEngine(root));
+            ManaStories.StoryChecker.Normalize(story, System.IO.Path.GetFileNameWithoutExtension(timeline.Path));
             if (shot != null)
             {
-                start.ArgumentList.Add("--shot");
-                start.ArgumentList.Add(shot.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                story = ManaStories.StoryMaker.OnlyShots(story, shot.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
-            start.Environment["MANA_STORY_ROOT"] = root;
-            start.Environment["MANA_STORY_TAKES"] = takes;
-            using var process = Process.Start(start) ?? throw new IOException("Could not start the story compiler (is Python installed?).");
-            var output = process.StandardOutput.ReadToEndAsync();
-            var errors = process.StandardError.ReadToEndAsync();
-            process.WaitForExit();
-            if (process.ExitCode != 0)
-            {
-                var message = (errors.Result + output.Result).Trim();
-                if (message.Length > 400)
-                {
-                    message = message[^400..];
-                }
-                throw new InvalidDataException($"The story compiler failed: {message}");
-            }
+            ManaStories.StoryMaker.Make(story, workspace, new ManaStories.StoryMakeOptions { ScriptOnly = true, Takes = takes }, _ => { });
 
             var script = System.IO.Path.Combine(takes, "script.json");
             JsonObject? audio = null;

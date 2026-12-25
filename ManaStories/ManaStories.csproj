@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Story reels in the engine: checks a story, writes the command script ManaEditor films it from, draws its titles
+       and cards, and has ffmpeg caption, mix and encode the takes. Desktop only, like ManaVoices. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- StbTrueTypeSharp is a pointer-based port. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ManaCore\ManaCore.csproj" />
+  </ItemGroup>
+
+</Project>
