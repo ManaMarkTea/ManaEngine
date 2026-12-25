@@ -120,7 +120,12 @@ namespace Mana.Code.Automation
                 // Steps one at a time; a long hitch drops the backlog rather than racing to catch up.
                 _paceAhead = Math.Min(_paceAhead - pace, pace);
             }
-            CaptureRecordedFrame();
+            if (!CaptureRecordedFrame())
+            {
+                // No frame was drawn for the last capture (a hidden or covered window draws nothing): hold the script
+                // until one is, or the take would run on without its frames.
+                return;
+            }
             if (_recordFolder == null && _recordTasks.Count > 0)
             {
                 // Stopped: hold until the last frames are written (their readback needs this thread's polling).
@@ -684,11 +689,12 @@ namespace Mana.Code.Automation
             return ManaCommandFlow.Next;
         }
 
-        private void CaptureRecordedFrame()
+        /// <summary>Queues this frame of a take; false when it could not be (the last request is still waiting for a frame).</summary>
+        private bool CaptureRecordedFrame()
         {
             if (_recordFolder == null || _recordPaused || _captureFrame == null)
             {
-                return;
+                return true;
             }
 
             _recordTasks.RemoveAll(task => task.IsCompleted);
@@ -707,11 +713,13 @@ namespace Mana.Code.Automation
             var capture = _captureFrame(Path.Combine(_recordFolder, $"{_recordFrame:D5}.jpg"), _recordClean);
             if (capture.IsFaulted)
             {
-                // A screenshot command holds the slot this frame; the sequence must stay gapless, so skip numbering it.
-                return;
+                // The slot is taken: by a screenshot command (the sequence must stay gapless, so this frame is not
+                // numbered and the script goes on), or by our own last frame, never drawn (the script waits for it).
+                return _pendingScreenshot != null;
             }
             _recordTasks.Add(capture);
             _recordFrame++;
+            return true;
         }
 
         // Frames per second since the last profile_reset, then every timed scope by average cost -- what makes

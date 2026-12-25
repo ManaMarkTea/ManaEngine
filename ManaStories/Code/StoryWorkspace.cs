@@ -52,6 +52,22 @@ namespace ManaStories
 
         public string InEngine(string relative) => Path.Combine(Engine, relative);
 
+        /// <summary>A repo path to an asset: the story's root first, then the engine's (Kenney's packs live there).</summary>
+        public string AssetPath(string relative)
+        {
+            var own = InRoot(relative);
+            if (File.Exists(own) || Directory.Exists(own))
+            {
+                return own;
+            }
+            var engine = InEngine(relative);
+            if (File.Exists(engine) || Directory.Exists(engine))
+            {
+                return engine;
+            }
+            return own;
+        }
+
         /// <summary>A sound or music file: the story's root first (a game's own), then the engine's (the shared library).</summary>
         public string MediaPath(string path)
         {
@@ -72,7 +88,7 @@ namespace ManaStories
             if (asset.StartsWith("zip:", StringComparison.Ordinal))
             {
                 var (pack, entry) = SplitZip(asset);
-                var zip = InRoot(Path.Combine("Assets", pack));
+                var zip = AssetPath(Path.Combine("Assets", pack));
                 return File.Exists(zip) && ZipEntries(zip).Contains(entry);
             }
             if (asset.StartsWith('@') && asset.Contains('/'))
@@ -83,7 +99,7 @@ namespace ManaStories
             {
                 return File.Exists(InRoot(Path.Combine("Content", asset)));
             }
-            var full = InRoot(asset);
+            var full = AssetPath(asset);
             return File.Exists(full) || Directory.Exists(full);
         }
 
@@ -127,7 +143,7 @@ namespace ManaStories
                 if (asset.StartsWith("zip:", StringComparison.Ordinal))
                 {
                     var (pack, entry) = SplitZip(asset);
-                    using var archive = ZipFile.OpenRead(InRoot(Path.Combine("Assets", pack)));
+                    using var archive = ZipFile.OpenRead(AssetPath(Path.Combine("Assets", pack)));
                     var found = archive.GetEntry(entry);
                     if (found != null)
                     {
@@ -139,7 +155,7 @@ namespace ManaStories
                 }
                 else if (asset.EndsWith(".glb", StringComparison.Ordinal))
                 {
-                    data = File.ReadAllBytes(InRoot(asset));
+                    data = File.ReadAllBytes(AssetPath(asset));
                 }
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
