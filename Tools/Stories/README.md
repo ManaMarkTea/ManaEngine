@@ -95,7 +95,7 @@ the video. The `story_preview` script command does the same (`path`, `count` a s
   `face` (`target`, `seconds` to turn), `animate` (`clip`, `loop` -- true by default, `speed`), `place` (as in `set`),
   `remove`, `move`, `pose`, `attach`/`detach`, `show`/`hide` (below). Walks, turns and moves run alongside whatever
   comes next.
-- **Poses** are named in [poses.json](poses.json) (`sit`, `sit_back`, `lie_side`, `cheer`, `hug`, `shrug`, `point`,
+- **Poses** are named in [poses.json](poses.json) (`sit`, `sit_back`, `lie_side`, `lie_down` -- fitted to a dog's own build: belly down, front legs out, hind legs folded --, `cheer`, `hug`, `shrug`, `point`,
   `hold`, `toast`, `facepalm`, `think`, `sad`, `look_left`...; a story's own `"poses"` add more). A set item starts in
   one (`"pose": "sit"`); `{"type": "pose", "name": "Mark", "pose": "cheer", "at": 2, "seconds": 0.2}` blends to another
   over `seconds`. A list layers them, later ones winning per part: `["sit_back", "hold", "look_right"]`. Parts a rig

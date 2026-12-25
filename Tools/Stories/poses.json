@@ -1,5 +1,5 @@
 {
-  "about": "Named poses for story actors: part -> channel -> value, added to the part's home pose (metres, degrees). Parts a rig lacks are skipped. Arms pivot at the shoulder (Left/Right Arm), legs at the hip (Left/Right Leg), Head at the neck; \"\" is the actor itself. Reaches (facepalm, think) are worked out for a Brindle Bay person's proportions.",
+  "about": "Named poses for story actors: part -> channel -> value, added to the part's home pose (metres, degrees). Parts a rig lacks are skipped. Arms pivot at the shoulder (Left/Right Arm), legs at the hip (Left/Right Leg), Head at the neck; \"\" is the actor itself. Reaches (facepalm, think) are worked out for a Brindle Bay person's proportions. lie_down is fitted to a dog's own proportions (life.fitted_poses); on anyone else it is lie_side.",
   "poses": {
     "stand": {},
     "sit": {
@@ -11,6 +11,9 @@
       "Left Arm": { "pitch": -20 }, "Right Arm": { "pitch": -20 }
     },
     "lie_side": {
+      "": { "roll": 90 }
+    },
+    "lie_down": {
       "": { "roll": 90 }
     },
     "cheer": {

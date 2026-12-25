@@ -176,14 +176,32 @@ def part_names(asset):
     return frozenset(positions)
 
 
-def combined_pose(poses, pose):
-    """A pose by name, or a list of names layered in order (later ones win per part and channel); None if unknown."""
+@lru_cache(maxsize=None)
+def part_nodes(asset):
+    """A prefab's root node, for poses fitted to its proportions; None when it cannot be read."""
+    if not isinstance(asset, str) or not asset.startswith("@") or "/" not in asset:
+        return None
+    mount, relative = asset[1:].split("/", 1)
+    try:
+        return json.loads((ROOT / "Games" / mount / "Content" / relative).read_text(encoding="utf-8")).get("root")
+    except (OSError, ValueError):
+        return None
+
+
+def combined_pose(poses, pose, fitted=None):
+    """A pose by name, or a list of names layered in order (later ones win per part and channel); None if unknown.
+    `fitted` holds poses worked out for one actor's rig (a dog's lie_down), used ahead of the library's."""
     names = pose if isinstance(pose, list) else [pose]
     merged = {}
     for name in names:
-        if not isinstance(name, str) or name not in poses:
+        source = None
+        if isinstance(name, str) and fitted and name in fitted:
+            source = fitted[name]
+        elif isinstance(name, str) and name in poses:
+            source = poses[name]
+        if source is None:
             return None
-        for part, channels in poses[name].items():
+        for part, channels in source.items():
             merged.setdefault(part, {}).update(channels)
     return merged
 
@@ -577,9 +595,10 @@ def compile_motion(shot, story, fps, ffmpeg="ffmpeg"):
         alive = idle_on and item.get("idle", True) is not False and life.is_character(names)
         def has(part):
             return part == "" or names is None or part in names
-        start = combined_pose(poses, track["start"]) if track["start"] else None
+        fitted = life.fitted_poses(part_nodes(item.get("asset")))
+        start = combined_pose(poses, track["start"], fitted) if track["start"] else None
         steps = [(0.0, 0.0, start)] + sorted(
-            ((float(a.get("at", 0)), float(a.get("seconds", 0.3)), combined_pose(poses, a["pose"])) for a in track["poses"]),
+            ((float(a.get("at", 0)), float(a.get("seconds", 0.3)), combined_pose(poses, a["pose"], fitted)) for a in track["poses"]),
             key=lambda step: step[0])
         spans = life.walks(track["walks"], item.get("position"))
         scale = float(item.get("scale", 1))

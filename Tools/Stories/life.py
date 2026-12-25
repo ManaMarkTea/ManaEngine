@@ -100,6 +100,61 @@ def walks(timeline_walks, start_position):
     return spans
 
 
+def fitted_poses(root):
+    """Poses worked out from a rig's own proportions: a dog's lie_down (belly on the floor, front legs stretched out
+    ahead, hind legs folded along its sides with the feet forward). Empty for anything else."""
+    if not isinstance(root, dict):
+        return {}
+    body = next((child for child in root.get("children", []) if child.get("name") == "Body"), None)
+    if body is None:
+        return {}
+    parts = {child.get("name"): child for child in body.get("children", []) if child.get("kind") == "Shape"}
+    if "Left Front leg" not in parts:
+        return {}
+    scale = body.get("scale", [1, 1, 1])[1]
+
+    def bottom(node):
+        return node["position"][1] - node["size"][1] / 2
+
+    legs = ("leg", "paw", "fringe")
+    torso = [bottom(node) for name, node in parts.items() if not any(name.endswith(piece) for piece in legs)]
+    if not torso:
+        return {}
+    floor = max(0.0, min(torso))
+    # The whole body drops until its lowest fur meets the floor; legs then lie in Body's own units on that floor.
+    pose = {"Body": {"y": round(-floor * scale, 4)}}
+    for side, sign in (("Left", -1), ("Right", 1)):
+        for end in ("Front", "Back"):
+            leg = parts.get(f"{side} {end} leg")
+            paw = parts.get(f"{side} {end} paw")
+            if leg is None:
+                continue
+            x, y, z = leg["position"]
+            width, length, depth = leg["size"]
+            out = 0.0
+            if end == "Back":
+                out = sign * width * 0.35
+            # Turned flat along the floor, pointing forward, its far end out past where it stood.
+            lie_z = z + length * 0.35
+            if end == "Back":
+                lie_z = z + length * 0.15
+            pose[leg["name"]] = {"x": round(out, 4), "y": round(floor + depth / 2 + 0.003 - y, 4),
+                                 "z": round(lie_z - z, 4), "pitch": 90}
+            if paw is not None:
+                px, py, pz = paw["position"]
+                pose[paw["name"]] = {"x": round(out, 4), "y": round(floor + paw["size"][1] / 2 + 0.004 - py, 4),
+                                     "z": round(lie_z + length / 2 + paw["size"][2] * 0.25 - pz, 4)}
+        fringe = parts.get(f"{side} Leg fringe")
+        if fringe is not None:
+            pose[fringe["name"]] = {"x": round(sign * fringe["size"][0] * 0.3, 4),
+                                    "y": round(floor + fringe["size"][1] / 2 - fringe["position"][1], 4)}
+    tail = parts.get("Tail")
+    if tail is not None:
+        # The tail drops to rest along the floor behind.
+        pose["Tail"] = {"y": round(floor + tail["size"][2] - tail["position"][1] + 0.1, 4), "pitch": -40}
+    return {"lie_down": pose}
+
+
 def walk_offsets(names, positions, spans, t, scale=1.0):
     """Additive limb swing for whichever walk is under way at time t: a biped's legs and arms, or a dog's trot."""
     out = {}
