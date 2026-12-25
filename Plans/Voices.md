@@ -78,7 +78,14 @@ passage covers nearly every English sound:
   heard: `--reel --words` (voices.py's Whisper) still aligns them properly.
 
 Open:
-- [ ] DirectML/CoreML execution providers for the Llama loop; cache the optimized graphs to cut the load.
+- [ ] DirectML execution provider on the PC for the Llama loop.
+- [x] CoreML tried and dropped (2026-12-25, M5 Pro, macOS 27). ORT 1.23.2's CoreML provider fails on macOS 27 with
+      a bare error 20; 1.32 loads three graphs but splits them into hundreds of partitions and copes badly with the
+      growing key/value cache: the Llama ran at 11-13 tokens/s on the GPU and 21 on the Neural Engine against 55 on CPU,
+      and the conditional decoder (the slow stage, ~4 s a line) either fails to compile or gains nothing. Moving to
+      ORT 1.32 alone cut the CPU load from 14 s to 2.5 s and a line from ~7 s to ~5.8 s. MLX (mlx-audio,
+      chatterbox-fp16) ran ~2x real time, 3x our ONNX, but is Python, or a port of the whole model onto mlx-c: not
+      worth it for now.
 - [ ] A Characters panel audition button, and runtime lines in a game.
 
 ## 4. Rename ManaRenderer to ManaEngine (after this)

@@ -47,10 +47,12 @@ namespace ManaVoices
         private readonly InferenceSession _decoder;
         private readonly ChatterboxTokenizer _tokenizer;
         private readonly Dictionary<string, ChatterboxConditionals> _voices = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Action<string>? _log;
 
         public ChatterboxVoice(ManaVoiceModel model, Action<string>? log = null)
         {
             var clock = Stopwatch.StartNew();
+            _log = log;
             var options = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL };
             // Each graph takes seconds to optimize; side by side they load in the time of the slowest.
             var encoder = Task.Run(() => new InferenceSession(model.File("onnx/speech_encoder.onnx"), options));
@@ -101,7 +103,9 @@ namespace ManaVoices
         public float[] Speak(string text, ChatterboxConditionals voice, ChatterboxOptions? options = null)
         {
             options ??= new ChatterboxOptions();
+            var clock = Stopwatch.StartNew();
             var tokens = Generate(ChatterboxTokenizer.Normalize(text), voice, options);
+            var generating = clock.Elapsed.TotalSeconds;
             var speech = new long[voice.PromptTokens.Length + tokens.Count];
             voice.PromptTokens.CopyTo(speech, 0);
             for (var i = 0; i < tokens.Count; i++)
@@ -113,6 +117,7 @@ namespace ManaVoices
             using var features = OrtValue.CreateTensorValueFromMemory(voice.SpeakerFeatures, voice.SpeakerFeaturesShape);
             using var outputs = _decoder.Run(new RunOptions(), ["speech_tokens", "speaker_embeddings", "speaker_features"],
                 [speechTokens, speaker, features], [_decoder.OutputNames[0]]);
+            _log?.Invoke($"    {tokens.Count} tokens in {generating:0.00} s ({tokens.Count / Math.Max(generating, 1e-6):0} a second), decoded in {clock.Elapsed.TotalSeconds - generating:0.00} s");
             return outputs[0].GetTensorDataAsSpan<float>().ToArray();
         }
 
