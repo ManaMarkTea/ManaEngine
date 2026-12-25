@@ -177,6 +177,11 @@ namespace ManaEditor.Code.Levels
             {
                 file += ManaLevel.FileExtension;
             }
+            // A content path (@Game/Levels/X.manalevel), as a placed level or a door names one.
+            if (file.StartsWith('@') && Mana.Code.Content.ManaContentMounts.FullPath(ManaEditor.Code.Assets.ManaContentLibrary.Root, file) is { } mounted)
+            {
+                return mounted;
+            }
             if (Path.IsPathRooted(file) || file.Contains('/') || file.Contains('\\'))
             {
                 return file;
