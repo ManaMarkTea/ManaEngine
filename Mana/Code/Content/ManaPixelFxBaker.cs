@@ -126,7 +126,7 @@ namespace Mana.Code.Content
         /// <summary>A file name in <paramref name="directory"/> no sheet has yet: "Torch", then "Torch 2".</summary>
         public static string FreeName(string directory, string name)
         {
-            var invalid = Path.GetInvalidFileNameChars();
+            var invalid = ManaCore.Assets.ManaFileNames.InvalidChars;
             var clean = new string(name.Select(c =>
             {
                 if (invalid.Contains(c))

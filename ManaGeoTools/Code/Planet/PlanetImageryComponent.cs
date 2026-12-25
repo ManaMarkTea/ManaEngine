@@ -335,7 +335,7 @@ namespace ManaGeoTools.Code.Planet
 
         private static string Safe(string name)
         {
-            foreach (var bad in Path.GetInvalidFileNameChars())
+            foreach (var bad in ManaCore.Assets.ManaFileNames.InvalidChars)
             {
                 name = name.Replace(bad, '_');
             }

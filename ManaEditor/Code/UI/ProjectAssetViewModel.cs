@@ -146,7 +146,7 @@ namespace ManaEditor.Code.UI
         {
             if (!CanCreatePrefab(node)) { return; }
             EditorSelectionSnapshot.SelectNode(_world.Selection, node, true);
-            var name = string.Concat((node.Name ?? "Prefab").Split(Path.GetInvalidFileNameChars())).Trim().Trim('.');
+            var name = string.Concat((node.Name ?? "Prefab").Split(ManaCore.Assets.ManaFileNames.InvalidChars)).Trim().Trim('.');
             if (name.Length == 0) { name = "Prefab"; }
             AssetName = name;
             for (var suffix = 2; File.Exists(Path.Combine(ContentRoot, "Prefabs", AssetName + ManaPrefab.Extension)); suffix++)

@@ -181,13 +181,9 @@ namespace ManaEditor.Code.UI
         }
 
         /// <summary>The file a Save As name lands at in a folder, or null when the name has nothing usable in it.</summary>
-        // Windows' set on every platform (macOS forbids only '/' and NUL): a level saved on a Mac must check out on a PC.
-        private static readonly char[] PortableInvalidNameChars =
-            ['<', '>', ':', '"', '/', '\\', '|', '?', '*', .. Enumerable.Range(0, 32).Select(c => (char)c)];
-
         public static string? SaveAsPath(string name, string folder)
         {
-            var safe = string.Concat((name ?? string.Empty).Split(PortableInvalidNameChars)).Trim();
+            var safe = string.Concat((name ?? string.Empty).Split(ManaCore.Assets.ManaFileNames.InvalidChars)).Trim();
             if (safe.Length == 0)
             {
                 return null;

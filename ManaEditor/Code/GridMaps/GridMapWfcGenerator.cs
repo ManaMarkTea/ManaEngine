@@ -610,7 +610,7 @@ namespace ManaEditor.Code.GridMaps
         {
             if (string.IsNullOrWhiteSpace(path))
             {
-                var name = string.Concat((string.IsNullOrWhiteSpace(rules.Name) ? "Rules" : rules.Name).Split(Path.GetInvalidFileNameChars()));
+                var name = string.Concat((string.IsNullOrWhiteSpace(rules.Name) ? "Rules" : rules.Name).Split(ManaCore.Assets.ManaFileNames.InvalidChars));
                 path = Path.Combine(ResolveFolder(), name + Extension);
             }
 

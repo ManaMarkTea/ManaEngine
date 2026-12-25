@@ -154,7 +154,7 @@ namespace ManaEditor.Code.Levels
                 return Path.ChangeExtension(nameOrPath, ManaLevel.FileExtension);
             }
 
-            var safeName = string.Concat(nameOrPath.Split(Path.GetInvalidFileNameChars())).Trim();
+            var safeName = string.Concat(nameOrPath.Split(ManaCore.Assets.ManaFileNames.InvalidChars)).Trim();
             if (safeName.Length == 0)
             {
                 safeName = "Untitled";

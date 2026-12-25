@@ -46,7 +46,7 @@ namespace ManaEditor.Code.Assets
 
         public static string NewPath(string name, string folder, string extension, string? root = null)
         {
-            var safe = string.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim().Trim('.');
+            var safe = string.Concat(name.Split(ManaCore.Assets.ManaFileNames.InvalidChars)).Trim().Trim('.');
             if (safe.Length == 0)
             {
                 throw new InvalidDataException("Enter an asset name.");

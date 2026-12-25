@@ -211,7 +211,7 @@ namespace ManaEditor.Code.UI.ManaUi
             if (Path == null || name != null)
             {
                 var stem = name ?? Document["name"]?.GetValue<string>() ?? "Layout";
-                stem = string.Concat(stem.Split(System.IO.Path.GetInvalidFileNameChars()));
+                stem = string.Concat(stem.Split(ManaCore.Assets.ManaFileNames.InvalidChars));
                 if (stem.Length == 0)
                 {
                     stem = "Layout";
