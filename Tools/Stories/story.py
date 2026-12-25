@@ -50,16 +50,17 @@ POSES_FILE = Path(__file__).resolve().parent / "poses.json"
 SOUNDS_FILE = Path(__file__).resolve().parent / "sounds.json"
 # Stage lights by name: colour (linear), intensity and range in metres.
 LIGHTS = {
-    "lamp": {"color": [1.0, 0.72, 0.42], "intensity": 3.0, "range": 5.0},
-    "candle": {"color": [1.0, 0.55, 0.25], "intensity": 1.6, "range": 2.5},
-    "screen": {"color": [0.55, 0.75, 1.0], "intensity": 1.4, "range": 1.6},
-    "moon": {"color": [0.45, 0.55, 1.0], "intensity": 2.0, "range": 12.0},
-    "neon": {"color": [1.0, 0.25, 0.7], "intensity": 3.0, "range": 4.0},
-    "fire": {"color": [1.0, 0.45, 0.15], "intensity": 4.0, "range": 6.0},
+    "lamp": {"color": [1.0, 0.72, 0.42], "intensity": 1.2, "range": 4.0},
+    "candle": {"color": [1.0, 0.55, 0.25], "intensity": 0.7, "range": 2.5},
+    "screen": {"color": [0.55, 0.75, 1.0], "intensity": 0.6, "range": 1.6},
+    "moon": {"color": [0.45, 0.55, 1.0], "intensity": 0.5, "range": 10.0},
+    "neon": {"color": [1.0, 0.25, 0.7], "intensity": 1.2, "range": 4.0},
+    "fire": {"color": [1.0, 0.45, 0.15], "intensity": 1.6, "range": 6.0},
 }
-# A night shot's defaults: the sky after dark and a dimmer picture, so placed lights carry it.
+# A night shot's defaults: the sky after dark and the set's own light (ambient, fill, soft glow) turned well down, so
+# placed lights carry it.
 NIGHT_SKY = {"name": "DayNightCycle", "timeOfDay": 22.5}
-NIGHT_EXPOSURE = 0.6
+NIGHT_STAGE_LIGHT = 0.22
 MAX_SHOT_SECONDS = 20.0
 MAX_STORY_SECONDS = 90.0
 
@@ -658,9 +659,10 @@ def compile_motion(shot, story, fps, ffmpeg="ffmpeg"):
 def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
     """The ManaEditor command file: each shot staged, posed, then recorded while its camera and actions play out."""
     fps = int(story["fps"])
-    commands = [{"type": "gizmos", "visible": False}]
+    commands = [{"type": "gizmos", "visible": False}, {"type": "floor", "visible": False}]
     current_level = None
-    uses_exposure = "exposure" in story or any("exposure" in shot or shot.get("night") for shot in story["shots"])
+    uses_exposure = "exposure" in story or any("exposure" in shot for shot in story["shots"])
+    uses_stage_light = any("stageLight" in shot or shot.get("night") for shot in story["shots"])
     for index, shot in enumerate(story["shots"]):
         folder = frames_dir / f"{index + 1:02d}"
         if shot["level"] != current_level:
@@ -678,10 +680,13 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
         # Exposure holds until changed, so once any shot dims, every shot says its own (0.92 is the engine's default).
         night = shot.get("night", False)
         if uses_exposure:
-            default = story.get("exposure", 0.92)
+            commands.append({"type": "lighting", "name": "exposure",
+                             "value": float(shot.get("exposure", story.get("exposure", 0.92)))})
+        if uses_stage_light:
+            default = 1.0
             if night:
-                default = NIGHT_EXPOSURE
-            commands.append({"type": "lighting", "name": "exposure", "value": float(shot.get("exposure", default))})
+                default = NIGHT_STAGE_LIGHT
+            commands.append({"type": "stage_light", "value": float(shot.get("stageLight", default))})
         sky = shot.get("sky")
         if night and not sky:
             sky = NIGHT_SKY
@@ -732,6 +737,9 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
         if frames > elapsed:
             commands.append({"type": "wait", "frames": frames - elapsed - 1})
         commands += [{"type": "stop_record"}, {"type": "wait", "frames": 3}]
+        if uses_stage_light:
+            # Back to the set's own light before the next shot, which may open another level.
+            commands.append({"type": "stage_light", "value": 1.0})
     commands.append({"type": "quit"})
     return commands
 

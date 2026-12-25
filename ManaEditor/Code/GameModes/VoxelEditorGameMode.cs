@@ -616,7 +616,7 @@ namespace Mana.Code.GameModes
             SyncNormalsViewOption();
             _planetScenery.SyncKmlAirspaceVisibility();
             Room.SyncGridRoomShape();
-            Room.SyncGridRoomWalls(!IsPlaying || _gameModes.KeepsEditorFloor,
+            Room.SyncGridRoomWalls((!IsPlaying || _gameModes.KeepsEditorFloor) && ManaEditorGizmos.ShowFloor,
                 !IsPlaying && (Context.World.Selection.SelectedNode is ManaVoxelsNode || !_viewModel.IsSelectToolActive));
             Room.SyncVisualBoundsColliders();
             _planetScenery.ProcessPendingRegionRequest();
@@ -1222,7 +1222,7 @@ namespace Mana.Code.GameModes
             SyncNormalsViewOption();
             _planetScenery.SyncKmlAirspaceVisibility();
             Room.SyncGridRoomShape();
-            Room.SyncGridRoomWalls(!IsPlaying || _gameModes.KeepsEditorFloor,
+            Room.SyncGridRoomWalls((!IsPlaying || _gameModes.KeepsEditorFloor) && ManaEditorGizmos.ShowFloor,
                 !IsPlaying && (Context.World.Selection.SelectedNode is ManaVoxelsNode || !_viewModel.IsSelectToolActive));
             Room.SyncVisualBoundsColliders();
             _planetScenery.ProcessPendingRegionRequest();

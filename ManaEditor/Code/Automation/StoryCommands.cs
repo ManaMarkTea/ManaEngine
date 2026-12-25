@@ -147,6 +147,48 @@ namespace ManaEditor.Code.Automation
                 RequireStoryNode(runner, command, "detach").Components.RemoveAll(component => component is StoryAttachmentComponent);
             });
 
+            // Turns the set's own light down (a night) or back up: the sky's ambient, the fill lights and the soft glow shapes
+            // carry as flat fill (under 1 -- screens, stars and bulbs glow brighter and stay lit), as shares of what the
+            // level had when the story first touched it.
+            ManaScene? litLevel = null;
+            var authoredIbl = 0.0f;
+            var authoredFill = 0.0f;
+            var authoredGlow = new Dictionary<object, double>(ReferenceEqualityComparer.Instance);
+            runner.Register("stage_light", command =>
+            {
+                var share = Math.Clamp(command.Value ?? 1.0f, 0.0f, 4.0f);
+                var settings = context.World.IrradianceSettings;
+                ManaScene[] levels;
+                lock (context.World.SceneLock)
+                {
+                    levels = context.World.Scenes.ToArray();
+                }
+                var level = levels.FirstOrDefault(scene => scene.LevelPath != null);
+                if (!ReferenceEquals(level, litLevel))
+                {
+                    litLevel = level;
+                    authoredIbl = settings.IblIntensity;
+                    authoredFill = settings.LightIntensity;
+                    authoredGlow.Clear();
+                }
+                settings.IblIntensity = authoredIbl * share;
+                settings.LightIntensity = authoredFill * share;
+                foreach (var renderer in levels.SelectMany(scene => scene.Children).SelectMany(Walk)
+                    .SelectMany(node => node.Components).OfType<MeshRendererComponent>())
+                {
+                    var material = renderer.Material;
+                    if (!authoredGlow.TryGetValue(material, out var glow))
+                    {
+                        glow = material.EmissionStrength;
+                        authoredGlow[material] = glow;
+                    }
+                    if (glow < 1.0)
+                    {
+                        material.EmissionStrength = glow * share;
+                    }
+                }
+            });
+
             runner.Register("camera_track", command =>
             {
                 if (command.Motion is not { } motion || !motion.TryGetValue("camera", out var track) || track.Length == 0)

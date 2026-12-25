@@ -40,41 +40,46 @@ def render(card, width, path):
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     if style == "banner":
         w = round(92 * unit)
-        pad, icon = round(3.2 * unit), round(9 * unit)
-        app_font, title_font, body_font = font("Medium", round(2.9 * unit)), font("Bold", round(3.7 * unit)), font("Regular", round(3.5 * unit))
+        pad, icon = round(4 * unit), round(11.5 * unit)
+        app_font, title_font, body_font = font("Medium", round(3.7 * unit)), font("Bold", round(4.8 * unit)), font("Regular", round(4.5 * unit))
         text_left = pad * 2 + icon
         body = wrapped(probe, card.get("text", ""), body_font, w - text_left - pad)
-        line = round(4.6 * unit)
-        h = pad * 2 + round(4 * unit) + line * (1 + len(body))
+        line = round(6 * unit)
+        h = pad * 2 + round(5.2 * unit) + line * (1 + len(body))
         image = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(image)
-        draw.rounded_rectangle((0, 0, w - 1, h - 1), radius=round(4.5 * unit), fill=(246, 246, 248, 240))
+        draw.rounded_rectangle((0, 0, w - 1, h - 1), radius=round(5.5 * unit), fill=(246, 246, 248, 240))
         color = hex_color(card.get("color"), "#3a7bd5")
-        draw.rounded_rectangle((pad, pad, pad + icon, pad + icon), radius=round(2.2 * unit), fill=color)
+        draw.rounded_rectangle((pad, pad, pad + icon, pad + icon), radius=round(2.8 * unit), fill=color)
         letter = (card.get("icon") or card.get("app") or "!")[:1].upper()
-        draw.text((pad + icon / 2, pad + icon / 2), letter, font=font("Bold", round(5.2 * unit)), fill="white", anchor="mm")
+        draw.text((pad + icon / 2, pad + icon / 2), letter, font=font("Bold", round(6.6 * unit)), fill="white", anchor="mm")
         draw.text((text_left, pad), str(card.get("app", "Messages")).upper(), font=app_font, fill=(120, 120, 128))
         draw.text((w - pad, pad), card.get("when", "now"), font=app_font, fill=(150, 150, 158), anchor="ra")
-        y = pad + round(4 * unit)
+        y = pad + round(5.2 * unit)
         draw.text((text_left, y), card.get("title", ""), font=title_font, fill=(20, 20, 24))
         for number, text in enumerate(body):
             draw.text((text_left, y + line * (number + 1)), text, font=body_font, fill=(50, 50, 58))
     elif style == "bubble":
         mine = card.get("side", "right") == "right"
-        face = font("Regular", round(4.4 * unit))
-        lines = wrapped(probe, card.get("text", ""), face, 62 * unit)
-        pad, line = round(3.2 * unit), round(5.6 * unit)
+        face = font("Regular", round(5.6 * unit))
+        lines = wrapped(probe, card.get("text", ""), face, 70 * unit)
+        pad, line = round(4 * unit), round(7.2 * unit)
         text_w = max(probe.textlength(text, font=face) for text in lines)
-        sender = card.get("from") if not mine else None
-        top = round(4.4 * unit) if sender else 0
-        w, h = round(text_w + pad * 2), top + pad * 2 + line * len(lines) - round(1.2 * unit)
+        sender = None
+        if not mine:
+            sender = card.get("from")
+        top = 0
+        if sender:
+            top = round(5.4 * unit)
+        w, h = round(text_w + pad * 2), top + pad * 2 + line * len(lines) - round(1.5 * unit)
         image = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(image)
-        fill = hex_color(card.get("color"), "#1f8bff" if mine else "#e5e5ea")
-        ink = (255, 255, 255) if mine else (20, 20, 24)
+        fill, ink = hex_color(card.get("color"), "#e5e5ea"), (20, 20, 24)
+        if mine:
+            fill, ink = hex_color(card.get("color"), "#1f8bff"), (255, 255, 255)
         if sender:
-            draw.text((pad, 0), sender, font=font("Medium", round(3 * unit)), fill=(235, 235, 240))
-        draw.rounded_rectangle((0, top, w - 1, h - 1), radius=round(4.8 * unit), fill=fill + (255,))
+            draw.text((pad, 0), sender, font=font("Medium", round(3.8 * unit)), fill=(235, 235, 240))
+        draw.rounded_rectangle((0, top, w - 1, h - 1), radius=round(6 * unit), fill=fill + (255,))
         for number, text in enumerate(lines):
             draw.text((pad, top + pad + line * number - round(0.6 * unit)), text, font=face, fill=ink)
     else:

@@ -502,6 +502,11 @@ namespace Mana.Code.Automation
                 Mana.Code.UI.ManaEditorGizmos.Visible = command.Visible ?? !Mana.Code.UI.ManaEditorGizmos.Visible;
             });
 
+            Register("floor", command =>
+            {
+                Mana.Code.UI.ManaEditorGizmos.ShowFloor = command.Visible ?? !Mana.Code.UI.ManaEditorGizmos.ShowFloor;
+            });
+
             Register("ambient_occlusion", command =>
             {
                 var settings = Context.World.IrradianceSettings;

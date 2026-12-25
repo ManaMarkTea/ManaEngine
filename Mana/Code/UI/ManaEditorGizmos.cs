@@ -32,5 +32,9 @@ namespace Mana.Code.UI
 
         /// <summary>Screen filters (the retro filter) while editing; off shows the scene plain. Play always shows them.</summary>
         public static bool PostEffects { get; set; } = true;
+
+        /// <summary>The editor room's grid floor. A story films a set that has its own and hides it: the two lie in one
+        /// plane and would flicker through each other as the camera moves.</summary>
+        public static bool ShowFloor { get; set; } = true;
     }
 }
