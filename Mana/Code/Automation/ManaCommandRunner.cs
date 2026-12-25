@@ -783,7 +783,8 @@ namespace Mana.Code.Automation
             }
         }
 
-        private static void LookAt(ManaSceneNode owner, Vector3 target)
+        /// <summary>Turns a camera node to face a point (no roll).</summary>
+        public static void LookAt(ManaSceneNode owner, Vector3 target)
         {
             var direction = target - owner.Position;
             if (direction.LengthSquared() < 1e-8f)

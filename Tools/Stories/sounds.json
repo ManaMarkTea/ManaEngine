@@ -1,0 +1,29 @@
+{
+  "about": "Sound effects a story names instead of a path (\"sound\": \"whoosh\"). A story's own \"sounds\" map adds to or overrides these.",
+  "sounds": {
+    "poof": "Assets/Audio/Stories/poof.wav",
+    "sparkle": "Assets/Audio/Stories/sparkle.wav",
+    "pop": "Assets/Audio/Stories/pop.wav",
+    "boing": "Assets/Audio/Stories/boing.wav",
+    "ding": "Assets/Audio/Stories/ding.wav",
+    "message": "Assets/Audio/Stories/message.wav",
+    "heartbeat": "Assets/Audio/Stories/heartbeat.wav",
+    "scratch": "Assets/Audio/Stories/scratch.wav",
+    "typing": "Assets/Audio/Stories/typing.wav",
+    "sad-trombone": "Assets/Audio/Stories/sad-trombone.wav",
+    "tada": "Assets/Audio/Stories/tada.wav",
+    "notify": "Assets/Audio/Starter/UI/notification.wav",
+    "click": "Assets/Audio/Starter/UI/click.wav",
+    "confirm": "Assets/Audio/Starter/UI/confirm.wav",
+    "error": "Assets/Audio/Starter/UI/error.wav",
+    "whoosh": "Assets/Audio/Starter/Gameplay/whoosh.wav",
+    "jump": "Assets/Audio/Starter/Gameplay/jump.wav",
+    "land": "Assets/Audio/Starter/Gameplay/land.wav",
+    "thud": "Assets/Audio/Starter/Gameplay/impact_soft.wav",
+    "crash": "Assets/Audio/Starter/Gameplay/impact_hard.wav",
+    "pickup": "Assets/Audio/Starter/Gameplay/pickup.wav",
+    "goal": "Assets/Audio/Starter/Gameplay/goal.wav",
+    "hurt": "Assets/Audio/Starter/Gameplay/hurt.wav",
+    "step": "Assets/Audio/Starter/Gameplay/footstep_01.wav"
+  }
+}

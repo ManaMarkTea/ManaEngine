@@ -1,4 +1,5 @@
 using Mana;
+using Mana.Code;
 using Mana.Code.Automation;
 using Mana.Code.Components;
 using Mana.Code.Models;
@@ -54,7 +55,8 @@ namespace ManaEditor.Code.Automation
                 {
                     throw new InvalidDataException("talk: needs at least one face pose.");
                 }
-                var rig = new ManaFaceRig(actor);
+                // A story folds nod and tilt into the head's move, so a face track never fights a pose for the head.
+                var rig = new ManaFaceRig(actor, poses.Any(pose => pose.Nod != 0 || pose.Tilt != 0));
                 rig.Apply(poses[0]);
                 var frame = 0;
                 runner.AddLinearGlide(_ =>
@@ -143,6 +145,64 @@ namespace ManaEditor.Code.Automation
             runner.Register("detach", command =>
             {
                 RequireStoryNode(runner, command, "detach").Components.RemoveAll(component => component is StoryAttachmentComponent);
+            });
+
+            runner.Register("camera_track", command =>
+            {
+                if (command.Motion is not { } motion || !motion.TryGetValue("camera", out var track) || track.Length == 0)
+                {
+                    throw new InvalidDataException("camera_track: needs motion.camera, one [x, y, z, tx, ty, tz, fov] a frame.");
+                }
+                var camera = context.World.MainCamera;
+                var frame = 0;
+                void Apply()
+                {
+                    var key = track[Math.Min(frame, track.Length - 1)];
+                    camera.Owner.Position = new Vector3(key[0], key[1], key[2]);
+                    ManaCommandRunner.LookAt(camera.Owner, new Vector3(key[3], key[4], key[5]));
+                    if (key.Length > 6)
+                    {
+                        camera.FieldOfViewDegrees = Math.Clamp(key[6], 1.0f, 150.0f);
+                    }
+                }
+                Apply();
+                runner.AddLinearGlide(_ =>
+                {
+                    frame++;
+                    Apply();
+                }, Math.Max(1, track.Length - 1), false);
+            });
+
+            // A point light on the stage: a lamp's glow, a phone screen lighting a face (attach it to the phone).
+            runner.Register("light", command =>
+            {
+                var name = RequireName(command, "light");
+                if (runner.FindNode(name) is { } existing)
+                {
+                    Remove(existing);
+                }
+                var at = Vector3.Zero;
+                if (command.Position is { Length: 3 } p)
+                {
+                    at = new Vector3(p[0], p[1], p[2]);
+                }
+                var node = new ManaSceneNode(context, Matrix4x4.Identity) { Name = name, IsEditorTransient = true, Position = at };
+                var light = new ManaLightSourceComponent(node)
+                {
+                    Intensity = command.Value ?? 1.0f,
+                    Range = command.Radius ?? 6.0f,
+                    CastsShadows = command.Shadows ?? false,
+                };
+                if (command.Color is { Length: >= 3 } c)
+                {
+                    light.Color = new Vector4(c[0], c[1], c[2], 1.0f);
+                }
+                node.Components.Add(light);
+                var stage = StoryScene(context);
+                lock (context.World.SceneLock)
+                {
+                    stage.Children.Add(node);
+                }
             });
 
             runner.Register("show", command => Show(runner, command, true));
@@ -269,6 +329,11 @@ namespace ManaEditor.Code.Automation
             foreach (var renderer in Walk(node).SelectMany(part => part.Components).OfType<MeshRendererComponent>())
             {
                 renderer.IsVisible = shown;
+            }
+            // Lights go on and off with what they belong to (hide a lamp's glow, show it to switch on).
+            foreach (var light in Walk(node).SelectMany(part => part.Components).OfType<ManaLightSourceComponent>())
+            {
+                light.Enabled = shown;
             }
             if (string.IsNullOrEmpty(command.Effect))
             {

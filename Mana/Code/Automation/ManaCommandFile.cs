@@ -30,8 +30,15 @@ namespace Mana.Code.Automation
         public Mana.Code.Components.ManaFacePose[]? Poses { get; set; }
 
         /// <summary>move: per part name ("" the actor itself), one [dx, dy, dz, pitch, yaw, roll] per recorded frame --
-        /// metres and degrees added to where the part stood when the move began.</summary>
+        /// metres and degrees added to where the part stood when the move began. camera_track: "camera", one
+        /// [x, y, z, target x, target y, target z, fov] per recorded frame.</summary>
         public Dictionary<string, float[][]>? Motion { get; set; }
+
+        /// <summary>light: its colour, [r, g, b] (linear, 0..1).</summary>
+        public float[]? Color { get; set; }
+
+        /// <summary>light: casts point shadows.</summary>
+        public bool? Shadows { get; set; }
 
         /// <summary>attach: the story node to hold the prop, and the part of it (by name) the prop rides on.</summary>
         public string? Parent { get; set; }

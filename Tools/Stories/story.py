@@ -31,6 +31,10 @@ import zipfile
 from functools import lru_cache
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cards  # noqa: E402
+import life  # noqa: E402
+
 ENGINE = Path(__file__).resolve().parents[2]
 ROOT = Path(os.environ.get("MANA_STORY_ROOT", ENGINE))
 HOST_DLL = os.environ.get("MANA_STORY_HOST")
@@ -43,6 +47,19 @@ EFFECTS = {"poof": "impacts/blunt-hit", "sparkle": "impacts/hit-spark", "pop": "
 # Effects are drawn 20 pixels to the metre, a few metres across; effectScale 1 is about a prop's size.
 EFFECT_SCALE = 0.1
 POSES_FILE = Path(__file__).resolve().parent / "poses.json"
+SOUNDS_FILE = Path(__file__).resolve().parent / "sounds.json"
+# Stage lights by name: colour (linear), intensity and range in metres.
+LIGHTS = {
+    "lamp": {"color": [1.0, 0.72, 0.42], "intensity": 3.0, "range": 5.0},
+    "candle": {"color": [1.0, 0.55, 0.25], "intensity": 1.6, "range": 2.5},
+    "screen": {"color": [0.55, 0.75, 1.0], "intensity": 1.4, "range": 1.6},
+    "moon": {"color": [0.45, 0.55, 1.0], "intensity": 2.0, "range": 12.0},
+    "neon": {"color": [1.0, 0.25, 0.7], "intensity": 3.0, "range": 4.0},
+    "fire": {"color": [1.0, 0.45, 0.15], "intensity": 4.0, "range": 6.0},
+}
+# A night shot's defaults: the sky after dark and a dimmer picture, so placed lights carry it.
+NIGHT_SKY = {"name": "DayNightCycle", "timeOfDay": 22.5}
+NIGHT_EXPOSURE = 0.6
 MAX_SHOT_SECONDS = 20.0
 MAX_STORY_SECONDS = 90.0
 
@@ -126,8 +143,11 @@ def pose_library(story):
 
 
 @lru_cache(maxsize=None)
-def part_names(asset):
-    """The node names in a prefab, so a pose can skip parts a rig does not have; None when it cannot be read."""
+def part_positions(asset):
+    """Each node name in a prefab with its local position (the first of a name wins), so poses skip parts a rig lacks
+    and walk cycles size their stride to its legs; None when it cannot be read."""
+    if not isinstance(asset, str):
+        return None
     if asset.startswith("@") and "/" in asset:
         mount, relative = asset[1:].split("/", 1)
         path = ROOT / "Games" / mount / "Content" / relative
@@ -139,13 +159,20 @@ def part_names(asset):
         root = json.loads(path.read_text(encoding="utf-8")).get("root")
     except (OSError, ValueError):
         return None
-    names, stack = set(), [root]
+    positions, stack = {}, [root]
     while stack:
-        node = stack.pop()
+        node = stack.pop(0)
         if isinstance(node, dict):
-            names.add(node.get("name", ""))
+            positions.setdefault(node.get("name", ""), node.get("position", [0, 0, 0]))
             stack += node.get("children", [])
-    return frozenset(names)
+    return positions
+
+
+def part_names(asset):
+    positions = part_positions(asset)
+    if positions is None:
+        return None
+    return frozenset(positions)
 
 
 def combined_pose(poses, pose):
@@ -182,7 +209,7 @@ def validate(story):
     music = story.get("music")
     if music:
         path = music.get("path") if isinstance(music, dict) else music
-        if not path or not (ROOT / path).exists():
+        if not path or not media_path(path).exists():
             problems.append(f"music file {path!r} does not exist.")
 
     total = 0.0
@@ -304,11 +331,43 @@ def validate(story):
         title = shot.get("title")
         if title is not None and not (isinstance(title, str) or (isinstance(title, dict) and title.get("text"))):
             problems.append(f"{where}: title must be a string or {{\"text\": ...}}.")
-        for sound in shot.get("sounds", []):
-            if not (ROOT / str(sound.get("path", ""))).exists():
-                problems.append(f"{where}: sound {sound.get('path')!r} does not exist.")
+        problems += check_extras(story, shot, where, seconds)
     if total > MAX_STORY_SECONDS:
         problems.append(f"The story runs {total:g}s; keep it under {MAX_STORY_SECONDS:g}s.")
+    return problems
+
+
+def check_extras(story, shot, where, seconds):
+    """The shot's sounds, cards, camera zooms and shakes."""
+    problems = []
+    library = sound_library(story)
+    for sound in shot.get("sounds", []):
+        if "sound" in sound and sound["sound"] not in library:
+            problems.append(f"{where}: no sound named {sound['sound']!r} (the library has {', '.join(sorted(library))}).")
+        elif "sound" not in sound and not media_path(str(sound.get("path", ""))).exists():
+            problems.append(f"{where}: sound {sound.get('path')!r} does not exist.")
+    for sound in shot_sounds(story, shot):
+        if not media_path(str(sound["path"])).exists():
+            problems.append(f"{where}: sound {sound['path']!r} is neither a library name nor a file.")
+    for card in shot.get("cards", []):
+        if not isinstance(card, dict) or card.get("style", "banner") not in cards.STYLES:
+            problems.append(f"{where}: a card's style must be one of {', '.join(cards.STYLES)}.")
+            continue
+        at = card.get("at", 0)
+        if not isinstance(at, (int, float)) or not 0 <= at < seconds:
+            problems.append(f"{where}: a card at {at!r}s is outside the shot.")
+        if not (card.get("text") or card.get("title")):
+            problems.append(f"{where}: a card needs text (or a title).")
+    for key in ("zoom", "shake"):
+        events = shot.get(key, [])
+        if not isinstance(events, list) or any(not isinstance(e, dict) or not 0 <= float(e.get("at", 0)) <= seconds for e in events):
+            problems.append(f"{where}: {key} must be a list of {{\"at\": seconds, ...}} within the shot.")
+    for zoom in shot.get("zoom", []):
+        if isinstance(zoom, dict) and "fov" not in zoom and "amount" not in zoom:
+            problems.append(f"{where}: a zoom needs a fov (degrees) or an amount (2 = twice as close).")
+    handheld = shot.get("handheld", story.get("handheld", 0))
+    if not isinstance(handheld, (int, float)) or not 0 <= handheld <= 5:
+        problems.append(f"{where}: handheld must be a number from 0 (still) to 5.")
     return problems
 
 
@@ -332,6 +391,17 @@ def check_place(item, where, placed):
     name, asset = item.get("name"), item.get("asset")
     if not name:
         problems.append(f"{where}: everything placed needs a name.")
+    if "light" in item:
+        light = item["light"]
+        if isinstance(light, str) and light not in LIGHTS or not isinstance(light, (str, dict)):
+            problems.append(f"{where}: {name}: light must be one of {', '.join(LIGHTS)} or a dict of color, intensity, range.")
+        elif isinstance(light, dict) and light.get("preset", "lamp") not in LIGHTS:
+            problems.append(f"{where}: {name}: no light preset {light.get('preset')!r} ({', '.join(LIGHTS)}).")
+        if not is_point(item.get("position")):
+            problems.append(f"{where}: {name}: position must be [x, y, z].")
+        if name:
+            placed[name] = "light"
+        return problems
     if not asset or not asset_exists(asset):
         problems.append(f"{where}: {name}: asset {asset!r} does not exist.")
     if not is_point(item.get("position")):
@@ -352,7 +422,23 @@ def retro_command(look, lines):
     return command
 
 
+def light_settings(light):
+    """A light's colour, intensity and range: a preset name, or a dict that may name one ("preset") and change it."""
+    if isinstance(light, str):
+        return dict(LIGHTS[light])
+    settings = dict(LIGHTS.get(light.get("preset", "lamp"), LIGHTS["lamp"]))
+    settings.update({k: v for k, v in light.items() if k != "preset"})
+    return settings
+
+
 def place_command(item):
+    if "light" in item:
+        light = light_settings(item["light"])
+        command = {"type": "light", "name": item["name"], "position": item["position"], "color": light["color"][:3],
+                   "value": float(light["intensity"]), "radius": float(light["range"])}
+        if light.get("shadows"):
+            command["shadows"] = True
+        return command
     command = {"type": "place", "name": item["name"], "path": item["asset"], "position": item["position"]}
     if "yaw" in item:
         command["yaw"] = item["yaw"]
@@ -391,7 +477,9 @@ def action_command(action, fps, ffmpeg="ffmpeg"):
     if kind == "place":
         return place_command(action)
     command = {"type": kind, "name": action["name"]}
-    if kind == "talk":
+    if kind == "talk" and "poses" in action:
+        command["poses"] = action["poses"]
+    elif kind == "talk":
         start = action.get("at", 0)
         frames = max(1, round((start + action["seconds"]) * fps) - round(start * fps))
         keys = action.get("keys", {})
@@ -449,46 +537,98 @@ def attach_command(attach, name):
     return command
 
 
-def compile_motion(shot, story, fps):
-    """The shot's actions with each actor's poses and moves folded into one move from the start: poses blend into a
-    base, and moves add their offsets on top (holding their last values), so none of them fights another."""
+def compile_motion(shot, story, fps, ffmpeg="ffmpeg"):
+    """The shot's actions with each actor's poses, moves, idle life and walk swing folded into one move from the start,
+    and its lines and blinks into one face track: poses blend into a base and everything else adds on top (holding its
+    last value), so none of them fights another for a part."""
     poses = pose_library(story)
     frames = max(1, round(float(shot["seconds"]) * fps))
-    assets = {item["name"]: item.get("asset", "") for item in shot.get("set", [])}
+    items = {item["name"]: item for item in shot.get("set", [])}
+    idle_on = shot.get("idle", story.get("idle", True)) is not False
     timelines = {}
+
+    def timeline(name):
+        return timelines.setdefault(name, {"start": None, "poses": [], "moves": [], "walks": [], "talks": []})
+
     for item in shot.get("set", []):
         if "pose" in item:
-            timelines.setdefault(item["name"], {"start": item["pose"], "poses": [], "moves": []})
+            timeline(item["name"])["start"] = item["pose"]
+        if idle_on and item.get("idle", True) is not False and life.is_character(part_names(item.get("asset"))):
+            timeline(item["name"])
     others = []
     for action in shot.get("actions", []):
-        if action["type"] == "pose":
-            timelines.setdefault(action["name"], {"start": None, "poses": [], "moves": []})["poses"].append(action)
-        elif action["type"] == "move":
-            timelines.setdefault(action["name"], {"start": None, "poses": [], "moves": []})["moves"].append(action)
-        else:
-            others.append(action)
-    for name, timeline in timelines.items():
-        names = part_names(assets.get(name, ""))
+        kind = action["type"]
+        if kind in ("pose", "move"):
+            timeline(action["name"])[kind + "s"].append(action)
+            continue
+        if kind == "walk" and action["name"] in timelines and action.get("cycle", True) is not False:
+            timelines[action["name"]]["walks"].append(action)
+        if kind == "talk" and part_names(items.get(action["name"], {}).get("asset")) is not None:
+            timeline(action["name"])["talks"].append(action)
+            continue
+        others.append(action)
+
+    folded = []
+    for name, track in timelines.items():
+        item = items.get(name, {})
+        positions = part_positions(item.get("asset")) or {}
+        names = part_names(item.get("asset"))
+        alive = idle_on and item.get("idle", True) is not False and life.is_character(names)
         def has(part):
             return part == "" or names is None or part in names
-        start = combined_pose(poses, timeline["start"]) if timeline["start"] else None
+        start = combined_pose(poses, track["start"]) if track["start"] else None
         steps = [(0.0, 0.0, start)] + sorted(
-            ((float(a.get("at", 0)), float(a.get("seconds", 0.3)), combined_pose(poses, a["pose"])) for a in timeline["poses"]),
+            ((float(a.get("at", 0)), float(a.get("seconds", 0.3)), combined_pose(poses, a["pose"])) for a in track["poses"]),
             key=lambda step: step[0])
+        spans = life.walks(track["walks"], item.get("position"))
+        scale = float(item.get("scale", 1))
+
+        # Faces: every line and the idle blinks in one track; nods and tilts move to the head.
+        head = None
+        if names is not None and "Mouth" in names and (track["talks"] or alive):
+            openings = []
+            for talk in track["talks"]:
+                length = max(1, round((float(talk.get("at", 0)) + float(talk["seconds"])) * fps) - round(float(talk.get("at", 0)) * fps))
+                mouth = None
+                if talk.get("path") and "open" not in talk.get("keys", {}):
+                    mouth = mouth_openings(talk["path"], fps, length, ffmpeg)
+                openings.append(mouth)
+            blinks = None
+            if alive and ("Left Eye" in names or "Right Eye" in names):
+                blinks = life.blink_times(name, float(shot["seconds"]))
+            face, head = life.face_track(name, track["talks"], frames, fps, blinks, openings)
+            folded.append({"type": "talk", "name": name, "at": 0, "poses": face})
+
         parts = {part for _, _, pose in steps if pose for part in pose if has(part)}
-        for move in timeline["moves"]:
+        for move in track["moves"]:
             parts |= set(move["parts"])
+        extras = []
+        for i in range(frames + 1):
+            t = i / fps
+            extra = {}
+            if alive:
+                for part, values in life.idle_offsets(name, names, t, float(item.get("idleStrength", 1))).items():
+                    extra[part] = values
+            for part, values in life.walk_offsets(names or (), positions, spans, t, scale).items():
+                extra[part] = [a + b for a, b in zip(extra.get(part, [0] * 6), values)]
+            if head is not None and "Head" in (names or ()):
+                nod, tilt = head[min(i, len(head) - 1)]
+                if nod or tilt:
+                    extra["Head"] = [a + b for a, b in zip(extra.get("Head", [0] * 6), [0, 0, 0, nod, 0, tilt])]
+            parts |= set(extra)
+            extras.append(extra)
+
         def pose_value(pose, part, channel):
             if not pose:
                 return 0.0
             return float(pose.get(part, {}).get(channel, 0.0))
         motion = {}
         for part in sorted(parts):
-            track = []
+            rows = []
             for i in range(frames + 1):
                 t = i / fps
                 row = []
-                for channel in MOVE_CHANNELS:
+                for c, channel in enumerate(MOVE_CHANNELS):
                     value = pose_value(steps[0][2], part, channel)
                     for at, blend, pose in steps[1:]:
                         if t < at:
@@ -499,16 +639,20 @@ def compile_motion(shot, story, fps):
                             share = (t - at) / blend
                             share = share * share * (3 - 2 * share)
                         value += (target - value) * share
-                    for move in timeline["moves"]:
+                    for move in track["moves"]:
                         keys = move["parts"].get(part, {}).get(channel)
-                        start = float(move.get("at", 0))
-                        if keys and t >= start:
-                            value += sample_keys(keys, t - start)
+                        begin = float(move.get("at", 0))
+                        if keys and t >= begin:
+                            value += sample_keys(keys, t - begin)
+                    if part in extras[i]:
+                        value += extras[i][part][c]
                     row.append(round(value, 4))
-                track.append(row)
-            motion[part] = track
-        others.append({"type": "move", "name": name, "at": 0, "motion": motion})
-    return others
+                rows.append(row)
+            motion[part] = rows
+        if motion:
+            # The engine runs the newest glide first, so the move goes in ahead of the face track and has the last word.
+            folded.insert(0, {"type": "move", "name": name, "at": 0, "motion": motion})
+    return folded + others
 
 
 def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
@@ -516,7 +660,7 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
     fps = int(story["fps"])
     commands = [{"type": "gizmos", "visible": False}]
     current_level = None
-    uses_exposure = "exposure" in story or any("exposure" in shot for shot in story["shots"])
+    uses_exposure = "exposure" in story or any("exposure" in shot or shot.get("night") for shot in story["shots"])
     for index, shot in enumerate(story["shots"]):
         folder = frames_dir / f"{index + 1:02d}"
         if shot["level"] != current_level:
@@ -532,10 +676,15 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
         commands += [{"type": "hide", "name": item["name"]} for item in shot.get("set", []) if item.get("hidden")]
 
         # Exposure holds until changed, so once any shot dims, every shot says its own (0.92 is the engine's default).
+        night = shot.get("night", False)
         if uses_exposure:
-            commands.append({"type": "lighting", "name": "exposure",
-                             "value": float(shot.get("exposure", story.get("exposure", 0.92)))})
+            default = story.get("exposure", 0.92)
+            if night:
+                default = NIGHT_EXPOSURE
+            commands.append({"type": "lighting", "name": "exposure", "value": float(shot.get("exposure", default))})
         sky = shot.get("sky")
+        if night and not sky:
+            sky = NIGHT_SKY
         if sky:
             start = {"type": "sky", "name": sky.get("name", "DayNightCycle")}
             if "timeOfDay" in sky:
@@ -563,7 +712,9 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
         if sky and "toTimeOfDay" in sky:
             commands.append({"type": "sky", "name": sky.get("name", "DayNightCycle"), "timeOfDay": sky["toTimeOfDay"],
                              "frames": frames, "background": True})
-        if "to" in shot:
+        if life.wants_camera_track(shot, story):
+            commands.append({"type": "camera_track", "motion": {"camera": life.camera_track(shot, story, fps)}})
+        elif "to" in shot:
             move = {"type": "move_camera", "position": shot["to"]["position"], "target": shot["to"]["target"],
                     "frames": frames, "background": True}
             if "fov" in shot:
@@ -572,7 +723,7 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
 
         # wait pauses on its own frame, then skips the requested number of additional frames.
         elapsed = 0
-        for action in sorted(compile_motion(shot, story, fps), key=action_time):
+        for action in sorted(compile_motion(shot, story, fps, ffmpeg), key=action_time):
             at = min(frames, max(0, round(float(action.get("at", 0)) * fps)))
             if at > elapsed:
                 commands.append({"type": "wait", "frames": at - elapsed - 1})
@@ -759,28 +910,103 @@ def encode_shot(story, index, shot, folder, clip, ffmpeg, size):
             f"drawtext=fontfile='{font}':text='{escape(text)}':fontsize={text_size}:fontcolor=white:alpha='{fade}':"
             f"x=(w-text_w)/2:y={y}:box=1:boxcolor=black@0.45:boxborderw={max(8, text_size // 5)}:"
             f"shadowcolor=black@0.6:shadowx=3:shadowy=3")
-    filters.append("format=yuv420p")
+    graph = ["[0:v]" + ",".join(filters) + "[base]"]
+    inputs, label = [], "base"
+    for number, card in enumerate(shot.get("cards", [])):
+        picture = folder.parent / "cards" / f"{index + 1:02d}-{number + 1}.png"
+        picture.parent.mkdir(parents=True, exist_ok=True)
+        cards.render(card, width, picture)
+        inputs += ["-loop", "1", "-framerate", str(fps), "-t", f"{seconds:.3f}", "-i", str(picture)]
+        graph += cards.overlay(card, number + 1, label, f"k{number + 1}", seconds, size)
+        label = f"k{number + 1}"
+    graph.append(f"[{label}]format=yuv420p[out]")
     subprocess.run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-framerate", str(fps), "-i",
-                    str(folder / "%05d.jpg"), "-vf", ",".join(filters), "-r", str(fps), "-c:v", "libx264",
-                    "-preset", "medium", "-crf", "16", str(clip)], check=True)
+                    str(folder / "%05d.jpg"), *inputs, "-filter_complex", ";".join(graph), "-map", "[out]",
+                    "-r", str(fps), "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-t", f"{seconds:.3f}",
+                    str(clip)], check=True)
     return seconds
 
 
+def sound_library(story):
+    """sounds.json's effects by name, with the story's own "soundLibrary" added over them."""
+    sounds = json.loads(SOUNDS_FILE.read_text(encoding="utf-8"))["sounds"]
+    return {**sounds, **story.get("soundLibrary", {})}
+
+
+def media_path(path):
+    """A sound or music file: the story's root first (a game's own), then the engine's (the shared library)."""
+    for root in (ROOT, ENGINE):
+        if (root / path).exists():
+            return root / path
+    return ROOT / path
+
+
+def shot_sounds(story, shot):
+    """Every sound a shot plays, by path: its own "sounds" (a path or a library name) and the ones things make by
+    themselves -- a card's chime, a poof's puff, a zoom or shake that names one. "sound": false keeps one quiet."""
+    library = sound_library(story)
+    wanted = []
+    for sound in shot.get("sounds", []):
+        wanted.append(dict(sound))
+    for card in shot.get("cards", []):
+        default = {"banner": "notify", "bubble": "message", "label": "pop"}.get(card.get("style", "banner"))
+        wanted.append({"sound": card.get("sound", default), "at": card.get("at", 0), "volume": card.get("volume", 0.8)})
+    for action in shot.get("actions", []):
+        if action.get("type") in ("show", "hide") and action.get("effect") in EFFECTS:
+            wanted.append({"sound": action.get("sound", action["effect"]), "at": action.get("at", 0), "volume": 0.7})
+        elif action.get("sound"):
+            wanted.append({"sound": action["sound"], "at": action.get("at", 0)})
+    for event in [*shot.get("zoom", []), *shot.get("shake", [])]:
+        if event.get("sound"):
+            wanted.append({"sound": event["sound"], "at": event.get("at", 0)})
+    out = []
+    for sound in wanted:
+        name = sound.pop("sound", None)
+        if name is False or (name is None and not sound.get("path")):
+            continue
+        if name is not None:
+            sound["path"] = library.get(name, name)
+        out.append(sound)
+    return out
+
+
+def duck_expression(story, starts, duck):
+    """ffmpeg volume: 1, easing down to duck under every line of dialogue and back up after it."""
+    spans = []
+    for index, shot in enumerate(story["shots"]):
+        for action in shot.get("actions", []):
+            if action["type"] == "talk" and action.get("path"):
+                begin = starts[index] + float(action.get("at", 0))
+                spans.append((begin, begin + float(action["seconds"])))
+    if not spans or duck >= 1:
+        return None
+    ramps = [f"min(1\\,max(0\\,(t-{a - 0.25:.3f})/0.25))*min(1\\,max(0\\,({b + 0.35:.3f}-t)/0.35))" for a, b in spans]
+    level = ramps[0]
+    for ramp in ramps[1:]:
+        level = f"max({level}\\,{ramp})"
+    return f"1-{1 - duck:.3f}*{level}"
+
+
 def audio_inputs(story, starts, total):
-    """ffmpeg inputs and a filter graph mixing the music and every shot's sounds; None for a silent track."""
-    inputs, parts, labels = [], [], []
+    """ffmpeg inputs and a filter graph mixing the music (ducked under the lines) and every shot's sounds; None for a
+    silent track."""
+    inputs, parts = [], []
     music = story.get("music")
     if music:
         if isinstance(music, str):
             music = {"path": music}
-        inputs += ["-stream_loop", "-1", "-i", str(ROOT / music["path"])]
+        inputs += ["-stream_loop", "-1", "-i", str(media_path(music["path"]))]
         start = float(music.get("start", 0))
         volume = float(music.get("volume", 0.6))
+        duck = ""
+        level = duck_expression(story, starts, float(music.get("duck", 0.45)))
+        if level:
+            duck = f",volume='{level}':eval=frame"
         parts.append(f"[{{n}}:a]atrim={start}:{start + total:.3f},asetpts=PTS-STARTPTS,aresample=44100,"
-                     f"aformat=channel_layouts=stereo,volume={volume},afade=t=out:st={max(0, total - 1.5):.3f}:d=1.5[a{{n}}]")
+                     f"aformat=channel_layouts=stereo,volume={volume}{duck},afade=t=out:st={max(0, total - 1.5):.3f}:d=1.5[a{{n}}]")
     for index, shot in enumerate(story["shots"]):
         lines = [a for a in shot.get("actions", []) if a["type"] == "talk" and a.get("path")]
-        for sound in [*shot.get("sounds", []), *lines]:
+        for sound in [*shot_sounds(story, shot), *lines]:
             trim = ""
             if sound.get("type") == "talk":
                 # A line cut at the action's length, or starting off zero, clicks: ease both ends.
@@ -789,7 +1015,7 @@ def audio_inputs(story, starts, total):
                         f"afade=t=out:st={max(0.0, length - 0.02):.3f}:d=0.02,")
             at = starts[index] + float(sound.get("at", 0))
             delay = int(at * 1000)
-            inputs += ["-i", str(ROOT / sound["path"])]
+            inputs += ["-i", str(media_path(sound["path"]))]
             parts.append(f"[{{n}}:a]{trim}aresample=44100,aformat=channel_layouts=stereo,volume={float(sound.get('volume', 1.0))},"
                          f"adelay={delay}|{delay}[a{{n}}]")
     if not parts:
@@ -933,6 +1159,24 @@ def preview_frames(frames_dir, story, per_shot=3):
     return picked
 
 
+def only_shots(story, wanted):
+    """The story cut down to some of its shots, titled apart so its takes and reel do not land on the whole story's."""
+    try:
+        numbers = [int(n) for n in str(wanted).split(",")]
+    except ValueError:
+        sys.exit("--shot takes shot numbers, e.g. 3 or 2,4.")
+    shots = story["shots"]
+    if any(not 1 <= n <= len(shots) for n in numbers):
+        sys.exit(f"--shot: the story has shots 1 to {len(shots)}.")
+    cut = dict(story)
+    cut["shots"] = [shots[n - 1] for n in numbers]
+    suffix = " shot " + "+".join(str(n) for n in numbers)
+    cut["title"] = story["title"] + suffix
+    if story.get("situation"):
+        cut["situation"] = story["situation"] + suffix
+    return cut
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("story")
@@ -944,9 +1188,12 @@ def main():
     parser.add_argument("--rebuild", action="store_true", help="rebuild ManaEditor even if a build is there")
     parser.add_argument("--timeout", type=int, default=3 * 3600, help="seconds the render may take")
     parser.add_argument("--ffmpeg", default=None)
+    parser.add_argument("--shot", help="render only these shots (1-based, e.g. 3 or 2,4) to look at them quickly")
     options = parser.parse_args()
 
     story = load_story(options.story)
+    if options.shot:
+        story = only_shots(story, options.shot)
     if options.check:
         problems = validate(story)
         print("\n".join(problems) or "The story checks out.")
