@@ -21,6 +21,15 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
 python Tools/Stories/story.py <story> --shot 3 --draft                   # just shot 3 (or 2,4), to look at it quickly
 ```
 
+**In the editor:** Panels > Assets > Story Timeline lists every story in every content folder's `Stories/` and draws
+each shot as lanes -- lines (with what is said), actions, camera zooms and shakes, cards, sounds -- at the second
+they happen. Preview shot (or Preview story) compiles the same script a render runs (`story.py --script-only`, plus
+`audio.json`: each shot's lines and sounds, and the music) and plays it live in the viewport with sound, a playhead
+crossing the shot as it films; Stop ends it, Clear stage takes the props away. It opens the story's level, so save
+the open level first (it refuses otherwise). A shot that builds on the shots before it (same level, no `clear`)
+brings their set along, here and with `--shot`. The viewport is wider than a portrait reel: the edges are not in
+the video. The `story_preview` script command does the same (`path`, `count` a shot; `name` `stop` or `clear`).
+
 ## The story format
 
 ```json
