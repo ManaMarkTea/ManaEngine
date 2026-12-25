@@ -536,6 +536,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         private BindGroup* _instancedGroup;
         private nint _instancedBuffer;
+        private int _instancedGeneration;
 
         /// <summary>Whether this mesh's shader declares custom material uniforms (group 2) that need filling.</summary>
         public bool HasCustomUniforms => CustomUniformLayout.Fields.Count > 0;
@@ -544,9 +545,9 @@ namespace ManaGraphics.Code.Graphics.Resources
         /// This mesh's group 1 for an instanced draw: its own textures, with binding 0 the frame's instance array
         /// (<paramref name="instances"/>, reached by dynamic offset). Remade only when that buffer is.
         /// </summary>
-        public BindGroup* InstancedBindGroup(BindGroupLayout* layout, WebGpuBuffer* instances)
+        public BindGroup* InstancedBindGroup(BindGroupLayout* layout, WebGpuBuffer* instances, int generation)
         {
-            if (_instancedGroup != null && _instancedBuffer == (nint)instances)
+            if (_instancedGroup != null && _instancedBuffer == (nint)instances && _instancedGeneration == generation)
             {
                 return _instancedGroup;
             }
@@ -571,6 +572,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 _instancedGroup = Api.DeviceCreateBindGroup(Device, &descriptor);
             }
             _instancedBuffer = (nint)instances;
+            _instancedGeneration = generation;
             return _instancedGroup;
         }
 

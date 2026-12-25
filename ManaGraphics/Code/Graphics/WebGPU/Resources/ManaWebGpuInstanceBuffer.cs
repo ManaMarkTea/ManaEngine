@@ -30,6 +30,11 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         public WebGpuBuffer* Buffer { get; private set; }
 
+        /// <summary>Goes up each time <see cref="Buffer"/> is remade. Bind groups key on this, not the pointer: a
+        /// released buffer's address can come straight back for the larger one (it did under Mesa's lavapipe), and a
+        /// group still bound to the old, smaller buffer overruns it at the new offsets.</summary>
+        public int Generation { get; private set; }
+
         /// <summary>Starts a frame's gathering.</summary>
         public void Begin() => _used = 0;
 
@@ -61,6 +66,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 _capacity = Math.Max(needed, Math.Max(_capacity * 2, 256 * 1024));
                 var descriptor = new BufferDescriptor { Usage = BufferUsage.Storage | BufferUsage.CopyDst, Size = _capacity };
                 Buffer = Api.DeviceCreateBuffer(Device, &descriptor);
+                Generation++;
                 if (Buffer == null)
                 {
                     throw new InvalidOperationException($"Failed to create the {_name} instance buffer.");

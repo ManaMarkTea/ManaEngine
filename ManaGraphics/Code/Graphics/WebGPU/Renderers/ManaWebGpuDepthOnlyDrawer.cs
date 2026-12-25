@@ -39,6 +39,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private RenderPipeline* _instancedPipeline;
         private BindGroup* _instancedGroup;
         private nint _instancedGroupBuffer;
+        private int _instancedGroupGeneration;
         private readonly ManaWebGpuInstanceBuffer _models;
         private readonly List<(ulong Geometry, ManaWebGpuSceneMesh Mesh, (Vector3 Min, Vector3 Max) Bounds)> _meshes = new();
         private readonly List<(int View, ManaWebGpuSceneMesh First, int Count, uint Offset)> _runs = new();
@@ -305,7 +306,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 }
             }
             _models.Upload();
-            if (_instancedGroup == null || _instancedGroupBuffer != (nint)_models.Buffer)
+            // By generation as well as pointer: a remade buffer can come back at the old one's address.
+            if (_instancedGroup == null || _instancedGroupBuffer != (nint)_models.Buffer || _instancedGroupGeneration != _models.Generation)
             {
                 if (_instancedGroup != null)
                 {
@@ -321,6 +323,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 var descriptor = new BindGroupDescriptor { Layout = _instancedLayout, EntryCount = 1, Entries = &entry };
                 _instancedGroup = Api.DeviceCreateBindGroup(Device, &descriptor);
                 _instancedGroupBuffer = (nint)_models.Buffer;
+                _instancedGroupGeneration = _models.Generation;
             }
 
             for (var view = 0; view < viewProjections.Length; view++)

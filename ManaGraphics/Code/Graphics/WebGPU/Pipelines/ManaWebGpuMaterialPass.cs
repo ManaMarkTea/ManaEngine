@@ -272,7 +272,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         private void DrawInstanced(RenderPassEncoder* pass, ManaWebGpuSceneMesh first, uint count, uint offset)
         {
             Bind(pass, InstancedPipelineFor(first.Instance));
-            var group = first.InstancedBindGroup(_bindings.InstancedObjectLayout, _instances.Buffer);
+            var group = first.InstancedBindGroup(_bindings.InstancedObjectLayout, _instances.Buffer, _instances.Generation);
             Api.RenderPassEncoderSetBindGroup(pass, 1, group, 1, &offset);
             first.Mesh.DrawInstanced(pass, count);
         }
