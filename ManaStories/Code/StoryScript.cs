@@ -83,6 +83,10 @@ namespace ManaStories
             return fallback;
         }
 
+        // The window shows the scene alone between takes too (stop_record brings the panels back): a record with no
+        // folder, held, captures nothing.
+        private static JsonObject CleanHold() => new() { ["type"] = "record", ["clean"] = true, ["visible"] = false };
+
         public static JsonArray Build(JsonObject story, string framesDir, Dictionary<int, StoryTitle> titles, StoryWorkspace workspace, string? ffmpeg)
         {
             var fps = (int)Num(story.Get("fps"), 30);
@@ -90,6 +94,7 @@ namespace ManaStories
             {
                 new JsonObject { ["type"] = "gizmos", ["visible"] = false },
                 new JsonObject { ["type"] = "floor", ["visible"] = false },
+                CleanHold(),
             };
             var shots = Objects(story.Get("shots")).ToList();
             string? currentLevel = null;
@@ -246,6 +251,7 @@ namespace ManaStories
                     commands.Add(new JsonObject { ["type"] = "wait", ["frames"] = frames - elapsed - 1 });
                 }
                 commands.Add(new JsonObject { ["type"] = "stop_record" });
+                commands.Add(CleanHold());
                 commands.Add(new JsonObject { ["type"] = "wait", ["frames"] = 3 });
                 if (usesStageLight)
                 {
