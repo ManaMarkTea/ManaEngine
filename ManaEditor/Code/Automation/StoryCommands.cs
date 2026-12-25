@@ -20,6 +20,20 @@ namespace ManaEditor.Code.Automation
 
         /// <summary>Walking pace when a walk names no frames: an unhurried 1.4 m/s at 30 frames a second.</summary>
         public const float WalkSpeed = 1.4f;
+        private const int TurnFrames = 8;
+        private const int IdleGrace = 4;
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ManaSceneNode, System.Runtime.CompilerServices.StrongBox<int>> WalkGenerations = new();
+
+        // Counts each actor's walks, so a walk's end can tell whether a later one has taken over.
+        private static int WalkGeneration(ManaSceneNode node, bool next)
+        {
+            var box = WalkGenerations.GetOrCreateValue(node);
+            if (next)
+            {
+                box.Value++;
+            }
+            return box.Value;
+        }
 
         public static void Register(ManaCommandRunner runner)
         {
@@ -310,14 +324,29 @@ namespace ManaEditor.Code.Automation
                 {
                     frames = Math.Max(1, (int)MathF.Round(Vector3.Distance(from, to) / WalkSpeed * 30.0f));
                 }
-                TurnToward(node, to);
+                // Turn the short way over a few frames (a half turn in TurnFrames): snapped, chained zig-zag runs flicker.
+                var fromYaw = node.Rotation.Y;
+                var turn = MathF.IEEERemainder(YawToward(from, to, fromYaw) - fromYaw, MathF.Tau);
+                var turnFrames = Math.Clamp((int)MathF.Round(MathF.Abs(turn) / MathF.PI * TurnFrames), 1, frames);
+                var walk = WalkGeneration(node, next: true);
                 Play(node, command.Clip ?? "walk", true, command.Speed ?? 1.0f);
+                var step = 0;
                 runner.AddLinearGlide(share =>
                 {
                     node.Position = Vector3.Lerp(from, to, share);
+                    step++;
+                    var turned = Math.Min(1.0f, step / (float)turnFrames);
+                    node.Rotation = node.Rotation with { Y = fromYaw + turn * turned * turned * (3.0f - 2.0f * turned) };
                     if (share >= 1.0f)
                     {
-                        Play(node, "idle", true, 1.0f);
+                        // Stand at ease only if no walk picks the actor up meanwhile, or chained runs pop to idle between.
+                        runner.AddGlide(after =>
+                        {
+                            if (after >= 1.0f && WalkGeneration(node, next: false) == walk)
+                            {
+                                Play(node, "idle", true, 1.0f);
+                            }
+                        }, IdleGrace, false);
                     }
                 }, frames, !command.Background);
                 if (command.Background)
