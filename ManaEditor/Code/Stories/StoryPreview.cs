@@ -31,12 +31,16 @@ namespace ManaEditor.Code.Stories
         private int _nextCue;
         private int _shotIndex = -1;
         private bool _clearRequested;
+        private int _played;
 
         public string Status { get; private set; } = "Pick a story, then preview a shot or the whole story.";
         public bool IsPreparing { get; private set; }
         public bool IsPlaying => _playing != null;
         public bool StopRequested { get; private set; }
         public string? PlayingStory => _playing?.StoryPath;
+
+        /// <summary>The story last asked for, so the panel can show it (a script command can ask too).</summary>
+        public string? RequestedStory { get; private set; }
 
         /// <summary>The story's number for the shot being filmed, or 0 between shots.</summary>
         public int PlayingShot
@@ -63,6 +67,7 @@ namespace ManaEditor.Code.Stories
             }
             IsPreparing = true;
             StopRequested = false;
+            RequestedStory = story.Path;
             var what = story.Title;
             if (shot != null)
             {
@@ -185,6 +190,11 @@ namespace ManaEditor.Code.Stories
 
         public void ShotEnded()
         {
+            if (_cues.Count > 0)
+            {
+                ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"Story preview: shot {PlayingShot} played {_played} of {_cues.Count} sounds");
+            }
+            _played = 0;
             _shotClock.Reset();
             _cues = new();
         }
@@ -241,6 +251,10 @@ namespace ManaEditor.Code.Stories
                 options = new ManaAudioPlayOptions { Volume = volume, Loop = true, Bus = ManaAudioBus.Music };
             }
             _voices.Add(_audio.Play(clip, options));
+            if (!loop)
+            {
+                _played++;
+            }
             _voices.RemoveAll(voice => !voice.IsPlaying);
         }
 

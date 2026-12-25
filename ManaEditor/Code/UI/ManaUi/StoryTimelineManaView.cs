@@ -92,6 +92,16 @@ internal static class StoryTimelineManaView
         }
 
         Refresh();
+        // Follows a preview asked for elsewhere (a script command) onto its story.
+        details.BindPolled(b => b.Tag, () =>
+        {
+            if (preview.RequestedStory is { } wanted && wanted != selected && paths.Contains(wanted))
+            {
+                Show(wanted);
+                picker.SelectedIndex = paths.IndexOf(wanted);
+            }
+            return null;
+        });
         return new Grid().Columns("*").Rows("Auto, *", 10).Padding(12).Children(
             new Grid().Columns("*, Auto", 8).Rows("Auto").Children(picker, new Button().Label("Refresh").OnClick(Refresh).GridColumn(1)),
             details.GridRow(1));

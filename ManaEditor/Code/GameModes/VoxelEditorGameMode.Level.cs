@@ -1052,7 +1052,7 @@ namespace Mana.Code.GameModes
                 {
                     shot = command.Count;
                 }
-                _viewModel.Stories.Request(ManaEditor.Code.Stories.StoryTimeline.Load(ManaCommandRunner.RequirePath(command)), shot);
+                _viewModel.Stories.Request(ManaEditor.Code.Stories.StoryTimeline.Load(Path.GetFullPath(ManaCommandRunner.RequirePath(command))), shot);
             });
             runner.Register("scale_box", command => RunScaleBoxCommand(command.Name, command.Position));
             runner.Register("viewport_menu", command => ViewportMenu.RunViewportMenuCommand(command.Name, command.Position));
