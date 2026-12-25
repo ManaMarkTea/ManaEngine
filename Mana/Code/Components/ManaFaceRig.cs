@@ -7,12 +7,14 @@ namespace Mana.Code.Components;
 public readonly record struct ManaFacePose(float Open = 0, float Round = 0, float Blink = 0,
     float Brow = 0, float Gaze = 0, float Nod = 0, float Tilt = 0);
 
-/// <summary>Bind once at rest. Only the mouth is required. Apply default to restore the authored pose. Without
-/// <paramref name="moveHead"/> nod and tilt are ignored and the head is left to whatever else poses it.</summary>
+/// <summary>Bind once at rest. Only the mouth is required. Apply default to restore the authored pose.</summary>
 public sealed class ManaFaceRig
 {
     private readonly List<Action<ManaFacePose>> _parts = [];
 
+    /// <summary>Binds to an actor's face parts.</summary>
+    /// <param name="actor">The character, with a Mouth node and whatever else of the face it has.</param>
+    /// <param name="moveHead">Without it nod and tilt are ignored and the head is left to whatever else poses it.</param>
     public ManaFaceRig(ManaSceneNode actor, bool moveHead = true)
     {
         var mouth = ManaPrefabs.Find(actor, "Mouth")

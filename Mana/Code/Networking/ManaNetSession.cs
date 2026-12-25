@@ -25,6 +25,10 @@ namespace Mana.Code.Networking
     {
         /// <summary>Seconds between clock pings; the clock keeps the answer with the shortest round trip of the last few.</summary>
         public const double PingInterval = 1.0;
+
+        /// <summary>The port a LAN host's relay listens on, and a ws:// address without one means. Here, not on the
+        /// desktop-only relay server, so the browser build can read it too.</summary>
+        public const int DefaultRelayPort = 7777;
         private const int ClockSamples = 8;
 
         private IManaNetTransport _transport;
@@ -95,7 +99,7 @@ namespace Mana.Code.Networking
             var builder = new UriBuilder(address);
             if (new Uri(address).IsDefaultPort && builder.Scheme == "ws")
             {
-                builder.Port = ManaWebSocketRelayServer.DefaultPort;
+                builder.Port = DefaultRelayPort;
             }
             return builder.Uri;
         }

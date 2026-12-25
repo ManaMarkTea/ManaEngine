@@ -297,6 +297,9 @@ namespace ManaEditor.Code.Stories
             Resolve(story, timeline.Path, contentRoot, root);
             File.WriteAllText(System.IO.Path.Combine(takes, "Story.json"), story.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
+#if MANA_BROWSER
+            throw new PlatformNotSupportedException("Story previews are made on the desktop.");
+#else
             var workspace = new ManaStories.StoryWorkspace(root, ManaStories.StoryWorkspace.FindEngine(root));
             ManaStories.StoryChecker.Normalize(story, System.IO.Path.GetFileNameWithoutExtension(timeline.Path));
             if (shot != null)
@@ -318,6 +321,7 @@ namespace ManaEditor.Code.Stories
                 shots = [shot.Value];
             }
             return new StoryPreviewScript(timeline.Path, script, timeline.Fps, shots, audio);
+#endif
         }
 
         /// <summary>Characters by id to their prefab, and recorded lines to their files -- what the story compiler

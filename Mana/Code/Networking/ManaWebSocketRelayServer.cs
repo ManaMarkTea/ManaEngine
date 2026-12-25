@@ -16,7 +16,7 @@ namespace Mana.Code.Networking
     [UnsupportedOSPlatform("browser")]
     public sealed class ManaWebSocketRelayServer : IDisposable
     {
-        public const int DefaultPort = 7777;
+        public const int DefaultPort = ManaNetSession.DefaultRelayPort;
         private const string Magic = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
         private readonly TcpListener _listener;
         private readonly CancellationTokenSource _stop = new();

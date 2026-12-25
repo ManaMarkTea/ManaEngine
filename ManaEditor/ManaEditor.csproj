@@ -83,8 +83,9 @@
          network to listen on; the browser build leaves the LiveScan code out (MANA_BROWSER). -->
     <ProjectReference Include="..\ManaLidar.Core\ManaLidar.Core.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
     <ProjectReference Include="..\ManaVoices\ManaVoices.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
-    <!-- Story reels: the compiler behind the Story Timeline preview and the story command line (managed only, so the browser build carries it). -->
-    <ProjectReference Include="..\ManaStories\ManaStories.csproj" />
+    <!-- Story reels: the builder behind the Story Timeline preview and the story command line. Desktop only: it writes
+         takes and runs the app and ffmpeg. -->
+    <ProjectReference Include="..\ManaStories\ManaStories.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
     <!-- Games live in their own repo, which references this project and registers them (ManaGames/). -->
     <InternalsVisibleTo Include="ManaGames" />
     <InternalsVisibleTo Include="ManaTests" />
