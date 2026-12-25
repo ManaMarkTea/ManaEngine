@@ -40,7 +40,8 @@ namespace Mana.Code.Nodes
             _marker = new ManaSceneNode(context, Matrix4x4.CreateTranslation(new Vector3(0.0f, MarkerHeight * 0.5f, 0.0f)))
             {
                 Name = "Player Start Marker",
-                IncludeInEnvironmentCapture = false
+                IncludeInEnvironmentCapture = false,
+                IsEditorHelper = true
             };
             _marker.Components.Add(new MeshRendererComponent(
                 _marker,
@@ -53,7 +54,8 @@ namespace Mana.Code.Nodes
             _facing = new ManaSceneNode(context, Matrix4x4.CreateTranslation(new Vector3(0.0f, 0.15f, MarkerHalfWidth + 0.35f)))
             {
                 Name = "Player Start Facing",
-                IncludeInEnvironmentCapture = false
+                IncludeInEnvironmentCapture = false,
+                IsEditorHelper = true
             };
             _facing.Components.Add(new MeshRendererComponent(
                 _facing,

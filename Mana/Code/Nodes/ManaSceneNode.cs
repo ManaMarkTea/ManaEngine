@@ -355,6 +355,9 @@ namespace Mana.Code.Nodes
             foreach (var child in Children) child.CollectGpuParticles(output);
         }
 
+        /// <summary>Editor furniture (a Player Start's marker): not drawn while the viewport's gizmos are off, so a story or a clean picture leaves it out.</summary>
+        public bool IsEditorHelper { get; set; }
+
         /// <param name="output">Gets a render instance per visible mesh in this subtree.</param>
         /// <param name="postEffects">Post effects covering this whole subtree already (a scene's), a bit per slot.</param>
         public void CollectRenderMeshInstances(List<ManaRenderMeshInstance> output, byte postEffects = 0)
@@ -366,6 +369,10 @@ namespace Mana.Code.Nodes
         // beneath (see ManaGlowComponent), leaving the shared materials untouched.
         private void CollectRenderMeshInstances(List<ManaRenderMeshInstance> output, bool includeInEnvironmentCapture, Components.ManaGlowComponent? glow, string? staticBatchKey, byte postEffects)
         {
+            if (IsEditorHelper && !UI.ManaEditorGizmos.Visible)
+            {
+                return;
+            }
             postEffects |= global::Mana.Code.Components.ManaPostEffectComponent.Bits(this, ManaPostEffectScope.Children);
             foreach (var component in Components)
             {
