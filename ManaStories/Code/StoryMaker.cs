@@ -144,6 +144,13 @@ namespace ManaStories
         {
             var (file, args) = HostCommand(options);
             args.AddRange(["--window-size", $"{width}x{height}", "--mute", "--command-file", scriptPath]);
+            if (OperatingSystem.IsMacOS() && File.Exists("/usr/bin/caffeinate"))
+            {
+                // macOS stops drawing a window once the display sleeps (or the window is hidden), and a take waits for
+                // its frames: keep the display and the Mac awake until the app quits.
+                args.InsertRange(0, ["-dims", file]);
+                file = "/usr/bin/caffeinate";
+            }
             if (OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))
                 && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
             {
