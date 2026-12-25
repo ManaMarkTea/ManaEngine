@@ -156,6 +156,8 @@ def validate(story):
                 problems.append(f"{where}: \"{pose_name}\" needs a position and a target, each [x, y, z].")
         if shot.get("retro") not in (None, "off", *RETRO_LOOKS):
             problems.append(f"{where}: retro must be one of {', '.join(RETRO_LOOKS)} or \"off\".")
+        if "exposure" in shot and not (isinstance(shot["exposure"], (int, float)) and 0.05 <= shot["exposure"] <= 4):
+            problems.append(f"{where}: exposure must be a number from 0.05 to 4.")
         for item in shot.get("set", []):
             problems += check_place(item, where, placed)
         talking_until = {}
@@ -345,6 +347,7 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
     fps = int(story["fps"])
     commands = [{"type": "gizmos", "visible": False}]
     current_level = None
+    uses_exposure = "exposure" in story or any("exposure" in shot for shot in story["shots"])
     for index, shot in enumerate(story["shots"]):
         folder = frames_dir / f"{index + 1:02d}"
         if shot["level"] != current_level:
@@ -357,6 +360,10 @@ def build_script(story, frames_dir, titles, ffmpeg="ffmpeg"):
         commands += shot.get("commands", [])
         commands += [place_command(item) for item in shot.get("set", [])]
 
+        # Exposure holds until changed, so once any shot dims, every shot says its own (0.92 is the engine's default).
+        if uses_exposure:
+            commands.append({"type": "lighting", "name": "exposure",
+                             "value": float(shot.get("exposure", story.get("exposure", 0.92)))})
         sky = shot.get("sky")
         if sky:
             start = {"type": "sky", "name": sky.get("name", "DayNightCycle")}

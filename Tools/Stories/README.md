@@ -47,6 +47,7 @@ python Tools/Stories/story.py <story> --encode-only                      # re-ca
       "fov": 60,                                // vertical degrees
       "seconds": 4,
       "sky": { "name": "DayNightCycle", "timeOfDay": 0.8, "toTimeOfDay": 0.9 },   // optional
+      "exposure": 0.5,                                                    // optional: dims (or brightens) this shot
       "actions": [                              // the timeline, "at" seconds into the shot
         { "at": 0.2, "type": "walk", "name": "Mio", "position": [48, 0, 48], "seconds": 1.5 },
         { "at": 1.8, "type": "face", "name": "Mio", "target": [48, 1, 53] },
