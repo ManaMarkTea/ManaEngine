@@ -9,13 +9,14 @@ A story (JSON, the format below) becomes a 1080 x 1920 MP4 for Instagram or TikT
   (`brew install ffmpeg`). A game's reel command (Brindle Bay's `--reel`) calls it in
   process after resolving its characters.
 - `generate.py "<idea>"` (Python, still) asks Claude for a story, checks it, films a small preview and shows Claude
-  three frames of each shot to fix framing, scale and blocking, and saves it in `Content/Stories/`. Needs an Anthropic
+  three frames of each shot to fix framing, scale and blocking, and saves it in a game repo's
+  `Games/Shorts/Content/Stories/` (the engine holds no content: stories live with the games). Needs an Anthropic
   API key. It and `catalog.py` (what a story can use: levels, models with sizes, clips, prefabs, music, sounds, fonts)
   still import `story.py`, which is kept for them only.
 
 ```bash
-dotnet run --project ManaEditor -- --story "$PWD/Content/Stories/<Title>.json" --draft    # half size, ~4x quicker: check it
-dotnet run --project ManaEditor -- --story "$PWD/Content/Stories/<Title>.json"            # -> Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4
+dotnet run --project ManaEditor -- --story "$PWD/Games/<Name>/Content/Stories/<Title>.json" --draft    # half size, ~4x quicker: check it
+dotnet run --project ManaEditor -- --story "$PWD/Games/<Name>/Content/Stories/<Title>.json"            # -> Artifacts/Reels/<situation>_YYYY-MM-DD/Reel_NN.mp4
 dotnet run --project ManaEditor -- --story <story> --check                                 # only the checker
 dotnet run --project ManaEditor -- --story <story> --encode-only --takes <folder>          # re-mix and re-encode frames already rendered
 dotnet run --project ManaEditor -- --story <story> --shot 3 --draft                        # just shot 3 (or 2,4), to look at it quickly

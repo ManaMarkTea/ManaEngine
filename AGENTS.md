@@ -216,7 +216,8 @@ Patterns that work:
   they keep moving along their path.
 - **A picture of play:** `play`, `wait` ~120 frames, `screenshot`. Editor screenshots include the panels: crop to
   the viewport, whose rectangle depends on the layout (open the PNG once and read it off).
-- **Story videos** (portrait MP4s for Instagram/TikTok): a story is `Content/Stories/*.json` (shots with sets, an action
+- **Story videos** (portrait MP4s for Instagram/TikTok): a story is a game's `Games/<Name>/Content/Stories/*.json` in the ManaGames repo -- never the engine's, which holds no
+  content -- (shots with sets, an action
   timeline, titles, captions, cards, music, sounds); `ManaEditor --story <absolute path>` (`ManaStories`) checks, films
   (`--window-size 1080x1920`, xvfb and lavapipe on a headless server) and encodes it -- no Python; any ffmpeg will do (the engine draws
   captions and cards over the picture as it films: the `overlay` command). `Tools/Stories/generate.py "<idea>"` still has Claude write one

@@ -8,7 +8,8 @@
 Claude gets the story format (Tools/Stories/README.md) and the catalog of everything a story can use
 (Tools/Stories/catalog.py: levels, models with their sizes, characters and their animations, music, sounds), and
 answers with a story as JSON. story.py's checker reads it; whatever it finds wrong goes back to Claude to fix, up to
-three times. The story lands in Content/Stories/<title>.json -- edit it by hand and re-run story.py as much as you like.
+three times. The story lands in Games/Shorts/Content/Stories/<title>.json under the story root (a game repo -- the
+engine holds no content) -- edit it by hand and film it with ManaEditor --story as much as you like.
 """
 import argparse
 import base64
@@ -184,7 +185,7 @@ def main():
     parser.add_argument("idea", help="what the video is about, in a sentence or a paragraph")
     parser.add_argument("--seconds", type=int, default=15, help="roughly how long (default 15)")
     parser.add_argument("--retro", choices=story_tool.RETRO_LOOKS, help="insist on a retro look")
-    parser.add_argument("--out", help="where to save the story (default Content/Stories/<title>.json)")
+    parser.add_argument("--out", help="where to save the story (default Games/Shorts/Content/Stories/<title>.json)")
     parser.add_argument("--reviews", type=int, default=1,
                         help="times Claude looks at a small preview of its shots and fixes them (0 skips; default 1)")
     parser.add_argument("--draft", action="store_true", help="then render a quick half-size preview")
@@ -192,7 +193,7 @@ def main():
     options = parser.parse_args()
 
     story = generate(options.idea, options.seconds, options.retro, reviews=options.reviews)
-    out = Path(options.out) if options.out else ROOT / "Content" / "Stories" / f"{story['title'].title()}.json"
+    out = Path(options.out) if options.out else ROOT / "Games" / "Shorts" / "Content" / "Stories" / f"{story['title'].title()}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(story, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     total = sum(float(shot["seconds"]) for shot in story["shots"])

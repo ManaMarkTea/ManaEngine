@@ -1,6 +1,6 @@
 """Turns a story -- shots with sets, actors, titles and captions -- into a portrait video for Instagram/TikTok stories.
 
-    python Tools/Stories/story.py "Content/Stories/Night Shift.json"            # check, script, render, encode
+    python Tools/Stories/story.py "Games/Shorts/Content/Stories/Night Shift.json"   # check, script, render, encode
     python Tools/Stories/story.py <story> --draft                                # a quick half-size preview first
     python Tools/Stories/story.py <story> --check                                # only check the story
     python Tools/Stories/story.py <story> --script-only                          # just write the command script
