@@ -31,7 +31,11 @@ namespace Mana.Code.Levels
         Prefab,
 
         /// <summary>A <see cref="Nodes.ManaTerrainNode"/> heightfield, whose heights and paint are written into the level.</summary>
-        Terrain
+        Terrain,
+
+        /// <summary>Another level placed in this one: a town made of its locations. Only the reference is saved; the
+        /// referenced level's nodes load beneath it, and editing that level changes every place it is placed.</summary>
+        Level
     }
 
     /// <summary>
@@ -58,6 +62,12 @@ namespace Mana.Code.Levels
 
         /// <summary>Asset reference for <see cref="ManaLevelSourceKind.Mesh"/> -- a path, or a zip-encoded entry.</summary>
         public string? Asset { get; init; }
+
+        /// <summary>For <see cref="ManaLevelSourceKind.Level"/>: the level placed, content-relative (<c>@Game/Levels/...</c>).</summary>
+        public string? Level { get; init; }
+
+        /// <summary>For <see cref="ManaLevelSourceKind.Level"/>: the point of the placed level that lands on this node.</summary>
+        public Vector3 LevelOrigin { get; init; }
 
         /// <summary>A mesh whose parts may be batched by the renderer; saved back as the level's mergeParts.</summary>
         public bool MergeParts { get; init; }

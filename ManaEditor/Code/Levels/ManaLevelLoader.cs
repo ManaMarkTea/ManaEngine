@@ -155,6 +155,10 @@ namespace ManaEditor.Code.Levels
             }
 
             public string[] PrefabBranch { get; set; } = [];
+
+            /// <summary>The levels being placed inside one another, outermost first: a level that would place itself
+            /// (or an ancestor) is refused rather than loaded for ever.</summary>
+            public string[] LevelBranch { get; set; } = [];
             public Action<ManaLevelNode>? PreparePrefab { get; init; }
             public ManaContext Context { get; }
 
@@ -299,7 +303,7 @@ namespace ManaEditor.Code.Levels
                         state.Scene.Children.Remove(node);
                     }
                 }
-                if (entry.Kind is not (ManaLevelSourceKind.Group or ManaLevelSourceKind.Prefab))
+                if (entry.Kind is not (ManaLevelSourceKind.Group or ManaLevelSourceKind.Prefab or ManaLevelSourceKind.Level))
                 {
                     foreach (var child in entry.Children ?? [])
                     {
@@ -376,6 +380,9 @@ namespace ManaEditor.Code.Levels
                         state.PrefabBranch = ancestors;
                     }
                     return instance;
+
+                case ManaLevelSourceKind.Level:
+                    return LoadLevelInstance(entry, state, parent);
 
                 case ManaLevelSourceKind.Group:
                     return LoadGroup(entry, state, parent);
@@ -455,6 +462,68 @@ namespace ManaEditor.Code.Levels
                 default:
                     return null;
             }
+        }
+
+        /// <summary>
+        /// Another level placed here: a group carrying the reference, and beneath it the level's nodes shifted so its
+        /// <see cref="ManaLevelNode.LevelOrigin"/> lands on the group. The placed level's own player start, game modes
+        /// and sky stay its own -- the level placing it has its. Its nodes are not saved here: capture writes the
+        /// reference only, as it does for a prefab.
+        /// </summary>
+        private static ManaSceneNode LoadLevelInstance(ManaLevelNode entry, LoadState state, ManaSceneNode? parent)
+        {
+            var instance = LoadGroup(new ManaLevelNode
+            {
+                Name = entry.Name, Position = entry.Position, Rotation = entry.Rotation, Scale = entry.Scale, Scripts = entry.Scripts
+            }, state, parent);
+            var origin = entry.LevelOrigin is { Length: >= 3 } o ? new Vector3(o[0], o[1], o[2]) : Vector3.Zero;
+            instance.LevelSource = new ManaLevelSource { Kind = ManaLevelSourceKind.Level, Level = entry.Level, LevelOrigin = origin };
+            if (string.IsNullOrWhiteSpace(entry.Level))
+            {
+                state.Result.Warnings.Add($"Level instance '{entry.Name}' names no level.");
+                return instance;
+            }
+            var contentRoot = ManaContentLibrary.RootFor(state.Context.World);
+            var path = Mana.Code.Content.ManaContentMounts.FullPath(contentRoot, entry.Level);
+            if (path == null || !File.Exists(path))
+            {
+                state.Result.Warnings.Add($"Level instance '{entry.Name}': no level at '{entry.Level}'. The reference was kept.");
+                return instance;
+            }
+            if (state.LevelBranch.Contains(path, StringComparer.OrdinalIgnoreCase))
+            {
+                state.Result.Warnings.Add($"Level instance '{entry.Name}': '{entry.Level}' would place itself inside itself; left empty.");
+                return instance;
+            }
+            ManaLevel placed;
+            try
+            {
+                placed = ManaLevel.Load(path);
+            }
+            catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidDataException)
+            {
+                state.Result.Warnings.Add($"Level instance '{entry.Name}': '{entry.Level}' could not be read: {exception.Message}");
+                return instance;
+            }
+            // The placed level's nodes, moved so its origin sits on the instance (and turns with it).
+            var offset = LoadGroup(new ManaLevelNode { Name = "Placed level", Position = [-origin.X, -origin.Y, -origin.Z] }, state, instance);
+            var branch = state.LevelBranch;
+            state.LevelBranch = [.. branch, path];
+            try
+            {
+                foreach (var node in placed.Nodes)
+                {
+                    if (node.Kind != ManaLevelSourceKind.PlayerStart)
+                    {
+                        TryLoadNode(node, state, offset);
+                    }
+                }
+            }
+            finally
+            {
+                state.LevelBranch = branch;
+            }
+            return instance;
         }
 
         private static ManaSceneNode LoadGroup(ManaLevelNode entry, LoadState state, ManaSceneNode? parent)

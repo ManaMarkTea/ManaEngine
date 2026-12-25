@@ -170,6 +170,15 @@ namespace ManaEditor.Code.Levels
                     entry.Prefab = ManaPrefabRuntime.CaptureReference(node);
                     entry.Scripts = CaptureScripts(node);
                     return entry;
+                case ManaLevelSourceKind.Level:
+                    // The reference only: the placed level's nodes are that level's to save.
+                    entry.Level = source.Level;
+                    if (source.LevelOrigin != System.Numerics.Vector3.Zero)
+                    {
+                        entry.LevelOrigin = ToArray(source.LevelOrigin);
+                    }
+                    entry.Scripts = CaptureScripts(node);
+                    return entry;
                 case ManaLevelSourceKind.Group:
                     entry.Collision = CaptureCollision(node);
                     entry.Children = new List<ManaLevelNode>();

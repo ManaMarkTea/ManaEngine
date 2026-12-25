@@ -109,6 +109,7 @@ public static class TestRunner
         ("Mana", "pixel fx", PixelFxChecks.Run),
         ("ManaPixelFx", "parity with pixelfx", PixelFxParityChecks.Run),
         ("ManaStories", "Python's random, the checker, scripts and --shot", StoryBuilderChecks.Run),
+        ("ManaEditor", "level instances: a level placed in another", LevelInstanceChecks.Run),
         ("Mana", "moving colliders", MovingColliderChecks.Run),
         ("Mana", "box collider geometry", BoxColliderGeometryChecks.Run),
         ("Mana", "platformer 2D", Platformer2DChecks.Run),

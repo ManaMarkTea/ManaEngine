@@ -241,6 +241,13 @@ namespace ManaEditor.Code.Levels
 
         public string? Asset { get; set; }
 
+        /// <summary>On a level instance: the level placed here, content-relative (<c>@BrindleBay/Levels/Glasshouse Cafe.manalevel</c>).</summary>
+        public string? Level { get; set; }
+
+        /// <summary>On a level instance: the point of the placed level that lands on this node's position (and that it
+        /// turns about) -- a story set's stage centre, [48, 0, 48]. Zero when left out.</summary>
+        public float[]? LevelOrigin { get; set; }
+
         public float[]? Color { get; set; }
 
         /// <summary>
