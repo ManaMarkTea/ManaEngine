@@ -196,7 +196,8 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         {
             ManaWebGpuNativeHost.Current = new AndroidWebGpuHost(_window, _input, () => _nativeWindow);
             var controls = _controls;
-            _game = new VoxelPlayGameMode(null, ManaGraphicsBackendKind.WebGpu)
+            // An app of one game opens on its start level; the app of every game on the start screen.
+            _game = new VoxelPlayGameMode(Mana.Code.GameModes.ManaGameApp.StartLevel, ManaGraphicsBackendKind.WebGpu)
             {
                 OffersLevelSelect = true,
                 MenuMusic = "Assets/Audio/Music/Monkeys Spinning Monkeys.wav",

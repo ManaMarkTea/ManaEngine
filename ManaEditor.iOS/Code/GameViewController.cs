@@ -79,7 +79,8 @@ public sealed class GameViewController : UIViewController
         {
             ManaWebGpuNativeHost.Current = new IosWebGpuHost(_window, _input, (CAMetalLayer)_metal.Layer);
             // Opens on the start screen of levels; the pause button in play goes back to it.
-            _game = new VoxelPlayGameMode(null, ManaGraphicsBackendKind.WebGpu)
+            // An app of one game opens on its start level; the app of every game on the start screen.
+            _game = new VoxelPlayGameMode(Mana.Code.GameModes.ManaGameApp.StartLevel, ManaGraphicsBackendKind.WebGpu)
             {
                 OffersLevelSelect = true,
                 MenuMusic = "Assets/Audio/Music/Monkeys Spinning Monkeys.wav",

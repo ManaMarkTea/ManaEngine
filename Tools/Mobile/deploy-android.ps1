@@ -14,7 +14,9 @@ param(
     [string] $Commands,
     # Seconds of the app's log to print after launch.
     [int] $Console = 0,
-    [string] $Device = $env:ANDROID_SERIAL
+    [string] $Device = $env:ANDROID_SERIAL,
+    # One game as an app of its own (ManaGames.Android's -p:ManaGame): its folder name under Games/.
+    [string] $Game = ""
 )
 $ErrorActionPreference = "Stop"
 $sdk = $env:ANDROID_HOME
@@ -28,10 +30,13 @@ if (-not (& $adb devices | Select-String "`tdevice$")) {
 }
 
 $Project = (Resolve-Path $Project).Path
-dotnet build $Project -c $Configuration -t:SignAndroidPackage -v:q -nologo "-p:AndroidSdkDirectory=$sdk" "-p:JavaSdkDirectory=$jdk"
+$gameArgs = @()
+if ($Game) { $gameArgs = @("-p:ManaGame=$Game") }
+dotnet build $Project -c $Configuration -t:SignAndroidPackage -v:q -nologo "-p:AndroidSdkDirectory=$sdk" "-p:JavaSdkDirectory=$jdk" @gameArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # The package name is the project's ApplicationId; the apk is named after it.
 $package = ([xml](Get-Content $Project -Raw)).Project.PropertyGroup.ApplicationId | Where-Object { $_ } | Select-Object -First 1
+if ($Game) { $package = "com.mana.$($Game.ToLowerInvariant())" }
 $name = [IO.Path]::GetFileNameWithoutExtension($Project)
 $repo = Split-Path (Split-Path $Project)
 $apk = Get-ChildItem (Join-Path $repo "Artifacts/Bin/$name/$Configuration") -Recurse -Filter "$package-Signed.apk" | Sort-Object LastWriteTime | Select-Object -Last 1

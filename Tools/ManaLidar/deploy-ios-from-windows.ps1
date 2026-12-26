@@ -29,6 +29,8 @@ param(
     [ValidateSet("ManaLidar", "ManaEditor.iOS", "ManaGames.iOS")] [string] $App = "ManaLidar",
     # The games repo (ManaGames) whose committed HEAD is sent too and built against this engine, for ManaGames.iOS.
     [string] $Games = "",
+    # With ManaGames.iOS: one game (its folder under Games/) as an app of its own, beside the others on the phone.
+    [string] $Game = "",
     # An iPhone or iPad by name or UDID, when several are paired with the Mac.
     [string] $Device = $env:MANA_IOS_DEVICE,
     # Seconds of the app's own output (its log, a crash) to show after it launches.
@@ -191,7 +193,7 @@ if ($LASTEXITCODE -ne 0 -or $ResetSigning) {
 
 # A login shell (zsh -l), or dotnet is not on the PATH: a plain SSH command skips the Mac's profile.
 $steps = "security unlock-keychain -p `"`$(cat $signing/password)`" $signing/mana-signing.keychain-db 2>~/.mana-deploy/unlock.err || exit 77; " +
-    "cd ~/$deploy && GIT_LFS_SKIP_SMUDGE=1 git checkout --quiet --force --detach incoming && $($gamesArgs)APP=$App DEVICE=`"$Device`" CONSOLE=$(if ($Console -gt 0) { $Console } else { '' }) Tools/ManaLidar/deploy-ios.sh $Configuration"
+    "cd ~/$deploy && GIT_LFS_SKIP_SMUDGE=1 git checkout --quiet --force --detach incoming && $($gamesArgs)GAME=`"$Game`" APP=$App DEVICE=`"$Device`" CONSOLE=$(if ($Console -gt 0) { $Console } else { '' }) Tools/ManaLidar/deploy-ios.sh $Configuration"
 ssh @sshOptions -o BatchMode=yes $Mac "zsh -lc '$steps'"
 $code = $LASTEXITCODE
 

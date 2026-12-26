@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds an iOS app -- ManaLidar, APP=ManaEditor.iOS, or APP=ManaGames.iOS with GAMES=<games repo> -- and installs + launches it on the connected iPhone or iPad
-# (Mac only). Usage: Tools/ManaLidar/deploy-ios.sh [Debug|Release]    DEVICE=<udid or name> picks one when several are paired.
+# (Mac only). Usage: Tools/ManaLidar/deploy-ios.sh [Debug|Release]    DEVICE=<udid or name> picks one when several are paired;
+# GAME=<folder> with ManaGames.iOS builds that one game as its own app.
 # Installs with devicectl: `dotnet build -t:Run` hangs in mlaunch's install step here.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -52,8 +53,14 @@ rm -rf "$repo/Artifacts/Obj/$app_project/$config/net11.0-ios/ios-arm64/nativelib
 # A fresh bundle: the build adds files to an existing .app but never takes away one no longer in it (old section
 # prefabs lingered on the phone and the runner laid them).
 rm -rf "$repo/Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app
+# GAME=<folder> builds one game as an app of its own (ManaGames.iOS's ManaGame), under its own bundle id.
+game_args=()
+if [ -n "${GAME:-}" ]; then
+  game_args=("-p:ManaGame=$GAME")
+  bundle_id="com.mana.$(printf '%s' "$GAME" | tr '[:upper:]' '[:lower:]')"
+fi
 # The Mac updates Xcode by itself, often ahead of .NET for iOS, whose check refuses even a minor step.
-dotnet build "$repo/$app_project" -c "$config" --nologo -v:q -nodeReuse:false -p:ValidateXcodeVersion=false
+dotnet build "$repo/$app_project" -c "$config" --nologo -v:q -nodeReuse:false -p:ValidateXcodeVersion=false ${game_args[@]+"${game_args[@]}"}
 app="$(ls -d "$repo/Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app | head -1)"
 xcrun devicectl device install app --device "$device" "$app"
 if [ -n "${CONSOLE:-}" ]; then

@@ -1,8 +1,9 @@
 """Lists the files the mobile game carries: the engine's boot set (as the web build's) plus everything the bundled
 levels and the prefabs they place refer to -- model packs, models, sounds, pictures. One repo-relative path a line,
-"source|bundled path". Run from anywhere: python Tools/Mobile/game_assets.py [--sizes] [--games <games repo>]
+"source|bundled path". Run from anywhere: python Tools/Mobile/game_assets.py [--sizes] [--games <games repo> [--game <Name>]]
 --games bundles another repo's Games/<Name>/Content whole (the games read their own files by path from code) beside
-Content, where the engine mounts them, and scans its game code for the packs and sounds it names."""
+Content, where the engine mounts them, and scans its game code for the packs and sounds it names. --game keeps to one
+game (an app of its own): its folder and code only, and none of the engine's own levels."""
 import json, os, re, sys
 from pathlib import Path
 
@@ -49,9 +50,16 @@ def games_repo():
     return None
 
 
+def one_game():
+    if "--game" in sys.argv:
+        return sys.argv[sys.argv.index("--game") + 1]
+    return None
+
+
 def main():
     files = {}
     games = games_repo()
+    game = one_game()
     for asset in BOOT:
         files[asset] = find(asset)
     for shader in sorted((ROOT / "ManaGraphics/Assets/Shaders/WebGpu").rglob("*.wgsl")):
@@ -59,15 +67,25 @@ def main():
     # Content/ and each game's own (Games/<Name>/Content, its content mount), bundled where they sit in the repo.
     folders = [ROOT / "Content"] + sorted(p for p in (ROOT / "Games").glob("*/Content") if p.is_dir())
     content = [p for folder in folders for p in sorted(folder.rglob("*")) if p.suffix in CONTENT_KINDS and "Tests" not in p.parts]
+    if game:
+        # Prefabs and sheets a game may place stay; the engine's sample levels are another app's.
+        content = [p for p in content if p.suffix != ".manalevel"]
+        folders = []
     scanned = []
     if games:
-        for folder in sorted(p for p in (games / "Games").glob("*/Content") if p.is_dir()):
+        pattern = "*/Content"
+        if game:
+            pattern = f"{game}/Content"
+        for folder in sorted(p for p in (games / "Games").glob(pattern) if p.is_dir()):
             for item in sorted(folder.rglob("*")):
                 if item.is_file() and "Tests" not in item.relative_to(folder).parts:
                     files[item.relative_to(games).as_posix()] = item
                     if item.suffix in CONTENT_KINDS:
                         scanned.append(item)
-        scanned += sorted((games / "Games").glob("*/Code/**/*.cs"))
+        code = "*/Code/**/*.cs"
+        if game:
+            code = f"{game}/Code/**/*.cs"
+        scanned += sorted((games / "Games").glob(code))
     # The start screen's level pictures.
     for folder in folders:
         for picture in sorted((folder / "Levels/Pictures").glob("*.jpg")):
