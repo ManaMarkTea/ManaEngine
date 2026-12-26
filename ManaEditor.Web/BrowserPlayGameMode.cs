@@ -34,6 +34,7 @@ namespace ManaEditor.Web
             Mana.Code.GameModes.ManaTouchControls.Pointer => "pointer",
             Mana.Code.GameModes.ManaTouchControls.TwinStick => "twin",
             Mana.Code.GameModes.ManaTouchControls.Drive => "drive",
+            Mana.Code.GameModes.ManaTouchControls.Fingers => "fingers",
             _ => "stick"
         };
 

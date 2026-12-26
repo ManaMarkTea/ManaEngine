@@ -88,6 +88,7 @@ public static class TestRunner
         ("Mana", "pawn movement", PawnMovementChecks.Run),
         ("Mana", "pawn landing", PawnLandingChecks.Run),
         ("Mana", "mouse gesture latch", MouseGestureLatchChecks.Run),
+        ("Mana", "touch input", TouchInputChecks.Run),
         ("Mana", "rotation conversion", RotationChecks.Run),
         ("Mana", "mesh batch", MeshBatchChecks.Run),
         ("ManaGraphics", "render-only static mesh batches", StaticRenderBatchChecks.Run),

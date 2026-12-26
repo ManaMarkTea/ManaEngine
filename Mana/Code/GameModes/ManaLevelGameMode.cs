@@ -167,7 +167,13 @@ namespace Mana.Code.GameModes
         TwinStick,
 
         /// <summary>Steer left and right (A/D) under the left thumb; Gas (W), Brake (S), Handbrake (Space) and Reset (R) under the right -- a car.</summary>
-        Drive
+        Drive,
+
+        /// <summary>
+        /// Nothing drawn by the host and the whole screen for the picture: every finger, and the tilt, go to the mode
+        /// through <see cref="Input.ManaTouchInput.Shared"/>, which draws its own controls. A quick tap still clicks.
+        /// </summary>
+        Fingers
     }
 
     /// <summary>A touch button for one key, labelled for what it does now (<see cref="ManaLevelGameMode.TouchAction"/>).</summary>
@@ -268,7 +274,7 @@ namespace Mana.Code.GameModes
         /// <summary>The most specific any mode asks for; with no mode at all, the stick that flies the free camera.</summary>
         public static ManaTouchControls TouchControlsFor(IReadOnlyCollection<ManaLevelGameMode> modes)
         {
-            foreach (var scheme in new[] { ManaTouchControls.Swipe, ManaTouchControls.Drive, ManaTouchControls.TwinStick, ManaTouchControls.Stick })
+            foreach (var scheme in new[] { ManaTouchControls.Fingers, ManaTouchControls.Swipe, ManaTouchControls.Drive, ManaTouchControls.TwinStick, ManaTouchControls.Stick })
             {
                 if (modes.Any(mode => mode.TouchControls == scheme))
                 {

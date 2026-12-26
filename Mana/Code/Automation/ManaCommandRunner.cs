@@ -416,6 +416,47 @@ namespace Mana.Code.Automation
                 Context.World.IrradianceSettings.WebGpuDebugMode = mode;
             });
 
+            // A finger for modes that draw their own touch controls: down/move/up with Count as its id, or tilt.
+            Register("touch", command =>
+            {
+                var touch = Mana.Code.Input.ManaTouchInput.Shared;
+                var name = command.Name ?? "";
+                if (name == "clear")
+                {
+                    touch.Clear();
+                    return;
+                }
+                var p = command.Position ?? throw new InvalidDataException("Command file: 'touch' needs a position.");
+                if (name == "tilt")
+                {
+                    if (p.Length < 3)
+                    {
+                        throw new InvalidDataException("Command file: 'touch' tilt needs [x, y, z] gravity.");
+                    }
+                    touch.Gravity = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(p[0], p[1], p[2]));
+                    return;
+                }
+                if (p.Length < 2)
+                {
+                    throw new InvalidDataException("Command file: 'touch' needs [x, y] shares of the window.");
+                }
+                var at = new System.Numerics.Vector2(p[0], p[1]);
+                switch (name)
+                {
+                    case "down":
+                        touch.Begin(command.Count, at);
+                        break;
+                    case "move":
+                        touch.Move(command.Count, at);
+                        break;
+                    case "up":
+                        touch.End(command.Count);
+                        break;
+                    default:
+                        throw new InvalidDataException("Command file: 'touch' name is down, move, up, tilt or clear.");
+                }
+            });
+
             Register("wind", command =>
             {
                 // position: [speed m/s, direction in degrees clockwise from -Z, gustiness 0..1]; any can be left off.

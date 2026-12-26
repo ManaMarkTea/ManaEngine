@@ -16,6 +16,7 @@ namespace ManaEditor.iOS;
 /// X the mode's context key or the bow); over the game, a drag holds the right mouse button to look round.</item>
 /// <item>Drive: the same, with RT gas and LT brake beside the diamond, A the handbrake and Y reset.</item>
 /// <item>Swipe (the runner): nothing on screen; a swipe left, right, up or down taps that arrow key.</item>
+/// <item>Fingers: nothing on screen; every finger goes to <see cref="ManaTouchInput.Shared"/> for the mode's own controls.</item>
 /// </list>
 /// In both, a finger that barely moves is a tap that clicks (the HUD's buttons), and while a menu is up a drag scrolls.
 /// </summary>
@@ -56,7 +57,7 @@ public sealed class TouchControlsView : UIView
     public Func<bool> SideOn { get; set; } = () => false;
 
     /// <summary>The bar is up: in play, with the stick and buttons (swipes and menus have the whole screen).</summary>
-    public bool ShowsBar => GameControls() && !Swiping;
+    public bool ShowsBar => GameControls() && !Bare;
 
     /// <summary>How much of the bottom the controls take, in points: the game draws its bar there and its picture above.</summary>
     public nfloat BarHeight => ShowsBar ? BarContent + SafeAreaInsets.Bottom : 0;
@@ -170,6 +171,13 @@ public sealed class TouchControlsView : UIView
 
     private bool Swiping => Scheme() == ManaTouchControls.Swipe;
 
+    private bool Handing => Scheme() == ManaTouchControls.Fingers;
+
+    // Nothing of ours on screen: swipes, or the mode's own controls.
+    private bool Bare => Swiping || Handing;
+
+    private CGPoint Share(CGPoint at) => new((double)at.X / Math.Max(1.0, (double)Bounds.Width), (double)at.Y / Math.Max(1.0, (double)Bounds.Height));
+
     public override void TouchesBegan(NSSet touches, UIEvent? evt)
     {
         foreach (UITouch touch in touches)
@@ -188,6 +196,12 @@ public sealed class TouchControlsView : UIView
             {
                 finger.Kind = "swipe";
                 _input.Mouse.Move(ToVector(at));
+            }
+            else if (Handing)
+            {
+                finger.Kind = "finger";
+                _input.Mouse.Move(ToVector(at));
+                ManaTouchInput.Shared.Begin(FingerId(touch), ToVector(Share(at)));
             }
             else if (ButtonAt(at) is { } button)
             {
@@ -262,6 +276,13 @@ public sealed class TouchControlsView : UIView
                 case "stick":
                     MoveStick(finger, at);
                     break;
+                case "finger":
+                    if (!finger.Moved && Distance(at, finger.Start) > TapSlop)
+                    {
+                        finger.Moved = true;
+                    }
+                    ManaTouchInput.Shared.Move(FingerId(touch), ToVector(Share(at)));
+                    break;
                 case "look":
                     if (!finger.Moved && Distance(at, finger.Start) > TapSlop)
                     {
@@ -316,6 +337,15 @@ public sealed class TouchControlsView : UIView
                     break;
                 case "key" when finger.Button != null:
                     Press(finger.Button, false);
+                    break;
+                case "finger":
+                    ManaTouchInput.Shared.End(FingerId(touch));
+                    if (!finger.Moved && touch.Timestamp - finger.StartTime < 0.4)
+                    {
+                        // A tap is also a click, so the mode's own buttons work.
+                        _input.Mouse.Down(MouseButton.Left);
+                        _input.Mouse.Up(MouseButton.Left);
+                    }
                     break;
                 case "stick":
                     foreach (var key in new[] { Key.W, Key.A, Key.S, Key.D })
@@ -400,7 +430,8 @@ public sealed class TouchControlsView : UIView
     public void Refresh()
     {
         var game = GameControls();
-        var buttons = game && !Swiping;
+        var buttons = game && !Bare;
+        ManaTouchInput.Shared.Aspect = (float)((double)Bounds.Width / Math.Max(1.0, (double)Bounds.Height));
         var driving = Scheme() == ManaTouchControls.Drive;
         var shown = string.Empty;
         foreach (var button in _buttons)
@@ -428,7 +459,7 @@ public sealed class TouchControlsView : UIView
         CATransaction.DisableActions = true;
         _stickHome.Hidden = !buttons || _fingers.Values.Any(f => f.Kind == "stick");
         CATransaction.Commit();
-        if (!game && (_fingers.Values.Any(f => f.Kind is "stick" or "key" or "look" or "swipe") || _buttons.Any(b => b.Latched)))
+        if (!game && (_fingers.Values.Any(f => f.Kind is "stick" or "key" or "look" or "swipe" or "finger") || _buttons.Any(b => b.Latched)))
         {
             Reset();
         }
@@ -526,6 +557,7 @@ public sealed class TouchControlsView : UIView
             Press(finger.Button, false);
         }
         _fingers.Clear();
+        ManaTouchInput.Shared.Clear();
         _stickBase.Hidden = true;
         _stickKnob.Hidden = true;
         _input.ReleaseAll();
@@ -554,6 +586,9 @@ public sealed class TouchControlsView : UIView
         _stickKnob.Hidden = false;
         CATransaction.Commit();
     }
+
+    // NativeHandle or IntPtr alike, as a number the shared touch state can key on.
+    private static long FingerId(UITouch touch) => ((IntPtr)touch.Handle).ToInt64();
 
     private static Vector2 ToVector(CGPoint point) => new((float)point.X, (float)point.Y);
 

@@ -28,6 +28,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     private AndroidWindow? _window;
     private SurfaceView? _surfaceView;
     private TouchControlsView? _controls;
+    private AndroidTilt? _tilt;
     private VoxelPlayGameMode? _game;
     private nint _nativeWindow;
     private ManaUI.Thickness _insets;
@@ -55,6 +56,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         _surfaceView.Holder!.AddCallback(this);
         root.AddView(_surfaceView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
         _controls = new TouchControlsView(this, _input);
+        _tilt = new AndroidTilt(this);
         root.AddView(_controls, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
         root.SetOnApplyWindowInsetsListener(new InsetsListener(this));
         SetContentView(root);
@@ -169,12 +171,14 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     {
         base.OnPause();
         _controls?.Reset();
+        _tilt?.Stop();
         _window?.SetPaused(true);
     }
 
     protected override void OnResume()
     {
         base.OnResume();
+        _tilt?.Start();
         if (_game != null && _surfaceView?.Holder?.Surface?.IsValid == true)
         {
             _window?.SetPaused(false);

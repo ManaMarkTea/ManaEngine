@@ -5,6 +5,7 @@
 //   pointer nothing on screen; a finger is the mouse, a pinch the wheel -- menus and boards
 //   twin    a stick to move, a stick that aims and fires, A/B/X/Y and RT for the mode's keys -- a twin-stick shooter
 //   drive   steer left/right, RT gas, LT brake, A handbrake, Y reset -- a car
+//   fingers nothing on screen; every finger and the tilt go to the mode, which draws its own controls; a tap clicks
 // X is a mode's context button when it offers one ("Get in" for E): it pulses while offered.
 // Pointer capture keeps independent fingers on movement, look and action buttons.
 const SWIPE_DISTANCE = 26;
@@ -84,9 +85,32 @@ export function installTouchControls(graphics, openMenu, game) {
         const [a, b] = [...fingers.values()];
         return Math.hypot(a.x - b.x, a.y - b.y);
     };
+    const share = event => {
+        const rect = canvas.getBoundingClientRect();
+        return [(event.clientX - rect.left) / Math.max(1, rect.width), (event.clientY - rect.top) / Math.max(1, rect.height)];
+    };
     const canvasReset = () => {
+        if (scheme === 'fingers') { game?.TouchClear?.(); }
         fingers.clear();
         mouseUp();
+    };
+    // Tilt for modes that steer by it; Safari asks once, from inside a touch.
+    let tiltAsked = false;
+    const listenTilt = () => {
+        window.addEventListener('deviceorientation', event => {
+            if (event.beta === null || event.gamma === null) { return; }
+            const turn = (screen.orientation?.angle ?? window.orientation ?? 0) | 0;
+            game?.SetTilt?.(event.beta, event.gamma, turn);
+        });
+    };
+    const askTilt = () => {
+        if (tiltAsked) { return; }
+        tiltAsked = true;
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission().then(state => { if (state === 'granted') { listenTilt(); } }).catch(() => {});
+        } else {
+            listenTilt();
+        }
     };
     // Otherwise the browser follows a touch with mouse events of its own, and each tap lands twice.
     canvas.addEventListener('touchstart', event => {
@@ -99,6 +123,12 @@ export function installTouchControls(graphics, openMenu, game) {
         const finger = {x:event.clientX, y:event.clientY, startX:event.clientX, startY:event.clientY, swiped:false};
         fingers.set(event.pointerId, finger);
         if (scheme === 'swipe') { return; }
+        if (scheme === 'fingers') {
+            askTilt();
+            graphics.OnMouseMove(...canvasPoint(event));
+            game?.TouchFinger?.(0, event.pointerId, ...share(event), canvas.clientWidth / Math.max(1, canvas.clientHeight));
+            return;
+        }
         if (fingers.size === 1) {
             graphics.OnMouseMove(...canvasPoint(event));
             graphics.OnMouseDown(0);
@@ -115,7 +145,10 @@ export function installTouchControls(graphics, openMenu, game) {
         event.preventDefault();
         finger.x = event.clientX;
         finger.y = event.clientY;
-        if (scheme === 'swipe') {
+        if (scheme === 'fingers') {
+            if (Math.hypot(finger.x - finger.startX, finger.y - finger.startY) > 10) { finger.swiped = true; }
+            game?.TouchFinger?.(1, event.pointerId, ...share(event), canvas.clientWidth / Math.max(1, canvas.clientHeight));
+        } else if (scheme === 'swipe') {
             const dx = finger.x - finger.startX;
             const dy = finger.y - finger.startY;
             if (!finger.swiped && Math.hypot(dx, dy) > SWIPE_DISTANCE) {
@@ -138,7 +171,10 @@ export function installTouchControls(graphics, openMenu, game) {
         const finger = fingers.get(event.pointerId);
         if (!finger) { return; }
         fingers.delete(event.pointerId);
-        if (scheme === 'swipe') {
+        if (scheme === 'fingers') {
+            game?.TouchFinger?.(2, event.pointerId, 0, 0, 0);
+        }
+        if (scheme === 'swipe' || scheme === 'fingers') {
             // A touch that never became a swipe is a tap: the Play Again and the menus still want clicking.
             if (!finger.swiped && event.type === 'pointerup') {
                 graphics.OnMouseMove(...canvasPoint(event));

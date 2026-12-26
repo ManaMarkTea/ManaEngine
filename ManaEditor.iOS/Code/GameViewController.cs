@@ -20,6 +20,7 @@ public sealed class GameViewController : UIViewController
     private VoxelPlayGameMode? _game;
     private NSObject[] _observers = Array.Empty<NSObject>();
     private readonly MetalView _metal = new();
+    private readonly IosTilt _tilt = new();
 
     public override bool PrefersStatusBarHidden() => true;
     public override bool PrefersHomeIndicatorAutoHidden => true;
@@ -42,10 +43,16 @@ public sealed class GameViewController : UIViewController
             NSNotificationCenter.DefaultCenter.AddObserver(UIApplication.WillResignActiveNotification, _ =>
             {
                 _controls.Reset();
+                _tilt.Stop();
                 _window.SetPaused(true);
             }),
-            NSNotificationCenter.DefaultCenter.AddObserver(UIApplication.DidBecomeActiveNotification, _ => _window.SetPaused(false)),
+            NSNotificationCenter.DefaultCenter.AddObserver(UIApplication.DidBecomeActiveNotification, _ =>
+            {
+                _tilt.Start();
+                _window.SetPaused(false);
+            }),
         };
+        _tilt.Start();
     }
 
     public override void ViewDidLayoutSubviews()
