@@ -103,6 +103,40 @@ namespace Mana.Code.Shapes
             Max = Vector3.Max(Max, Vector3.Max(a, Vector3.Max(b, c)));
         }
 
+        /// <summary>A triangle with a colour at each corner, blended across it (soft edges between bands of ground).</summary>
+        public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector4 colorA, Vector4 colorB, Vector4 colorC, Vector3 normalA, Vector3 normalB, Vector3 normalC)
+        {
+            var va = _geometry.AddVertex(Vertex(a, normalA, colorA));
+            var vb = _geometry.AddVertex(Vertex(b, normalB, colorB));
+            var vc = _geometry.AddVertex(Vertex(c, normalC, colorC));
+            _geometry.CreateFacesFromTriangle(va, vb, vc);
+            Min = Vector3.Min(Min, Vector3.Min(a, Vector3.Min(b, c)));
+            Max = Vector3.Max(Max, Vector3.Max(a, Vector3.Max(b, c)));
+        }
+
+        /// <summary>A quad with a colour at each corner, wound so it faces <paramref name="outward"/>.</summary>
+        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector4 colorA, Vector4 colorB, Vector4 colorC, Vector4 colorD, Vector3 outward)
+        {
+            var normal = Vector3.Cross(b - a, c - a);
+            if (normal.LengthSquared() < 1e-14f)
+            {
+                normal = Vector3.Cross(c - a, d - a);
+                if (normal.LengthSquared() < 1e-14f)
+                {
+                    return;
+                }
+            }
+            if (Vector3.Dot(normal, outward) < 0)
+            {
+                (b, d) = (d, b);
+                (colorB, colorD) = (colorD, colorB);
+                normal = -normal;
+            }
+            normal = Vector3.Normalize(normal);
+            Triangle(a, b, c, colorA, colorB, colorC, normal, normal, normal);
+            Triangle(a, c, d, colorA, colorC, colorD, normal, normal, normal);
+        }
+
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector4 color, Vector3 outward)
         {
             Triangle(a, b, c, color, outward);

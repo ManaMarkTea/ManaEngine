@@ -47,10 +47,19 @@ def atlas(name):
 
 
 def main():
-    output = ROOT / "Assets/Textures/Terrain"
+    # A game can make its own palette of the same pictures: --colors "r,g,b r,g,b r,g,b r,g,b" --output <folder> --name <prefix>.
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--colors", help="four linear r,g,b means, grass dirt rock sand")
+    parser.add_argument("--output", default=str(ROOT / "Assets/Textures/Terrain"))
+    parser.add_argument("--name", default="terrain")
+    options = parser.parse_args()
+    if options.colors:
+        LAYER_COLORS[:] = [tuple(float(v) for v in colour.split(",")) for colour in options.colors.split()]
+    output = Path(options.output)
     output.mkdir(parents=True, exist_ok=True)
-    atlas("albedo").save(output / "terrain_albedo.jpg", quality=90, subsampling=0)
-    atlas("normal").save(output / "terrain_normal.jpg", quality=95, subsampling=0)
+    atlas("albedo").save(output / f"{options.name}_albedo.jpg", quality=90, subsampling=0)
+    atlas("normal").save(output / f"{options.name}_normal.jpg", quality=95, subsampling=0)
     print(f"Wrote {output}")
 
 

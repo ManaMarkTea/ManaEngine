@@ -143,6 +143,10 @@ namespace Mana.Code.Components
         [Category("Look")]
         public bool HardEdge { get; set; }
 
+        /// <summary>Share of a soft particle's opacity kept at its rim (0 fades to nothing, 1 is a hard edge): firmer puffs of dust or smoke.</summary>
+        [System.ComponentModel.DataAnnotations.Range(0.0f, 1.0f), Category("Look")]
+        public float EdgeOpacity { get; set; }
+
         public bool Enabled { get; set; } = true;
 
         public int AliveCount { get; private set; }
@@ -392,7 +396,11 @@ namespace Mana.Code.Components
                     color *= palette[Math.Min(palette.Length - 1, (int)(_seed[i] / MathF.Tau * palette.Length))];
                 }
                 color = new Vector4(color.X * Brightness, color.Y * Brightness, color.Z * Brightness, color.W);
-                var edge = HardEdge ? color : new Vector4(color.X, color.Y, color.Z, 0.0f);
+                var edge = new Vector4(color.X, color.Y, color.Z, color.W * Math.Clamp(EdgeOpacity, 0.0f, 1.0f));
+                if (HardEdge)
+                {
+                    edge = color;
+                }
 
                 var right = cameraRight * size;
                 var up = cameraUp * size;
