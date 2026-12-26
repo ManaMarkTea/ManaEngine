@@ -35,22 +35,19 @@ Both modes download the editor-capable runtime; assets remain on demand.
 
 ## Build and run
 
-```bash
-# 1. Publish (AOT; takes a few minutes)
-dotnet publish ManaEditor.Web/ManaEditor.Web.csproj -c Release
+The supported cross-platform development environment is the named [`web` Dev Container profile](../.devcontainer/README.md). In VS Code, run **Web: Launch editor in host Chrome**. The pre-launch task runs the SDK development host inside the container:
 
-# 2. Serve
-python3 ManaEditor.Web/serve.py          # http://localhost:8000  (or pass a port)
+```bash
+ASPNETCORE_URLS=http://0.0.0.0:8123 dotnet run --project ManaEditor.Web/ManaEditor.Web.csproj --no-launch-profile
 ```
 
-Then open <http://localhost:8000>. Only the runtime and boot essentials load initially;
-models and their dependencies are downloaded from `AssetLibrary/` as needed. The initial
-level's dependencies are prepared before play starts. A loading screen covers startup.
+The Debug build stages the external asset catalog, serves the full editor through the SDK's static-web-assets pipeline, and exposes `/_framework/debug`. Native WebGPU callbacks require AOT, so Debug opts into the SDK's `RunAOTCompilationAfterBuild`; incremental runs reuse that work. The host-side Chrome configuration handles JavaScript source debugging and WebGPU flags. **Web: Attach managed debugger** attaches C# debugging to the SDK debug proxy. The post-debug task stops the container development server.
 
-Publish requires Python 3.11+ (`python` on PATH; override with `-p:ManaPython=python3`).
-Deploy the entire `publish/wwwroot/` directory, including `asset-catalog.json` and `AssetLibrary/`.
-There is no monolithic asset archive to commit or upload. See the editor README's
-"Deployment and assets" section for caching, retries, and deployment details.
+Release packaging is separate: **Package: Publish ManaEditor.Web (Release)** runs `dotnet publish -c Release -m:1`; **Serve: ManaEditor.Web package** runs `serve.py` against that static package. Container Chromium and Mesa Vulkan remain the unattended package-validation path.
+
+Only the runtime and boot essentials load initially; models and their dependencies are downloaded from `AssetLibrary/` as needed. The initial level's dependencies are prepared before play starts. A loading screen covers startup.
+
+Publish requires Python 3.11+ (`python` on PATH; override with `-p:ManaPython=python3`). Deploy the entire `publish/wwwroot/` directory, including `asset-catalog.json` and `AssetLibrary/`. There is no monolithic asset archive to commit or upload. See the editor README's "Deployment and assets" section for caching, retries, and deployment details.
 
 The server reads files off disk per request, so after a republish just refresh — no restart.
 
@@ -175,30 +172,11 @@ desktop keeps full resolution. Neither the ZIP nor the desktop FBX converter is 
 - **Shared editor and play host.** `ManaEditor.csproj` is referenced with its browser-wasm target;
   both startup modes use its level loaders and the same engine assemblies. ManaUI supplies the UI.
 
-## Testing without a browser
+## Headless browser validation
 
-A headless Chrome probe via Playwright is how most of this was verified — it catches real bugs
-and needs no human in the loop:
+Run the VS Code task **Validate: ManaEditor.Web (headless WebGPU)** from the `web` Dev Container profile. It uses the repository's existing `Tools/WebAssets/webdrive.mjs` driver and Debian Chromium, not a second Playwright dependency. The task publishes and serves the app inside the container, requires `[BrowserPlay] Spawned`, a presented frame, and a successful `navigator.gpu.requestAdapter()`, then saves a screenshot plus console log under `Artifacts/Automation/WebDevcontainer/`.
 
-```bash
-mkdir -p /tmp/pw && cd /tmp/pw && npm install playwright
-```
-
-```js
-import { chromium } from 'playwright';
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('console', m => console.log(m.text()));
-page.on('pageerror', e => console.log('[pageerror] ' + e.message));
-await page.goto('http://localhost:8000/index.html', { waitUntil: 'load' });
-await page.waitForTimeout(17000);        // AOT boot + level + environment map
-await page.screenshot({ path: 'shot.png' });
-await browser.close();
-```
-
-`channel: 'chrome'` reuses the installed Chrome, so there's no separate browser download. A fresh
-profile also has no cache, which is why this probe never reproduced the stale-JS problem the real
-browser hit.
+The driver launches Chromium with unsafe WebGPU, Vulkan, and ANGLE Vulkan enabled. Mesa supplies a software Vulkan adapter when Docker cannot expose host graphics, which keeps this validation headless and portable across Linux containers on Windows, macOS, and Linux.
 
 ## If a publish fails oddly
 

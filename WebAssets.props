@@ -53,7 +53,7 @@
     <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)Tools/WebAssets/asset-downloads.js" Link="asset-downloads.js" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="@(WasmExtraFilesToDeploy)" Link="wwwroot/%(Link)" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="@(WasmExtraFilesToDeploy)" Link="wwwroot/%(Link)" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" Condition="'$(Configuration)' != 'Debug'" />
     <_ManaFileSystemSource Include="@(WasmFilesToIncludeInFileSystem)" />
     <WasmFilesToIncludeInFileSystem Remove="@(WasmFilesToIncludeInFileSystem)" />
     <WasmFilesToIncludeInFileSystem Include="@(_ManaFileSystemSource->'%(TargetPath)')" />
@@ -78,6 +78,33 @@
     <ItemGroup>
       <FileWrites Include="@(_ManaBootAsset)" />
     </ItemGroup>
+  </Target>
+
+  <Target Name="ManaBuildExternalAssets" BeforeTargets="ResolveStaticWebAssetsInputs" Condition="'$(Configuration)' == 'Debug'">
+    <PropertyGroup>
+      <_ManaDevelopmentWebRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'Artifacts', 'WebDevelopment'))</_ManaDevelopmentWebRoot>
+    </PropertyGroup>
+    <Exec Command="&quot;$(ManaPython)&quot; &quot;$(MSBuildThisFileDirectory)Tools/WebAssets/publish_assets.py&quot; --root &quot;$(MSBuildThisFileDirectory).&quot; --output &quot;$(_ManaDevelopmentWebRoot).&quot; --games-root &quot;$(ManaGamesDirectory).&quot;" />
+    <ItemGroup>
+      <_ManaDevelopmentExtra Include="@(WasmExtraFilesToDeploy)"
+                             Destination="$(_ManaDevelopmentWebRoot)%(Link)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ManaDevelopmentExtra)"
+          DestinationFiles="@(_ManaDevelopmentExtra->'%(Destination)')"
+          SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_ManaDevelopmentAsset Include="$(_ManaDevelopmentWebRoot)**\*"
+                             RelativePath="%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+    <DefineStaticWebAssets CandidateAssets="@(_ManaDevelopmentAsset)"
+                           ContentRoot="$(_ManaDevelopmentWebRoot)"
+                           SourceId="$(PackageId)"
+                           SourceType="Computed"
+                           BasePath="$(StaticWebAssetBasePath)"
+                           CopyToOutputDirectory="Never"
+                           CopyToPublishDirectory="Never">
+      <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+    </DefineStaticWebAssets>
   </Target>
 
   <Target Name="ManaPublishExternalAssets" AfterTargets="Publish">

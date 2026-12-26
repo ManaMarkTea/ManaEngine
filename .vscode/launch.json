@@ -2,6 +2,40 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Web: Launch editor in host Chrome",
+      "type": "pwa-chrome",
+      "request": "launch",
+      "preLaunchTask": "Run: ManaEditor.Web",
+      "postDebugTask": "Stop: ManaEditor.Web",
+      "url": "http://localhost:8123/?mode=editor",
+      "webRoot": "${workspaceFolder}/ManaEditor.Web/wwwroot",
+      "sourceMaps": true,
+      "runtimeArgs": [
+        "--enable-unsafe-webgpu"
+      ],
+      "linux": {
+        "runtimeArgs": [
+          "--enable-unsafe-webgpu",
+          "--enable-features=Vulkan",
+          "--use-angle=vulkan"
+        ]
+      },
+      "presentation": {
+        "group": "0. Web",
+        "order": 1
+      }
+    },
+    {
+      "name": "Web: Attach managed debugger",
+      "type": "blazorwasm",
+      "request": "attach",
+      "url": "http://localhost:8123/?mode=editor",
+      "presentation": {
+        "group": "0. Web",
+        "order": 2
+      }
+    },
+    {
       "name": "Editor: WebGPU",
       "type": "coreclr",
       "request": "launch",

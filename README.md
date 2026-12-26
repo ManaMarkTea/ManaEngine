@@ -1,6 +1,6 @@
 # ManaEngine
 
-ManaEngine is a C# renderer and game engine with a voxel-level editor. WebGPU is the graphics backend. The projects target .NET 10, Windows, and macOS (arm64).
+ManaEngine is a C# renderer and game engine with a voxel-level editor. WebGPU is the graphics backend. The projects target .NET 11, Windows, and macOS (arm64).
 
 ## Making a game
 
@@ -25,7 +25,7 @@ game-mode formats.
 
 ## Build and run
 
-Install the .NET 10 SDK, then run these from the repository root:
+Install the .NET 11 SDK, then run these from the repository root:
 
 ```sh
 dotnet build
@@ -35,6 +35,10 @@ dotnet run --project ManaTests
 
 The headless tests do not require a GPU or window. See `AGENTS.md` for editor automation, browser builds, content
 formats, and additional test-running instructions.
+
+### Web development container
+
+The named [`web` Dev Container profile](.devcontainer/README.md) provides the cross-platform browser toolchain without desktop, mobile, or VR dependencies. Select `.devcontainer/web/devcontainer.json` explicitly in VS Code. It publishes and serves `ManaEditor.Web` only inside the container, forwards port 8123, and launches the interactive Chrome debugger on the host. Container Chromium handles unattended WebGPU validation.
 
 ## License and third-party notices
 

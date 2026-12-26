@@ -1,0 +1,4 @@
+name: __PROJECT_NAME__
+services:
+  web:
+__WORKTREE_SERVICE__

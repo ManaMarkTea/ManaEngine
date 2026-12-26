@@ -26,6 +26,10 @@
     <DefineConstants>$(DefineConstants);MANA_BROWSER</DefineConstants>
     <!-- AOT avoids the interpreter crash creating native WebGPU callback trampolines. -->
     <RunAOTCompilation>true</RunAOTCompilation>
+    <!-- The SDK normally AOTs only Publish. Development still needs those callback trampolines, so dotnet run
+         performs a Debug AOT build and retains its debug proxy and managed symbols. Incremental builds reuse it. -->
+    <RunAOTCompilationAfterBuild Condition="'$(Configuration)' == 'Debug'">true</RunAOTCompilationAfterBuild>
+    <_WasmAllowAOTDebug Condition="'$(Configuration)' == 'Debug'">true</_WasmAllowAOTDebug>
     <!-- Level and docking-layout JSON require reflection under trimming. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <!-- The trimmer can't follow that reflection (nor the Inspector's or UiMarkup's), so it warns on every
@@ -50,9 +54,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)main.js" Link="main.js" />
-    <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)index.html" Link="index.html" />
-    <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)touch-controls.js" Link="touch-controls.js" />
     <WasmExtraFilesToDeploy Include="$(MSBuildThisFileDirectory)..\ManaGraphics\Native\mana_interop.js" Link="mana_interop.js" />
   </ItemGroup>
 

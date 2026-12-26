@@ -370,7 +370,7 @@
       "group": "test"
     },
     {
-      "label": "Publish: ManaEditor.Web (Release)",
+      "label": "Package: Publish ManaEditor.Web (Release)",
       "type": "process",
       "command": "dotnet",
       "args": [
@@ -378,88 +378,84 @@
         "${workspaceFolder}/ManaEditor.Web/ManaEditor.Web.csproj",
         "-c",
         "Release",
+        "-m:1",
         "--nologo"
       ],
       "problemMatcher": "$msCompile",
-      "group": "build"
-    },
-    {
-      "label": "Serve: ManaEditor.Web (existing publish)",
-      "type": "process",
-      "command": "python3",
-      "windows": {
-        "command": "python"
-      },
-      "args": [
-        "-u",
-        "${workspaceFolder}/ManaEditor.Web/serve.py",
-        "8000"
-      ],
-      "problemMatcher": [],
-      "detail": "Serve existing output at http://localhost:8000; terminate the task to stop."
+      "group": "build",
+      "detail": "Explicit Release AOT package build inside the dev container, limited to one MSBuild node."
     },
     {
       "label": "Run: ManaEditor.Web",
       "type": "process",
-      "command": "python3",
-      "windows": {
-        "command": "python"
-      },
+      "command": "bash",
       "args": [
-        "-u",
-        "${workspaceFolder}/ManaEditor.Web/serve.py",
-        "8000"
+        "${workspaceFolder}/.devcontainer/web/web-task.sh",
+        "develop"
       ],
-      "problemMatcher": [],
-      "detail": "Publish Release, then serve at http://localhost:8000. Open the URL in your browser.",
-      "dependsOn": "Publish: ManaEditor.Web (Release)",
-      "dependsOrder": "sequence"
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$msCompile",
+        "owner": "mana-web-server",
+        "source": "ManaEditor.Web",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^Starting ManaEditor.Web development server",
+          "endsPattern": "^App url: http://0.0.0.0:8123/"
+        }
+      },
+      "detail": "Run the SDK WebAssembly development server inside the container with source maps and the debug proxy."
     },
     {
-      "label": "Publish: ManaEditor.Editor.Web (Release)",
+      "label": "Stop: ManaEditor.Web",
       "type": "process",
-      "command": "dotnet",
+      "command": "bash",
       "args": [
-        "publish",
-        "${workspaceFolder}/ManaEditor.Web/ManaEditor.Web.csproj",
-        "-c",
-        "Release",
-        "--nologo"
-      ],
-      "problemMatcher": "$msCompile",
-      "group": "build"
-    },
-    {
-      "label": "Serve: ManaEditor.Editor.Web (existing publish)",
-      "type": "process",
-      "command": "python3",
-      "windows": {
-        "command": "python"
-      },
-      "args": [
-        "-u",
-        "${workspaceFolder}/ManaEditor.Editor.Web/serve.py",
-        "8002"
+        "${workspaceFolder}/.devcontainer/web/web-task.sh",
+        "stop-development"
       ],
       "problemMatcher": [],
-      "detail": "Serve the combined editor at http://localhost:8002/?mode=editor; terminate the task to stop."
+      "detail": "Stop the container-owned ManaEditor.Web development server."
     },
     {
-      "label": "Run: ManaEditor.Editor.Web",
+      "label": "Serve: ManaEditor.Web package",
       "type": "process",
-      "command": "python3",
-      "windows": {
-        "command": "python"
-      },
+      "command": "bash",
       "args": [
-        "-u",
-        "${workspaceFolder}/ManaEditor.Editor.Web/serve.py",
-        "8002"
+        "${workspaceFolder}/.devcontainer/web/web-task.sh",
+        "serve-package"
+      ],
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^Serving ",
+          "endsPattern": "^  http://localhost:8123/"
+        }
+      },
+      "detail": "Serve an existing Release package inside the container. Run the Publish task first."
+    },
+    {
+      "label": "Stop: ManaEditor.Web package",
+      "type": "process",
+      "command": "bash",
+      "args": [
+        "${workspaceFolder}/.devcontainer/web/web-task.sh",
+        "stop-package"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Validate: ManaEditor.Web (headless WebGPU)",
+      "type": "process",
+      "command": "bash",
+      "args": [
+        "${workspaceFolder}/.devcontainer/web/web-task.sh",
+        "validate"
       ],
       "problemMatcher": [],
-      "detail": "Publish Release, then serve at http://localhost:8002/?mode=editor. Open the URL in your browser.",
-      "dependsOn": "Publish: ManaEditor.Editor.Web (Release)",
-      "dependsOrder": "sequence"
+      "detail": "Publish, validate with container Chromium, and stop the temporary server."
     },
     {
       "label": "Publish: AudioSmoke.Web (Debug)",
@@ -559,10 +555,6 @@
         },
         {
           "label": "ManaEditor.Web",
-          "value": "ManaEditor.Web/ManaEditor.Web.csproj"
-        },
-        {
-          "label": "ManaEditor.Editor.Web",
           "value": "ManaEditor.Web/ManaEditor.Web.csproj"
         },
         {

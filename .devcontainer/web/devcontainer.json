@@ -1,0 +1,65 @@
+{
+  "name": "ManaEngine Web",
+  "dockerComposeFile": [
+    "docker-compose.yml",
+    "docker-compose.worktree.yml"
+  ],
+  "service": "web",
+  "workspaceFolder": "/workspaces/ManaEngine",
+  "initializeCommand": [
+    "docker",
+    "run",
+    "--rm",
+    "--mount",
+    "type=bind,source=${localWorkspaceFolder},target=/workspace",
+    "--env",
+    "LOCAL_WORKSPACE_FOLDER=${localWorkspaceFolder}",
+    "alpine:3.21",
+    "sh",
+    "/workspace/.devcontainer/web/initialize.sh"
+  ],
+  "remoteUser": "vscode",
+  "features": {
+    "ghcr.io/nils-geistmann/devcontainers-features/create-remote-user:0": {},
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "lts"
+    },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    },
+    "ghcr.io/devcontainers/features/powershell:1": {}
+  },
+  "containerEnv": {
+    "CHROME_PATH": "/usr/bin/chromium",
+    "MANA_CHROME_NO_SANDBOX": "1",
+    "NUGET_PACKAGES": "/var/cache/manaengine/nuget"
+  },
+  "mounts": [
+    "source=manaengine-web-nuget-v3-${localWorkspaceFolderBasename},target=/var/cache/manaengine/nuget,type=volume",
+    "source=manaengine-web-artifacts-v2-${localWorkspaceFolderBasename},target=/workspaces/ManaEngine/Artifacts,type=volume"
+  ],
+  "postCreateCommand": "bash .devcontainer/web/post-create.sh",
+  "forwardPorts": [8123],
+  "portsAttributes": {
+    "8123": {
+      "label": "ManaEditor.Web",
+      "onAutoForward": "notify",
+      "requireLocalPort": true
+    }
+  },
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb",
+    "storage": "32gb"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "ms-python.python",
+        "ms-vscode.js-debug-companion",
+        "ms-vscode.powershell"
+      ]
+    }
+  }
+}

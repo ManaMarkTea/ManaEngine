@@ -62,6 +62,7 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 Artifacts/
+.devcontainer/web/docker-compose.worktree.yml
 
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt

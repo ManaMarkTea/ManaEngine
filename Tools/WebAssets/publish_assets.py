@@ -331,7 +331,7 @@ def publish_apps(root, output, levels):
     shutil.rmtree(apps, ignore_errors=True)
     apps.mkdir()
     # The engine's icon, from the checkout this script is in (--root may be a smaller tree).
-    shutil.copyfile(Path(__file__).resolve().parents[2] / "ManaEditor.Web" / "mana-icon.png", apps / "mana.png")
+    shutil.copyfile(Path(__file__).resolve().parents[2] / "ManaEditor.Web" / "wwwroot" / "mana-icon.png", apps / "mana.png")
 
     def write(slug, name, description, start, icon):
         manifest = dict(id=f"mana-app-{slug}", name=name, short_name=name, description=description,
