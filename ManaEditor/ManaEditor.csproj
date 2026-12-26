@@ -82,7 +82,9 @@
     <!-- Live scans from the phone (ScanStream, colouring, the textured export): desktop only, where there is a
          network to listen on; the browser build leaves the LiveScan code out (MANA_BROWSER). -->
     <ProjectReference Include="..\ManaLidar.Core\ManaLidar.Core.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
-    <ProjectReference Include="..\ManaVoices\ManaVoices.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />
+    <!-- Voices stay with the desktop editor: PrivateAssets keeps ManaVoices and ONNX Runtime (no phone build links it)
+         out of the apps built on ManaEditor; Program finds it by name. -->
+    <ProjectReference Include="..\ManaVoices\ManaVoices.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" PrivateAssets="all" />
     <!-- Story reels: the builder behind the Story Timeline preview and the story command line. Desktop only: it writes
          takes and runs the app and ffmpeg. -->
     <ProjectReference Include="..\ManaStories\ManaStories.csproj" Condition="'$(RuntimeIdentifier)' != 'browser-wasm'" />

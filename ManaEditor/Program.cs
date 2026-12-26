@@ -59,7 +59,7 @@ namespace Mana
                     return;
                 }
 
-                if (ManaVoices.ManaVoicesCommand.TryRun(args))
+                if (TryVoices(args))
                 {
                     return;
                 }
@@ -100,6 +100,25 @@ namespace Mana
             finally
             {
                 ManaConsole.Shutdown();
+            }
+        }
+
+        /// <summary>ManaVoices' <c>--speak</c>, found by name: apps built on ManaEditor (the phones) carry it without voices.</summary>
+        private static bool TryVoices(string[] args)
+        {
+            var command = Type.GetType("ManaVoices.ManaVoicesCommand, ManaVoices", throwOnError: false);
+            if (command?.GetMethod("TryRun", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static) is not { } run)
+            {
+                return false;
+            }
+            try
+            {
+                return run.Invoke(null, [args]) is true;
+            }
+            catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerException);
+                throw;
             }
         }
     }
