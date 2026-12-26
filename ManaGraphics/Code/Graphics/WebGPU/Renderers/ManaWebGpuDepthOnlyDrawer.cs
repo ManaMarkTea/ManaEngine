@@ -232,6 +232,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         public void Draw(ManaWebGpuFrame frame, ReadOnlySpan<Matrix4x4> viewProjections, Func<int, nint> target, Func<ManaRenderMeshInstance, bool> include,
             Func<int, (Vector3 Min, Vector3 Max), bool>? skip = null, ReadOnlySpan<Matrix4x4> relative = default)
         {
+            var gather = ManaCore.Diagnostics.ManaFrameProfiler.Measure("Depth: Gather");
             _meshes.Clear();
             foreach (var sceneMesh in frame.Meshes)
             {
@@ -252,14 +253,17 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 _meshes.Add((geometry, sceneMesh, sceneMesh.Instance.MeshData.WorldBounds(sceneMesh.Instance.WorldTransform)));
             }
             _meshes.Sort(static (a, b) => a.Geometry.CompareTo(b.Geometry));
+            gather.Dispose();
+            var cull = ManaCore.Diagnostics.ManaFrameProfiler.Measure("Depth: Cull");
 
             // Gathered for every view and uploaded once before any draw: the model array may be remade larger.
             _models.Begin();
             _runs.Clear();
             _alone.Clear();
+            Span<float> planes = stackalloc float[24];
             for (var view = 0; view < viewProjections.Length; view++)
             {
-                var viewProjection = viewProjections[view];
+                FrustumPlanes(viewProjections[view], planes);
                 var index = 0;
                 while (index < _meshes.Count)
                 {
@@ -267,7 +271,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     if (geometry == 0)
                     {
                         // Outside this view it draws nothing, but costs a draw call all the same.
-                        if (InsideBox(_meshes[index].Bounds, viewProjection) && skip?.Invoke(view, _meshes[index].Bounds) != true)
+                        if (InsideBox(_meshes[index].Bounds, planes) && skip?.Invoke(view, _meshes[index].Bounds) != true)
                         {
                             _alone.Add((view, _meshes[index].Mesh));
                         }
@@ -281,7 +285,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     {
                         var (_, mesh, bounds) = _meshes[index];
                         index++;
-                        if (!InsideBox(bounds, viewProjection) || skip?.Invoke(view, bounds) == true)
+                        if (!InsideBox(bounds, planes) || skip?.Invoke(view, bounds) == true)
                         {
                             continue;
                         }
@@ -306,6 +310,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 }
             }
             _models.Upload();
+            cull.Dispose();
+            using var encode = ManaCore.Diagnostics.ManaFrameProfiler.Measure("Depth: Encode");
             // By generation as well as pointer: a remade buffer can come back at the old one's address.
             if (_instancedGroup == null || _instancedGroupBuffer != (nint)_models.Buffer || _instancedGroupGeneration != _models.Generation)
             {
@@ -404,36 +410,54 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _runs.Add((view, first, count, _models.Append<Matrix4x4>(_batch.AsSpan(0, count))));
         }
 
-        // Whether any of a box can land in a view: false only when all eight corners are past one face of its frustum.
-        private static bool InsideBox((Vector3 Min, Vector3 Max) bounds, Matrix4x4 viewProjection)
+        // A view's six clip planes (a, b, c, d each, inside where positive), from its matrix's columns. Plain floats:
+        // iOS's ahead-of-time code ran the Vector4/Matrix4x4 version of this test about ten times slower than desktop.
+        private static void FrustumPlanes(in Matrix4x4 m, Span<float> planes)
         {
-            Span<int> outside = stackalloc int[6];
-            for (var corner = 0; corner < 8; corner++)
+            SetPlane(planes, 0, m.M14 + m.M11, m.M24 + m.M21, m.M34 + m.M31, m.M44 + m.M41);
+            SetPlane(planes, 1, m.M14 - m.M11, m.M24 - m.M21, m.M34 - m.M31, m.M44 - m.M41);
+            SetPlane(planes, 2, m.M14 + m.M12, m.M24 + m.M22, m.M34 + m.M32, m.M44 + m.M42);
+            SetPlane(planes, 3, m.M14 - m.M12, m.M24 - m.M22, m.M34 - m.M32, m.M44 - m.M42);
+            SetPlane(planes, 4, m.M13, m.M23, m.M33, m.M43);
+            SetPlane(planes, 5, m.M14 - m.M13, m.M24 - m.M23, m.M34 - m.M33, m.M44 - m.M43);
+        }
+
+        private static void SetPlane(Span<float> planes, int plane, float a, float b, float c, float d)
+        {
+            planes[plane * 4] = a;
+            planes[plane * 4 + 1] = b;
+            planes[plane * 4 + 2] = c;
+            planes[plane * 4 + 3] = d;
+        }
+
+        // Whether any of a box can land in a view: false only when all eight corners are past one plane, which is when
+        // the corner furthest along that plane's normal is.
+        private static bool InsideBox((Vector3 Min, Vector3 Max) bounds, ReadOnlySpan<float> planes)
+        {
+            float minX = bounds.Min.X, minY = bounds.Min.Y, minZ = bounds.Min.Z;
+            float maxX = bounds.Max.X, maxY = bounds.Max.Y, maxZ = bounds.Max.Z;
+            for (var plane = 0; plane < 6; plane++)
             {
-                var point = bounds.Min;
-                if ((corner & 1) != 0)
+                var a = planes[plane * 4];
+                var b = planes[plane * 4 + 1];
+                var c = planes[plane * 4 + 2];
+                var d = planes[plane * 4 + 3];
+                var x = minX;
+                if (a > 0.0f)
                 {
-                    point.X = bounds.Max.X;
+                    x = maxX;
                 }
-                if ((corner & 2) != 0)
+                var y = minY;
+                if (b > 0.0f)
                 {
-                    point.Y = bounds.Max.Y;
+                    y = maxY;
                 }
-                if ((corner & 4) != 0)
+                var z = minZ;
+                if (c > 0.0f)
                 {
-                    point.Z = bounds.Max.Z;
+                    z = maxZ;
                 }
-                var clip = Vector4.Transform(new Vector4(point, 1.0f), viewProjection);
-                if (clip.X < -clip.W) { outside[0]++; }
-                if (clip.X > clip.W) { outside[1]++; }
-                if (clip.Y < -clip.W) { outside[2]++; }
-                if (clip.Y > clip.W) { outside[3]++; }
-                if (clip.Z < 0.0f) { outside[4]++; }
-                if (clip.Z > clip.W) { outside[5]++; }
-            }
-            foreach (var count in outside)
-            {
-                if (count == 8)
+                if (a * x + b * y + c * z + d < 0.0f)
                 {
                     return false;
                 }
