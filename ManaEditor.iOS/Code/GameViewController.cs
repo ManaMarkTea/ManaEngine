@@ -53,6 +53,8 @@ public sealed class GameViewController : UIViewController
             }),
         };
         _tilt.Start();
+        // A game is played with no taps for a while (tilt, a held pedal): the screen must not dim and lock mid-race.
+        UIApplication.SharedApplication.IdleTimerDisabled = true;
     }
 
     public override void ViewDidLayoutSubviews()
