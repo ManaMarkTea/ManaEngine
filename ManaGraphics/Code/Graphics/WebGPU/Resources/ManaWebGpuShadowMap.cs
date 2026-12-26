@@ -23,7 +23,17 @@ namespace ManaGraphics.Code.Graphics.Resources
         }
         // Shadows reach this far from the camera. Three cascades over 300 units left each texel too coarse
         // for anything the size of a lamp post to cast a shadow worth the name.
-        private const float MaxShadowDistance = 150.0f;
+        // Phones stop shadows sooner: every caster in reach is drawn once per cascade.
+        private static readonly float MaxShadowDistance = PickShadowDistance();
+
+        private static float PickShadowDistance()
+        {
+            if (ManaWebGpuDevice.UseMobileRendering)
+            {
+                return 70.0f;
+            }
+            return 150.0f;
+        }
 
         // How far behind each cascade the light's box starts, so casters outside the view -- up a tall
         // tower, or behind the camera -- still shadow what is in it.
