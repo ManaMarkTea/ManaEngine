@@ -574,6 +574,10 @@ dark when it casts shadows, which a click selects; the selected light's range as
   `graded`, binding 4): `temperature`, `tint`, `contrast`, `saturation`, `vibrance`, `shadows` (lift) and `highlights`
   (gain) colours, `bloom` (0.22 the engine's own), `vignette`, `exposure` in stops; applied after the tone map, so SMAA,
   FXAA and the retro filter all see it. Rally's Pine Forest has both on its `Atmosphere` node.
+- **Wind sway:** a mesh with `ManaRenderMeshInstance.Sway` above 0 bends in the world's wind in the PBR vertex shader
+  (`mana_sway`: downwind with the breeze and gusts, rocking on a phase from where it stands); its vertex colour alpha is
+  then the bend weight (0 foot, 1 top), so only opaque meshes can sway. Shadows and the AO prepass do not bend. Rally's
+  forest chunks set it for trees and grass (`RallyForest`'s `sway`), weighting each vertex by its height up its prefab.
 - **Point-light shadows:** a point `Light` with `castsShadows` gets a shadow slot when it is among the 8 nearest the
   camera (`ManaRenderScene.AssignPointShadows`, the slot in its colour's w): six 90-degree depth faces of 512 in one
   array (`ManaWebGpuPointShadowMap`), drawn by `ManaWebGpuPointShadowPass` through the depth-only drawer only when the

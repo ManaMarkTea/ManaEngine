@@ -52,6 +52,21 @@ const PI : f32 = 3.14159265359;
 // How much sky and fill light is left in the sun's shadow; the floor keeps 0.35 of its light there (grid.wgsl).
 const ShadowedAmbient : f32 = 0.45;
 
+// A swaying mesh's bend at a vertex (ManaRenderMeshInstance.Sway): leaning downwind with the breeze and its gusts, rocking
+// round that lean and a little across it, each tree on its own phase from where it stands. weight is 0 at the foot, 1 at the top.
+fn mana_sway(world : vec3<f32>, weight : f32, strength : f32) -> vec3<f32> {
+    let downwind = frame.wind.xy;
+    let across = vec2<f32>(-downwind.y, downwind.x);
+    let speed = frame.wind.z;
+    let t = frame.time;
+    let phase = dot(world.xz, vec2<f32>(0.071, 0.113));
+    let reach = strength * weight * weight * (0.04 + 0.05 * speed) * (0.75 + 0.5 * frame.wind_motion.w);
+    let rock = 0.6 + 0.3 * sin(t * 1.3 + phase) + 0.12 * sin(t * 3.1 + phase * 1.7);
+    let side = 0.25 * sin(t * 1.9 + phase * 1.3);
+    let offset = (downwind * rock + across * side) * reach;
+    return vec3<f32>(offset.x, 0.0, offset.y);
+}
+
 @vertex
 fn vs_main(
     @location(0) position : vec3<f32>,
@@ -66,11 +81,17 @@ fn vs_main(
     output.instance = instance_index;
 #endif
     let world = object.model * vec4<f32>(position, 1.0);
-    output.relative_position = mana_camera_relative(object, position);
+    var bend = vec3<f32>(0.0);
+    var vertex_color = color;
+    if (object.parallax.w > 0.0) {
+        bend = mana_sway(world.xyz, color.a, object.parallax.w);
+        vertex_color.a = 1.0;
+    }
+    output.relative_position = mana_camera_relative(object, position) + bend;
     output.clip_position = mana_relative_clip_position(output.relative_position);
-    output.color = color;
+    output.color = vertex_color;
     output.uv0 = uv0;
-    output.world_position = world.xyz;
+    output.world_position = world.xyz + bend;
     output.world_normal = normalize((object.normal_matrix * vec4<f32>(normal, 0.0)).xyz);
     return output;
 }

@@ -64,6 +64,12 @@ namespace ManaCore.Graphics
         /// <summary>The share of its pixels drawn, picked by an ordered dither: below 1 it dissolves in or out of view (scenery at the draw distance). Shadows ignore it.</summary>
         public float Fade { get; init; } = 1.0f;
 
+        /// <summary>
+        /// Bends in the world's wind (pbr_irradiance.wgsl's mana_sway): 1 a tree's usual sway, 0 still. Each vertex's colour
+        /// alpha is then how much it bends (0 at the foot, 1 at the top), not opacity -- only for opaque meshes. Shadows ignore it.
+        /// </summary>
+        public float Sway { get; init; }
+
         /// <summary>A textured terrain: drawn by the PBR shader's MANA_TERRAIN build, its vertex colour four layer weights.</summary>
         public bool TerrainLayers { get; init; }
 
