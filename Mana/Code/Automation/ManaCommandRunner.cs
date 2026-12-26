@@ -651,6 +651,29 @@ namespace Mana.Code.Automation
 
             Register("profile_dump", command => WriteProfileReport(RequirePath(command)));
 
+            // What the frame draws, grouped by name with numbers taken out: which kind of thing the mesh count is made of.
+            Register("log_meshes", command =>
+            {
+                var scene = Context.World.CreateRenderScene();
+                var groups = new Dictionary<string, (int Count, long Vertices)>();
+                foreach (var mesh in scene.Meshes)
+                {
+                    var key = System.Text.RegularExpressions.Regex.Replace(mesh.Name, "[0-9]+", "#");
+                    groups.TryGetValue(key, out var group);
+                    groups[key] = (group.Count + 1, group.Vertices + mesh.MeshData.Positions.Length);
+                }
+                var top = command.Count;
+                if (top <= 0)
+                {
+                    top = 30;
+                }
+                ManaLog.WriteDiagnostic($"Command file: meshes {scene.Meshes.Count} in {groups.Count} groups");
+                foreach (var (name, group) in groups.OrderByDescending(entry => entry.Value.Count).Take(top))
+                {
+                    ManaLog.WriteDiagnostic($"Command file: meshes {group.Count,5} x {name} ({group.Vertices} vertices)");
+                }
+            });
+
             // Live GPU object counts by kind, and what moved since the last call: a count that keeps climbing while the
             // scene sits still is a leak. Desktop/mobile only; the browser cannot list what it holds.
             Register("gpu_report", command =>
