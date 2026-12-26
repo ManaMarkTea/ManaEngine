@@ -235,6 +235,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (!_drawingView)
             {
                 _antiAliasing = scene.IrradianceSettings.AntiAliasing;
+                // SMAA is three more full-screen passes; on a phone's GPU FXAA, inside the tone map, costs nothing extra.
+                if (_antiAliasing == ManaAntiAliasing.Smaa && ManaWebGpuDevice.UseMobileRendering)
+                {
+                    _antiAliasing = ManaAntiAliasing.Fxaa;
+                }
             }
             var msaa = useHdr && !suspended && !_drawingView && _antiAliasing == ManaAntiAliasing.Msaa && frame.Width > 0 && frame.Height > 0;
             frame.SampleCount = 1;
