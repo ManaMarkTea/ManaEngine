@@ -10,12 +10,17 @@ namespace ManaGraphics.Code.Graphics.Resources
     internal sealed unsafe class ManaWebGpuShadowMap : ManaWebGpuDeviceObject
     {
         public const int CascadeCount = 3;
-        // Per cascade. 4096 on desktop (three Depth32 layers, about 200 MB); the browser keeps 2048, where memory is tighter.
-#if MANA_BROWSER
-        private const int Resolution = 2048;
-#else
-        private const int Resolution = 4096;
-#endif
+        // Per cascade. 4096 on desktop (three Depth32 layers, about 200 MB); phones and the browser keep 2048, where memory and fill rate are tighter.
+        private static readonly uint Resolution = PickResolution();
+
+        private static uint PickResolution()
+        {
+            if (ManaWebGpuDevice.UseMobileRendering || OperatingSystem.IsBrowser())
+            {
+                return 2048;
+            }
+            return 4096;
+        }
         // Shadows reach this far from the camera. Three cascades over 300 units left each texel too coarse
         // for anything the size of a lamp post to cast a shadow worth the name.
         private const float MaxShadowDistance = 150.0f;

@@ -32,7 +32,7 @@ namespace ManaGraphics.Code.Graphics
         /// <summary>Point lights can cast shadows: the device allows the extra texture, and shaders build with MANA_POINT_SHADOWS.</summary>
         public bool SupportsPointShadows { get; init; }
 
-        /// <summary>The browser's phone profile: smaller reflection cubes and a particle budget.</summary>
+        /// <summary>The phone profile (native phones, or the browser's choice): smaller reflection cubes and shadows, no AO, a particle budget.</summary>
         public static bool UseMobileRendering
         {
             get
@@ -40,7 +40,7 @@ namespace ManaGraphics.Code.Graphics
 #if MANA_BROWSER
                 return Browser.ManaBrowserInterop.IsMobileRendering();
 #else
-                return false;
+                return OperatingSystem.IsIOS() || OperatingSystem.IsAndroid();
 #endif
             }
         }
