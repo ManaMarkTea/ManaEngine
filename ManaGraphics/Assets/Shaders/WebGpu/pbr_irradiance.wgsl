@@ -519,6 +519,14 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     }
 
     color = mana_haze(color, input.world_position);
+    if (frame.fog_color.w > 0.0) {
+        // The sky toward the horizon behind the point, from the blurred reflection cube; divided by exposure, which the
+        // shaded colour gets below and the sky does not, so fogged ground lands on the sky's own brightness.
+        let to_point = normalize(input.world_position - frame.camera_position.xyz);
+        let horizon = normalize(vec3<f32>(to_point.x, max(to_point.y, 0.02), to_point.z));
+        let sky_colour = mana_environment_reflection(horizon, 0.45) / max(exposure, 0.001);
+        color = mana_fog(color, input.world_position, sky_colour);
+    }
 
     // object.debug_mode_override < 0 means "no per-object override, use the frame's global mode".
     let effective_debug_mode = select(frame.webgpu_debug_mode, object.debug_mode_override, object.debug_mode_override >= 0.0);

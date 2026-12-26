@@ -334,7 +334,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 if (useHdr)
                 {
-                    _hdr.Process(encoder);
+                    _hdr.Process(encoder, scene.ColorGrade);
                 }
                 return !useHdr;
             }
@@ -344,7 +344,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 using (ManaFrameProfiler.Measure("GPU: Outline + HDR Post"))
                 {
-                    _hdr.Process(encoder);
+                    _hdr.Process(encoder, scene.ColorGrade);
                 }
                 _retroActive = scene.RetroFilter != null && !suspended;
                 if (_retroActive)

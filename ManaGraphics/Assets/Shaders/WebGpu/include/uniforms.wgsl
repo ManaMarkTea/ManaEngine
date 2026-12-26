@@ -53,6 +53,12 @@ struct FrameUniform {
     haze_planet : vec4<f32>,
     haze_sun : vec4<f32>,
     camera_position_remainder : vec4<f32>,
+    // A level's Fog (include/haze.wgsl's mana_fog): colour rgb (a tint over the sky's when fog_sun.w is 1), w the density a
+    // metre at its base (0 off); x the base's height, y how fast it thins a metre up, z clear metres from the camera, w its
+    // most; the sun's glow colour rgb, w 1 to take the sky's colour.
+    fog_color : vec4<f32>,
+    fog_shape : vec4<f32>,
+    fog_sun : vec4<f32>,
 };
 
 struct ObjectUniform {

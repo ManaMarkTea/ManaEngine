@@ -8,6 +8,15 @@ struct VertexOutput {
 @group(0) @binding(2) var bloom_color : texture_2d<f32>;
 @group(0) @binding(3) var outline_mask : texture_2d<f32>;
 
+// A level's ColorGrade (ManaWebGpuHdrPostProcessor.GradeUniform); the defaults leave the picture as drawn.
+struct Grade {
+    balance : vec4<f32>,     // temperature, tint, contrast, saturation
+    shadows : vec4<f32>,     // lift rgb, vibrance
+    highlights : vec4<f32>,  // gain rgb, vignette
+    bloom : vec4<f32>,       // bloom strength, exposure multiplier
+};
+@group(0) @binding(4) var<uniform> grade : Grade;
+
 #include "include/outline_composite.wgsl"
 
 @vertex
@@ -86,9 +95,7 @@ fn scene_color(uv : vec2<f32>) -> vec3<f32> {
     let hdr = max(textureSampleLevel(hdr_color, color_sampler, uv, 0.0).rgb, vec3<f32>(0.0));
     let bloom = max(textureSampleLevel(bloom_color, color_sampler, uv, 0.0).rgb, vec3<f32>(0.0));
     
-    // Super premium soft bloom combination
-    let bloom_strength = 0.22;
-    let color = hdr + bloom * bloom_strength;
+    let color = (hdr + bloom * grade.bloom.x) * grade.bloom.y;
     
     // Aces Filmic Tonemapping for cinema-grade HDR colors
     let a = 2.51;
@@ -96,7 +103,37 @@ fn scene_color(uv : vec2<f32>) -> vec3<f32> {
     let c = 2.43;
     let d = 0.59;
     let e = 0.14;
-    return clamp((color * (a * color + b)) / (color * (c * color + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+    let mapped = clamp((color * (a * color + b)) / (color * (c * color + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+    return graded(mapped, uv);
+}
+
+fn graded(colour : vec3<f32>, uv : vec2<f32>) -> vec3<f32> {
+    let temperature = grade.balance.x;
+    let tint = grade.balance.y;
+    // White balance: warm pushes red up and blue down, tint trades green for magenta.
+    var c = colour * vec3<f32>(1.0 + 0.18 * temperature + 0.06 * tint, 1.0 - 0.12 * tint, 1.0 - 0.18 * temperature + 0.06 * tint);
+
+    // Contrast about middle grey in a perceptual (square root) space, so it does not crush the darks.
+    var p = sqrt(max(c, vec3<f32>(0.0)));
+    p = (p - vec3<f32>(0.5)) * grade.balance.z + vec3<f32>(0.5);
+    c = max(p, vec3<f32>(0.0));
+    c = c * c;
+
+    // Lift and gain: shadows tinted by adding, highlights by multiplying.
+    c = c * grade.highlights.rgb + grade.shadows.rgb * (vec3<f32>(1.0) - c);
+
+    // Saturation, then vibrance -- which lifts dull colours more than vivid ones.
+    let luma = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+    c = mix(vec3<f32>(luma), c, grade.balance.w);
+    let chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    c = mix(vec3<f32>(luma), c, 1.0 + grade.shadows.w * (1.0 - saturate(chroma * 2.0)));
+
+    let vignette = grade.highlights.w;
+    if (vignette > 0.0) {
+        let offset = (uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 0.8);
+        c = c * (1.0 - vignette * smoothstep(0.25, 0.75, length(offset)));
+    }
+    return clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn scene_luma(color : vec3<f32>) -> f32 {

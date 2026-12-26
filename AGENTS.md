@@ -565,6 +565,15 @@ dark when it casts shadows, which a click selects; the selected light's range as
   `chromaticAberration` (big pixels), `noise`, `glitch` (VHS line jitter, a rolling tracking band, a torn bottom strip),
   `vignette`, `curvature`, `saturation`. Scoped, a big pixel is filtered when its centre is masked (covered edges go
   blocky), the rest is the plain picture, and curvature is left out. UI and the selection outline stay sharp above it.
+- **Fog and colour grade:** a level's look, as scripts on any node (the first enabled one of each counts). `Fog`
+  (`ManaFogComponent` -> `ManaRenderScene.Fog` -> the frame uniform's `fog_*`; `include/haze.wgsl`'s `mana_fog`, called by
+  the PBR shader): exponential height fog integrated along the view ray -- `halfDistance` (metres hiding half at the base),
+  `startDistance`, `baseHeight`, `halfHeight` (0 the same at every height), `maximum`, `sunGlow` -- that fades into the sky
+  toward the horizon behind each point (the blurred reflection cube, `skyColor`) so far ground meets the sky with no line,
+  or a set `color`. `ColorGrade` (`ManaColorGradeComponent` -> `ManaRenderScene.ColorGrade` -> `hdr_tonemap.wgsl`'s
+  `graded`, binding 4): `temperature`, `tint`, `contrast`, `saturation`, `vibrance`, `shadows` (lift) and `highlights`
+  (gain) colours, `bloom` (0.22 the engine's own), `vignette`, `exposure` in stops; applied after the tone map, so SMAA,
+  FXAA and the retro filter all see it. Rally's Pine Forest has both on its `Atmosphere` node.
 - **Point-light shadows:** a point `Light` with `castsShadows` gets a shadow slot when it is among the 8 nearest the
   camera (`ManaRenderScene.AssignPointShadows`, the slot in its colour's w): six 90-degree depth faces of 512 in one
   array (`ManaWebGpuPointShadowMap`), drawn by `ManaWebGpuPointShadowPass` through the depth-only drawer only when the

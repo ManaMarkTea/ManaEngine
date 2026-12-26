@@ -373,6 +373,44 @@ namespace Mana
             }
         }
 
+        /// <summary>The first component of a kind that <paramref name="accept"/> takes, in any scene: the level's fog, its grade.</summary>
+        public T? FindFirst<T>(Func<T, bool> accept) where T : ManaComponent
+        {
+            T? Find(ManaSceneNode node)
+            {
+                foreach (var component in node.Components)
+                {
+                    if (component is T found && accept(found))
+                    {
+                        return found;
+                    }
+                }
+                foreach (var child in node.Children)
+                {
+                    if (Find(child) is { } found)
+                    {
+                        return found;
+                    }
+                }
+                return null;
+            }
+
+            lock (SceneLock)
+            {
+                foreach (var scene in Scenes)
+                {
+                    foreach (var node in scene.Children)
+                    {
+                        if (Find(node) is { } found)
+                        {
+                            return found;
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
         // The first enabled probe volume in any scene: one bakes per world.
         private ManaProbeVolumeSettings? FindProbeVolume()
         {
@@ -641,6 +679,8 @@ namespace Mana
                 SunColor = sun.Found ? sun.Color : Vector4.One,
                 SunCastsShadows = sun.Found && sun.CastsShadows,
                 ProbeVolume = FindProbeVolume(),
+                Fog = FindFirst<Mana.Code.Components.ManaFogComponent>(fog => fog.Enabled)?.Settings(),
+                ColorGrade = FindFirst<Mana.Code.Components.ManaColorGradeComponent>(grade => grade.Enabled)?.Settings(),
                 RetroFilter = retroFilter,
                 ScopedPostEffects = scopedPostEffects,
                 Views = CollectViews()

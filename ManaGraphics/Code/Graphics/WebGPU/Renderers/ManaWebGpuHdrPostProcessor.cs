@@ -1,8 +1,11 @@
 using System;
 using System.IO;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Silk.NET.Maths;
+using ManaCore.Graphics;
 using ManaGraphics.Code.Graphics.Bindings;
+using WebGpuBuffer = ManaGraphics.Code.Graphics.Bindings.Buffer;
 #if !MANA_BROWSER
 #endif
 
@@ -14,6 +17,20 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private readonly TextureFormat _sceneFormat = TextureFormat.RGBA16Float;
         private readonly ShaderModule* _shaderModule;
         private readonly Sampler* _sampler;
+
+        // The colour grade (hdr_tonemap.wgsl's Grade), rewritten only when the level's ColorGrade changes.
+        private readonly WebGpuBuffer* _gradeBuffer;
+        private ManaColorGradeSettings? _grade;
+        private bool _gradeWritten;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GradeUniform
+        {
+            public Vector4 Balance;     // temperature, tint, contrast, saturation
+            public Vector4 Shadows;     // lift rgb, vibrance
+            public Vector4 Highlights;  // gain rgb, vignette
+            public Vector4 Bloom;       // bloom strength, exposure multiplier, unused, unused
+        }
 
         // Shared Bind Group Layout and Pipeline Layout
         private readonly BindGroupLayout* _bindGroupLayout;
@@ -49,7 +66,14 @@ namespace ManaGraphics.Code.Graphics.Renderers
         {
             _surfaceFormat = surfaceFormat;
             _sampler = CreateSampler();
-            
+            var bufferDescriptor = new BufferDescriptor { Usage = BufferUsage.Uniform | BufferUsage.CopyDst, Size = (ulong)sizeof(GradeUniform) };
+            _gradeBuffer = Api.DeviceCreateBuffer(Device, &bufferDescriptor);
+            if (_gradeBuffer == null)
+            {
+                throw new InvalidOperationException("Failed to create WebGPU colour grade buffer.");
+            }
+            WriteGrade(null);
+
             _bindGroupLayout = CreateBindGroupLayout();
             _pipelineLayout = CreatePipelineLayout();
             
@@ -77,6 +101,31 @@ namespace ManaGraphics.Code.Graphics.Renderers
             ReleaseSceneTarget();
             CreateSceneTarget(framebufferSize);
             CreateBindGroups();
+        }
+
+        /// <summary>The bloom and the tone map's grade for this frame: null shows the picture as drawn.</summary>
+        public void Process(CommandEncoder* commandEncoder, ManaColorGradeSettings? grade)
+        {
+            if (!_gradeWritten || !Equals(grade, _grade))
+            {
+                WriteGrade(grade);
+            }
+            Process(commandEncoder);
+        }
+
+        private void WriteGrade(ManaColorGradeSettings? grade)
+        {
+            var settings = grade ?? new ManaColorGradeSettings();
+            var uniform = new GradeUniform
+            {
+                Balance = new Vector4(settings.Temperature, settings.Tint, settings.Contrast, settings.Saturation),
+                Shadows = new Vector4(settings.Shadows, settings.Vibrance),
+                Highlights = new Vector4(settings.Highlights, settings.Vignette),
+                Bloom = new Vector4(settings.Bloom, MathF.Pow(2.0f, settings.Exposure), 0.0f, 0.0f)
+            };
+            Api.QueueWriteBuffer(Queue, _gradeBuffer, 0, &uniform, (nuint)sizeof(GradeUniform));
+            _grade = grade;
+            _gradeWritten = true;
         }
 
         public void Process(CommandEncoder* commandEncoder)
@@ -217,6 +266,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (_bindGroupLayout != null) Api.BindGroupLayoutRelease(_bindGroupLayout);
 
             if (_sampler != null) Api.SamplerRelease(_sampler);
+            if (_gradeBuffer != null) Api.BufferRelease(_gradeBuffer);
             if (_shaderModule != null) Api.ShaderModuleRelease(_shaderModule);
         }
 
@@ -436,15 +486,23 @@ namespace ManaGraphics.Code.Graphics.Renderers
             var outlineMaskEntry = textureEntry2;
             outlineMaskEntry.Binding = 3;
 
-            var entries = stackalloc BindGroupLayoutEntry[4];
+            var gradeEntry = new BindGroupLayoutEntry
+            {
+                Binding = 4,
+                Visibility = ShaderStage.Fragment,
+                Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = (ulong)sizeof(GradeUniform) }
+            };
+
+            var entries = stackalloc BindGroupLayoutEntry[5];
             entries[0] = samplerEntry;
             entries[1] = textureEntry1;
             entries[2] = textureEntry2;
             entries[3] = outlineMaskEntry;
+            entries[4] = gradeEntry;
 
             var descriptor = new BindGroupLayoutDescriptor
             {
-                EntryCount = 4,
+                EntryCount = 5,
                 Entries = entries
             };
 
@@ -604,45 +662,49 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             // 1. Bright Bind Group (samples _sceneTextureView)
             {
-                var entries = stackalloc BindGroupEntry[4];
+                var entries = stackalloc BindGroupEntry[5];
                 entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
                 entries[1] = new BindGroupEntry { Binding = 1, TextureView = _sceneTextureView };
                 entries[2] = new BindGroupEntry { Binding = 2, TextureView = _sceneTextureView }; // dummy
                 entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 4, Entries = entries };
+                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
+                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
                 _brightBindGroup = CreateLabeledBindGroup("HDR bloom extraction", &desc);
             }
 
             // 2. Blur H Bind Group (samples _bloomViewA)
             {
-                var entries = stackalloc BindGroupEntry[4];
+                var entries = stackalloc BindGroupEntry[5];
                 entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
                 entries[1] = new BindGroupEntry { Binding = 1, TextureView = _bloomViewA };
                 entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewA }; // dummy
                 entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 4, Entries = entries };
+                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
+                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
                 _blurHBindGroup = CreateLabeledBindGroup("HDR bloom horizontal blur", &desc);
             }
 
             // 3. Blur V Bind Group (samples _bloomViewB)
             {
-                var entries = stackalloc BindGroupEntry[4];
+                var entries = stackalloc BindGroupEntry[5];
                 entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
                 entries[1] = new BindGroupEntry { Binding = 1, TextureView = _bloomViewB };
                 entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewB }; // dummy
                 entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 4, Entries = entries };
+                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
+                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
                 _blurVBindGroup = CreateLabeledBindGroup("HDR bloom vertical blur", &desc);
             }
 
             // 4. Combine Bind Group (samples _sceneTextureView and _bloomViewA)
             {
-                var entries = stackalloc BindGroupEntry[4];
+                var entries = stackalloc BindGroupEntry[5];
                 entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
                 entries[1] = new BindGroupEntry { Binding = 1, TextureView = _sceneTextureView };
                 entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewA };
                 entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 4, Entries = entries };
+                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
+                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
                 _combineBindGroup = CreateLabeledBindGroup("HDR tone map and FXAA", &desc);
             }
         }

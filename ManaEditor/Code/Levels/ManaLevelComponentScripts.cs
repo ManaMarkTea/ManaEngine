@@ -196,6 +196,18 @@ namespace ManaEditor.Code.Levels
                 },
                 new()
                 {
+                    Type = "Fog",
+                    ComponentType = typeof(Mana.Code.Components.ManaFogComponent),
+                    Create = node => new Mana.Code.Components.ManaFogComponent(node)
+                },
+                new()
+                {
+                    Type = "ColorGrade",
+                    ComponentType = typeof(Mana.Code.Components.ManaColorGradeComponent),
+                    Create = node => new Mana.Code.Components.ManaColorGradeComponent(node)
+                },
+                new()
+                {
                     Type = "RetroFilter",
                     ComponentType = typeof(Mana.Code.Components.ManaRetroFilterComponent),
                     Create = node => new Mana.Code.Components.ManaRetroFilterComponent(node)

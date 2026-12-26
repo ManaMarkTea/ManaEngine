@@ -53,6 +53,12 @@ namespace ManaCore.Graphics
         /// <summary>The retro screen filter a RetroFilter script asks for; null shows the picture as usual.</summary>
         public ManaRetroFilterSettings? RetroFilter { get; init; }
 
+        /// <summary>The level's distance and height fog (a Fog script); null is clear air.</summary>
+        public ManaFogSettings? Fog { get; init; }
+
+        /// <summary>The level's colour grade (a ColorGrade script); null shows the picture as drawn.</summary>
+        public ManaColorGradeSettings? ColorGrade { get; init; }
+
         /// <summary>The post effects on this frame that cover only some meshes, a bit per slot: each gets a mask drawn.</summary>
         public byte ScopedPostEffects { get; init; }
 

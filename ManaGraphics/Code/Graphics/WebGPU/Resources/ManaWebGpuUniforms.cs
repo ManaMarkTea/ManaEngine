@@ -50,6 +50,9 @@ namespace ManaGraphics.Code.Graphics.Resources
         public Vector4 HazePlanet;
         public Vector4 HazeSun;
         public Vector4 CameraPositionRemainder;
+        public Vector4 FogColor;
+        public Vector4 FogShape;
+        public Vector4 FogSun;
 
         // Written once a frame, not per mesh: camera, time and lights are the same for every mesh, and baking them
         // into each mesh's own buffer meant the clock alone dirtied every resident mesh's uniform every frame.
@@ -109,8 +112,40 @@ namespace ManaGraphics.Code.Graphics.Resources
             uniform.ClusterDepth = new Vector4(lights.Near, lights.SliceScale, lights.Viewport.X, lights.Viewport.Y);
             uniform.CameraForward = new Vector4(lights.Forward, 0.0f);
             SetHaze(ref uniform, scene);
+            SetFog(ref uniform, scene);
 
             return uniform;
+        }
+
+        private static void SetFog(ref ManaWebGpuFrameUniform uniform, ManaRenderScene scene)
+        {
+            var fog = scene.Fog;
+            if (fog == null)
+            {
+                return;
+            }
+            // Half hidden at HalfDistance: transmittance exp(-density * d) = 0.5.
+            var density = MathF.Log(2.0f) / Math.Max(fog.HalfDistance, 0.5f);
+            var falloff = 0.0f;
+            if (fog.HalfHeight > 0.0f)
+            {
+                falloff = MathF.Log(2.0f) / fog.HalfHeight;
+            }
+            var colour = Vector3.One;
+            var skyColour = 1.0f;
+            if (!fog.SkyColor)
+            {
+                colour = fog.Color * Math.Max(scene.Sky.Daylight, 0.03f);
+                skyColour = 0.0f;
+            }
+            var glow = Vector3.Zero;
+            if (scene.HasSun)
+            {
+                glow = new Vector3(scene.SunColor.X, scene.SunColor.Y, scene.SunColor.Z) * scene.SunColor.W * fog.SunGlow * 0.25f;
+            }
+            uniform.FogColor = new Vector4(colour, density);
+            uniform.FogShape = new Vector4(fog.BaseHeight, falloff, fog.StartDistance, fog.Maximum);
+            uniform.FogSun = new Vector4(glow, skyColour);
         }
 
         // Clear air: about an eightieth of the light lost a kilometre at sea level, thinning by e every 8 km up.

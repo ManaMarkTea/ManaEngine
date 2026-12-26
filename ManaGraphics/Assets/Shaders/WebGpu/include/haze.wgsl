@@ -1,6 +1,54 @@
 // Haze over a planet seen from inside or above its air (ManaWebGpuFrameUniform's haze fields; off when haze_color.w is
 // 0): the air between the camera and a point, thinning with height, blends the point toward the sunlit air's colour.
 
+// How much of a point a level's Fog hides: exponential height fog integrated along the ray from the camera, thinning above
+// its base (fog_shape.x) by fog_shape.y a metre, nothing within fog_shape.z, never more than fog_shape.w.
+fn mana_fog_amount(world_position : vec3<f32>) -> f32 {
+    let density = frame.fog_color.w;
+    if (density <= 0.0) {
+        return 0.0;
+    }
+    let eye = frame.camera_position.xyz;
+    let distance = length(world_position - eye);
+    let reach = distance - frame.fog_shape.z;
+    if (reach <= 0.0) {
+        return 0.0;
+    }
+    var depth = density * reach;
+    let falloff = frame.fog_shape.y;
+    if (falloff > 0.0) {
+        let eye_height = max(eye.y - frame.fog_shape.x, 0.0);
+        let point_height = max(world_position.y - frame.fog_shape.x, 0.0);
+        let rise = point_height - eye_height;
+        let at_eye = exp(-falloff * eye_height);
+        // The mean density along the ray: the integral of exp(-falloff * h) over the heights it crosses.
+        if (abs(rise) > 0.01) {
+            depth = depth * (at_eye - exp(-falloff * point_height)) / (falloff * rise);
+        } else {
+            depth = depth * at_eye;
+        }
+    }
+    return min(1.0 - exp(-depth), frame.fog_shape.w);
+}
+
+// A level's Fog over a shaded colour. sky_colour is the sky toward the horizon behind the point, which the fog takes when
+// fog_sun.w is 1 so far ground meets the sky with no line; it glows in the sun's colour looking toward the sun.
+fn mana_fog(colour : vec3<f32>, world_position : vec3<f32>, sky_colour : vec3<f32>) -> vec3<f32> {
+    let amount = mana_fog_amount(world_position);
+    if (amount <= 0.0) {
+        return colour;
+    }
+    let direction = normalize(world_position - frame.camera_position.xyz);
+    var fog = frame.fog_color.rgb;
+    if (frame.fog_sun.w > 0.5) {
+        fog = sky_colour * frame.fog_color.rgb;
+    }
+    // fog_sun.rgb is zero with no sun.
+    let toward_sun = max(dot(direction, -frame.sun_direction.xyz), 0.0);
+    fog = fog + frame.fog_sun.rgb * pow(toward_sun, 8.0);
+    return mix(colour, fog, amount);
+}
+
 // Points along the part of the ray inside the air.
 const HazeSamples : i32 = 8;
 
