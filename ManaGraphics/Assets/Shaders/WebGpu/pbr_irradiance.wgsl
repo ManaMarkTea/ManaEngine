@@ -383,12 +383,13 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     // The sun's shadow, worked out once: it also dims the sky and the fill lights below, as the floor's does
     // (grid.wgsl), or an object in shadow keeps most of its light and reads as unshadowed on a dark floor.
     // Only where something else blocks the sun: a face turned away keeps its sky light, faded in over the
-    // terminator so round things get no hard line there.
+    // terminator so round things get no hard line there. Both go by the surface itself, not its normal map: under a
+    // low sun the map's bumps counted as turned away and stayed bright inside a shadow on flat ground.
     var sun_shadow = 1.0;
     var shade = 1.0;
     if (frame.sun_direction.w > 0.5) {
-        let sun_ndotl = dot(n, normalize(-frame.sun_direction.xyz));
-        sun_shadow = mana_sun_shadow_factor(input.relative_position, n, max(sun_ndotl, 0.0001));
+        let sun_ndotl = dot(geometric_n, normalize(-frame.sun_direction.xyz));
+        sun_shadow = mana_sun_shadow_factor(input.relative_position, geometric_n, max(sun_ndotl, 0.0001));
         shade = mix(1.0, mix(ShadowedAmbient, 1.0, sun_shadow), smoothstep(0.0, 0.25, sun_ndotl));
     }
 
