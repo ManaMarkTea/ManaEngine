@@ -113,6 +113,12 @@ public static class RecordingChecks
         check("play from the end starts again", clock.Time == 0 && clock.Playing, "");
         clock.Tick(100);
         check("playback stops at the end", clock.Time == 8 && !clock.Playing, "");
+        clock.Reset(0);
+        clock.Tick(1);
+        clock.Resize(8);
+        clock.Speed = 1;
+        clock.Tick(2);
+        check("opened with nothing to play, it plays from the start once a recording arrives", clock.Time == 2 && clock.Playing, $"{clock.Time}");
     }
 
     private static ManaRun Finished(string player, float seconds, long when = 1000, string board = "test-stage") => new()

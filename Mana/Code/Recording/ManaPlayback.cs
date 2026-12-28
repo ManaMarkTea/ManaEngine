@@ -51,7 +51,8 @@ namespace Mana.Code.Recording
 
         public void Tick(float seconds)
         {
-            if (!Playing)
+            // With nothing loaded yet it waits, to start once there is something (Resize).
+            if (!Playing || Duration <= 0.0f)
             {
                 return;
             }

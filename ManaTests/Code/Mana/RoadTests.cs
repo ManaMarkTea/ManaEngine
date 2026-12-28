@@ -79,6 +79,24 @@ public static class RoadChecks
             Check($"{style}: it lies on the ground, not under it", under > -1e-3f, $"{under:0.000}");
         }
 
+        // ---- Beside a cliff ----
+        float? Cliff(float x, float z)
+        {
+            if (z > 5.0f + MathF.Sin(x * 0.7f))
+            {
+                return 40.0f;
+            }
+            return 0.0f;
+        }
+        var climbed = Straight(new Vector3(0, 0.1f, 0), new Vector3(80, 0.1f, 0), ManaRoadStyle.Sand, ground: Cliff).Build()
+            .SelectMany(chunk => chunk.Fade.Points.Select(at => at.Y + chunk.Center.Y)).Max();
+        Check("a road's soft edge ends at the foot of a cliff instead of climbing it", climbed < 1.0f, $"reaches {climbed:0.0} m up");
+        float? Lip(float x, float z) => Cliff(x, z) - 40.0f;
+        var ledge = Straight(new Vector3(0, 0.1f, 9), new Vector3(80, 0.1f, 9), ManaRoadStyle.Sand, ground: Lip).Build();
+        var sides = ledge.SelectMany(chunk => chunk.Fade.Points.Select(at => at + chunk.Center)).Where(at => at.X > 0.0f && at.X < 80.0f).ToList();
+        Check("nor does it reach out over the drop from a cliff's top", sides.Count > 0 && sides.All(at => at.Y > -3.0f) && sides.Min(at => at.Z) > 0.0f,
+            $"lowest {sides.Min(at => at.Y):0.0} m, out to z {sides.Min(at => at.Z):0.0}");
+
         Script(Check);
         Junctions(Check);
         JunctionScript(Check);

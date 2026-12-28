@@ -116,6 +116,10 @@ namespace Mana.Code.Roads
         private const float Settle = 1.0f;
         private const float BankSlope = 2.5f;
         private const float LowBank = 0.4f;
+        /// <summary>Ground rising more steeply than this, metres for each metre out, is a wall: the fade ends at its foot.</summary>
+        private const float Wall = 1.2f;
+        /// <summary>Ground lower than this a metre from the road is over a cliff's lip, not down a bank: the fade ends at the lip.</summary>
+        private const float Sheer = 2.0f;
         private const float KerbHeight = 0.14f;
         private const float KerbWidth = 0.18f;
         private const float SlabDepth = 0.3f;
@@ -528,10 +532,27 @@ namespace Mana.Code.Roads
             var foot = MathF.Max(Settle, drop * BankSlope);
             var bank = MathF.Max(0.0f, drop - LowBank) * BankSlope;
             var reach = float.Lerp(_look.FadeNear, _look.FadeFar, Noise(edge.X, edge.Z, 6.0f, 5)) * _fadeScale;
+            var stride = (bank + reach) / FadeSteps;
+            var last = edge;
+            if (drop > Sheer)
+            {
+                // A bank gentle enough for a cliff this high reached down through the air over whatever lay below.
+                stride = 0.0f;
+            }
             for (var step = 1; step <= FadeSteps; step++)
             {
-                var away = (bank + reach) * step / FadeSteps;
+                var away = stride * step;
                 var at = OnGround(edge, edge + outward * away, MathF.Min(1.0f, away / foot));
+                if (stride <= 0.0f || at.Y - last.Y > stride * Wall + FadeLift || last.Y - at.Y > stride * Wall + LowBank)
+                {
+                    // Up a cliff it hung from the top in sheets, and down one it was a curtain.
+                    while (step++ <= FadeSteps)
+                    {
+                        points.Add((last, 0.0f, FadeColor(last)));
+                    }
+                    break;
+                }
+                last = at;
                 points.Add((at, Thinning(at, Math.Clamp((away - bank) / MathF.Max(reach, 0.01f), 0.0f, 1.0f)), FadeColor(at)));
             }
             return points;
@@ -772,14 +793,24 @@ namespace Mana.Code.Roads
             }
             var steps = Math.Max(2, (int)MathF.Ceiling(reach));
             var previous = row;
+            var walled = new bool[row.Count];
             for (var step = 1; step <= steps; step++)
             {
                 var t = step / (float)steps;
                 var next = new List<(Vector3 At, float Alpha, Vector3 Color)>();
-                foreach (var (from, alpha, color) in row)
+                for (var c = 0; c < row.Count; c++)
                 {
+                    var (from, alpha, color) = row[c];
                     // Down on the ground within the first metre: things stand on it there.
                     var at = OnGround(from, from + along * (reach * t), 1.0f);
+                    var last = previous[c];
+                    // It climbs no wall, nor goes on past one.
+                    walled[c] |= at.Y - last.At.Y > reach / steps * Wall + LowBank;
+                    if (walled[c])
+                    {
+                        next.Add((at with { Y = last.At.Y }, 0.0f, color));
+                        continue;
+                    }
                     next.Add((at, alpha * Thinning(at, t), color));
                 }
                 StripAcross(chunk, previous, next);
