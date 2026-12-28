@@ -40,6 +40,14 @@ namespace ManaEditor.Web
             BrowserPlayGameMode.Current?.SetTouchAim(new Vector2((float)x, (float)y));
         }
 
+        /// <summary>The page found itself on a phone or tablet: modes show their touch controls from here on.</summary>
+        [JSExport]
+        internal static void UseTouchScreen()
+        {
+            Mana.Code.Input.ManaTouchInput.Shared.IsTouchScreen = true;
+            Mana.Code.UI.ManaUi.ManaStatusBar.Visible = false;
+        }
+
         /// <summary>A finger for a mode's own controls: phase 0 down, 1 moved, 2 lifted; x and y shares of the canvas.</summary>
         [JSExport]
         internal static void TouchFinger(int phase, int id, double x, double y, double aspect)

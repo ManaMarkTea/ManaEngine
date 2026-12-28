@@ -24,6 +24,7 @@ public static class TouchInputChecks
         touch.Clear();
         Check("clear lets every finger go", touch.Fingers().Count == 0);
 
+        Check("a desktop is not a touch screen until its host says so", !new ManaTouchInput().IsTouchScreen);
         Check("browser angles: upright is gravity down the screen", Near(ManaTouchInput.GravityFromOrientation(90, 0), new Vector3(0, -1, 0)));
         Check("browser angles: lying face up is gravity into the screen", Near(ManaTouchInput.GravityFromOrientation(0, 0), new Vector3(0, 0, -1)));
         var tipped = ManaTouchInput.GravityFromOrientation(0, 30);

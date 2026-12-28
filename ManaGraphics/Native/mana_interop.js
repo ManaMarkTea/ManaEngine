@@ -29,11 +29,15 @@ let scaleSampleMs = 0;
 let scaleSampleFrames = 0;
 let scaleWarmupMs = 0;
 let quickWindows = 0;
+// Quick 2 s windows before climbing: soon at first, as loading may have caused the drop; slower once a climb has failed.
+let windowsToClimb = 2;
+let climbed = false;
 let lastCanvasSize = null;
 
 // RAF frame times, as the particle budget takes them: sustained slowness steps down, sustained headroom steps up.
 function updateRenderScale(milliseconds) {
-    if (!autoResolution || document.hidden || globalThis.ManaMenuOpen || milliseconds <= 0 || milliseconds > 5000) {
+    if (!autoResolution || document.hidden || globalThis.ManaMenuOpen || milliseconds <= 0 || milliseconds > 900) {
+        // Frames near a second apart are a covered window the browser is holding back, or a load, not a slow machine.
         scaleSampleMs = scaleSampleFrames = 0;
         return;
     }
@@ -45,11 +49,13 @@ function updateRenderScale(milliseconds) {
     const average = scaleSampleMs / scaleSampleFrames;
     scaleSampleMs = scaleSampleFrames = 0;
     if (average > 45 && renderScaleStep < renderScales.length - 1) {
+        if (climbed) { windowsToClimb = 10; }
+        climbed = false;
         setRenderScaleStep(renderScaleStep + 1, average);
         quickWindows = 0;
     } else if (average < 20 && renderScaleStep > 0) {
-        // Ten quick windows (20 s) before climbing, so it does not seesaw at the edge.
-        if (++quickWindows >= 10) {
+        if (++quickWindows >= windowsToClimb) {
+            climbed = true;
             setRenderScaleStep(renderScaleStep - 1, average);
             quickWindows = 0;
         }
@@ -159,7 +165,8 @@ export function gamepadName(slot) {
 }
 
 export function getDevicePixelRatio() {
-    return mobileRendering ? Math.min(1, window.devicePixelRatio || 1) : window.devicePixelRatio || 1;
+    // A phone's own 3 is more pixels than its GPU can shade; 1 left small text a blur. Slow phones step down from here.
+    return mobileRendering ? Math.min(1.5, window.devicePixelRatio || 1) : window.devicePixelRatio || 1;
 }
 
 // Reports both sizes, the way GLFW does on macOS: CSS pixels are the window size the UI lays out

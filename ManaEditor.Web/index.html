@@ -348,7 +348,13 @@
     #manaTouch:not([data-scheme="stick"]):not([data-scheme="drive"]) #manaTouchTop { right: auto; left: max(12px, env(safe-area-inset-left)); top: 90px; }
     /* With the pad's bar up, Menu sits in its middle, as Start does on a pad. */
     body[data-pad] #manaTouch #manaTouchTop { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--mana-pad-base, 0px) + 46px); }
-    .mana-touch-play #manaEngineVersion, .mana-touch-play #manaGpuInfo { display: none !important; }
+    /* A narrow phone has no room for it between the look circle and the buttons: just above the bar instead. */
+    @media (max-width: 480px) {
+      body[data-pad="stick"] #manaTouch #manaTouchTop { left: 12px; transform: none; bottom: calc(var(--mana-pad-bar) + 10px); }
+    }
+    .mana-touch-play #manaEngineVersion, .mana-touch-play #manaGpuInfo, .mana-touch-play #manaFps { display: none !important; }
+    /* A mode that draws its own controls leaves the top left corner for Menu. */
+    #manaTouch[data-scheme="fingers"]:not([hidden]) #manaTouchTop { top: max(12px, env(safe-area-inset-top)); }
     #manaRotate[hidden] { display: none; }
     #manaRotate {
       position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; padding: 24px;

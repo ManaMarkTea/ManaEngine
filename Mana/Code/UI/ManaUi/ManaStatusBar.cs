@@ -22,7 +22,8 @@ namespace Mana.Code.UI.ManaUi
         // A frame longer than this is a stutter you can see, at 60 frames a second.
         private const double StutterMilliseconds = 25.0;
 
-        public static bool Visible { get; set; } = true;
+        /// <summary>Off to begin with on a touch screen: a phone has no room for it, and no F7.</summary>
+        public static bool Visible { get; set; } = !Input.ManaTouchInput.Shared.IsTouchScreen;
 
         /// <summary><paramref name="content"/> with the bar under it, so nothing of the game's own is covered.</summary>
         public static Grid Under(UiElement content, UiTheme theme)

@@ -54,6 +54,12 @@ namespace Mana.Code.Input
             }
         }
 
+        /// <summary>
+        /// The player's hands are on the screen itself: always on a phone's app, and set by the web page when the browser
+        /// is on a touch device. A mode that draws its own controls shows them when this is true.
+        /// </summary>
+        public bool IsTouchScreen { get; set; } = OperatingSystem.IsIOS() || OperatingSystem.IsAndroid();
+
         /// <summary>The window's width over its height, so a mode can draw round things round.</summary>
         public float Aspect
         {

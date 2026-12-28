@@ -25,6 +25,7 @@ export function installTouchControls(graphics, openMenu, game) {
     const enabled = new URLSearchParams(location.search).get('rendering') === 'mobile' ||
         (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
     if (!enabled) return () => {};
+    game?.UseTouchScreen?.();
     const root = document.getElementById('manaTouch');
     const canvas = document.getElementById('manaCanvas');
     const move = document.getElementById('manaMove');
