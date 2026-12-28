@@ -121,6 +121,24 @@ namespace Mana.Code.Components
             _node.UpdateTransform();
         }
 
+        /// <summary>
+        /// The same plant on another node, for a copy of a prefab: it grows its own mesh. Copied with the mesh this one
+        /// happened to have, every tree a game strewed was the coarse build and the same one of its variants.
+        /// </summary>
+        internal void CopyTo(ManaSceneNode node)
+        {
+            var copy = new ManaPlantComponent(node)
+            {
+                Species = Species, Season = Season, Seed = Seed, Height = Height, Fullness = Fullness, Colors = Colors,
+                Variants = Variants, FarDistance = FarDistance
+            };
+            node.Components.Add(copy);
+            copy.Grow();
+        }
+
+        /// <summary>Whether this script made <paramref name="node"/>, its mesh.</summary>
+        internal bool Made(ManaSceneNode node) => ReferenceEquals(_node, node);
+
         /// <summary>How many different plants a template stands for: 1 without a Plant script in it.</summary>
         public static int VariantsIn(ManaSceneNode template) => Math.Clamp(Find(template)?.Variants ?? 1, 1, 12);
 

@@ -76,8 +76,28 @@ namespace Mana.Code.Vegetation
                 into.Places[key] = places;
             }
             places.Add(place);
-            into.Clusters.Clear();
+            into.Clusters.Remove((template, 0));
+            into.Clusters.Remove((template, 1));
             Count++;
+        }
+
+        /// <summary>Takes one copy away, given just as it was added; false when it is not there.</summary>
+        public bool Remove((int X, int Z) cell, int template, Matrix4x4 place)
+        {
+            var key = (template, (int)MathF.Floor(place.M41 / clusterMetres), (int)MathF.Floor(place.M43 / clusterMetres));
+            if (!_cells.TryGetValue(cell, out var from) || !from.Places.TryGetValue(key, out var places) || !places.Remove(place))
+            {
+                return false;
+            }
+            if (places.Count == 0)
+            {
+                from.Places.Remove(key);
+            }
+            // The cell's other templates keep the clusters they have: this is done in the middle of play.
+            from.Clusters.Remove((template, 0));
+            from.Clusters.Remove((template, 1));
+            Count--;
+            return true;
         }
 
         /// <summary>Takes every copy away; the templates stay.</summary>

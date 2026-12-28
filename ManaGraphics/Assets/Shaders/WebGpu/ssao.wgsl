@@ -34,6 +34,12 @@ fn view_position(pixel : vec2<i32>) -> vec3<f32> {
     return view.xyz / view.w;
 }
 
+// How far off a depth read back at this distance can be, metres: a few of the depth buffer's own steps, which grow with
+// the square of the distance.
+fn depth_error(distance : f32) -> f32 {
+    return distance * distance * 2.4e-7 / max(abs(params.projection[3][2]), 1e-6);
+}
+
 // The sectors from min_h to max_h (0..1 across the slice's half-circle) marked hidden.
 fn hide_sectors(min_h : f32, max_h : f32, bits : u32) -> u32 {
     let start = min(u32(min_h * SECTORS), 31u);
@@ -63,10 +69,15 @@ fn cs_main(@builtin(global_invocation_id) id : vec3<u32>) {
 
     let p = view_position(pixel);
     // The normal from whichever neighbour on each axis lies nearer in depth: across an edge the far one is another surface.
-    let left = view_position(pixel - vec2<i32>(1, 0));
-    let right = view_position(pixel + vec2<i32>(1, 0));
-    let up = view_position(pixel - vec2<i32>(0, 1));
-    let down = view_position(pixel + vec2<i32>(0, 1));
+    // Measured over more pixels where the depth is coarse beside a pixel's width: over one, its steps tilted the normal
+    // back and forth and striped far-off trees and walls.
+    let error = depth_error(p.z);
+    let pixel_metres = 2.0 * -p.z / (params.projection[1][1] * params.size.y);
+    let apart = clamp(i32(ceil(error / (pixel_metres * 0.03))), 1, 4);
+    let left = view_position(pixel - vec2<i32>(apart, 0));
+    let right = view_position(pixel + vec2<i32>(apart, 0));
+    let up = view_position(pixel - vec2<i32>(0, apart));
+    let down = view_position(pixel + vec2<i32>(0, apart));
     var dx = right - p;
     if (abs(p.z - left.z) < abs(right.z - p.z)) {
         dx = p - left;
@@ -129,7 +140,7 @@ fn cs_main(@builtin(global_invocation_id) id : vec3<u32>) {
                 let reach = length(front);
                 // Samples on the surface's own plane (within ~3 degrees) hide nothing; their thickness would still mark
                 // an edge sector each and grey every flat wall.
-                if (reach < 1e-4 || reach > radius * 4.0 || dot(front, n) < reach * 0.05) {
+                if (reach < 1e-4 || reach > radius * 4.0 || dot(front, n) < reach * 0.05 + error * 2.0) {
                     continue;
                 }
                 let back = front - v * thickness;

@@ -26,7 +26,7 @@ namespace ManaEditor.Web
         private bool _exitRequested;
 
         /// <summary>A running mode takes Escape for itself (its own pause), so the page's menu leaves it alone.</summary>
-        public bool ModeHandlesEscape => _gameModes.HandlesExitKeys;
+        public bool ModeHandlesEscape => _gameModes.HandlesEscape;
 
         public string TouchControlsName => _gameModes.TouchControls switch
         {

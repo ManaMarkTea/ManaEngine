@@ -37,6 +37,9 @@ namespace Mana
         /// <summary>Each side lit as the side facing the camera -- a thin sheet seen from both sides (cloth).</summary>
         public bool TwoSidedLighting { get; set; }
 
+        /// <summary>Lifts its edges and upper faces so it shows against its surroundings, dark paint in deep shade too: 0 none, 1 plain to see.</summary>
+        public float StandOut { get; set; }
+
         /// <summary>The share of its pixels drawn, by an ordered dither (0 none, 1 all): to dissolve something in or out of view rather than pop it.</summary>
         public float Fade { get; set; } = 1.0f;
 

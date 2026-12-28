@@ -66,7 +66,7 @@ namespace Mana.Code.Models
         {
             root.UpdateTransform();
             var source = root;
-            if (root.Children.Count == 1 && !Renderers(root).Any())
+            if (root.Children.Count == 1 && !Renderers(root).Any() && root.GetComponent<ManaPlantComponent>() == null)
             {
                 source = root.Children[0];
             }
@@ -176,10 +176,16 @@ namespace Mana.Code.Models
                     Enabled = light.Enabled, CastsShadows = light.CastsShadows, FlickerAmount = light.FlickerAmount, FlickerSpeed = light.FlickerSpeed
                 });
             }
+            var plant = node.GetComponent<ManaPlantComponent>();
             foreach (var child in node.Children)
             {
-                copy.AddChild(Copy(context, child));
+                // A plant's copy grows its own mesh.
+                if (plant?.Made(child) != true)
+                {
+                    copy.AddChild(Copy(context, child));
+                }
             }
+            plant?.CopyTo(copy);
             return copy;
         }
 

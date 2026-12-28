@@ -105,6 +105,12 @@ namespace Mana.Code.Roads
         /// <summary>How far the fade lies above the ground, and paint above the road, metres.</summary>
         private const float FadeLift = 0.025f;
         private const float PaintLift = 0.015f;
+        /// <summary>
+        /// Metres a side falls for each metre out: to the first it is lit as the road is, a verge and its ditch; from the
+        /// second by its own slope alone, a tall bank.
+        /// </summary>
+        private const float VergeLit = 0.45f;
+        private const float BankLit = 0.9f;
         private const float FadePatch = 1.7f;
         /// <summary>Metres over which the fade comes down to the ground, or this many to each metre of height; lower than a low bank it thins on the way.</summary>
         private const float Settle = 1.0f;
@@ -261,7 +267,7 @@ namespace Mana.Code.Roads
                 {
                     if (edge == ManaRoadEdge.Fade)
                     {
-                        Strip(chunk, Skirt(i, side), Skirt(next, side));
+                        Strip(chunk, i, Skirt(i, side), Skirt(next, side));
                     }
                     else if (edge == ManaRoadEdge.Shoulder)
                     {
@@ -465,7 +471,7 @@ namespace Mana.Code.Roads
             {
                 if (_look.Edge == ManaRoadEdge.Fade)
                 {
-                    Strip(chunk, Skirt(i, side), Skirt(i + 1, side));
+                    Strip(chunk, i, Skirt(i, side), Skirt(i + 1, side));
                 }
                 else
                 {
@@ -552,9 +558,15 @@ namespace Mana.Code.Roads
 
         private Vector3 FadeColor(Vector3 at) => _look.EdgeColor * (1.0f + _look.Mottle * 2.0f * (Noise(at.X, at.Z, 5.0f, 1) - 0.5f));
 
-        private void Strip(ManaRoadChunk chunk, List<(Vector3 At, float Alpha, Vector3 Color)> a, List<(Vector3 At, float Alpha, Vector3 Color)> b)
+        private void Strip(ManaRoadChunk chunk, int i, List<(Vector3 At, float Alpha, Vector3 Color)> a, List<(Vector3 At, float Alpha, Vector3 Color)> b)
         {
             var sheet = chunk.Fade;
+            var road = _path.Normal(i);
+            // How far it falls over its whole width, past what the road's own lean gives it.
+            var across = a[^1].At - a[0].At;
+            var flat = new Vector2(across.X, across.Z).Length();
+            var lean = -(road.X * across.X + road.Z * across.Z) / MathF.Max(road.Y, 0.1f);
+            var steep = MathF.Abs(across.Y - lean) / MathF.Max(flat, 0.1f);
             for (var c = 0; c < a.Count - 1; c++)
             {
                 if (a[c].Alpha + a[c + 1].Alpha + b[c].Alpha + b[c + 1].Alpha <= 0.0f)
@@ -575,6 +587,9 @@ namespace Mana.Code.Roads
                 {
                     normal = -normal;
                 }
+                // Its slight fall to the ground is not a side of the road: lit by that, the edge away from a low sun
+                // counted as turned from it and stayed bright inside a shadow.
+                normal = Vector3.Normalize(Vector3.Lerp(road, normal, ManaRoadPath.SmoothStep(Math.Clamp((steep - VergeLit) / (BankLit - VergeLit), 0.0f, 1.0f))));
                 int Corner((Vector3 At, float Alpha, Vector3 Color) p) => Add(sheet, chunk, p.At, normal, new Vector4(p.Color, p.Alpha));
                 sheet.Quad(Corner(a[c]), Corner(b[c]), Corner(b[c + 1]), Corner(a[c + 1]));
             }

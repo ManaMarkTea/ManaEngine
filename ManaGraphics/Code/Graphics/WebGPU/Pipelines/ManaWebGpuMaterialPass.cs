@@ -347,7 +347,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 if (stands != null)
                 {
                     record.Parallax.Z = ManaViewClearing.Share(_camera, stands[i]);
-                    record.FadeFrom = new Vector4(stands[i].Y + above, 1.0f, 0.0f, 0.0f);
+                    record.FadeFrom = new Vector4(stands[i].Y + above, 1.0f, record.FadeFrom.Z, 0.0f);
                     if (solid && record.Parallax.Z > 0.0f)
                     {
                         _clearing.Add(record);

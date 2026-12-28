@@ -700,7 +700,7 @@ namespace Mana.Code.GameModes
             _restartKeyWasDown = restartKeyDown;
 
             var quitKeyDown = keyboard?.IsKeyPressed(Key.Escape) == true;
-            if (quitKeyDown && !_quitKeyWasDown && !modeKeys)
+            if (quitKeyDown && !_quitKeyWasDown && !_gameModes.HandlesEscape)
             {
                 Context.Window.Close();
             }

@@ -52,6 +52,10 @@ const PI : f32 = 3.14159265359;
 // How much sky and fill light is left in the sun's shadow; the floor keeps 0.35 of its light there (grid.wgsl).
 const ShadowedAmbient : f32 = 0.45;
 
+const StandOutEdge : f32 = 0.34;
+const StandOutTop : f32 = 0.09;
+const StandOutAll : f32 = 0.016;
+
 // A swaying mesh's bend at a vertex (ManaRenderMeshInstance.Sway): leaning downwind with the breeze and its gusts, rocking
 // round that lean and a little across it, each tree on its own phase from where it stands. weight is 0 at the foot, 1 at the top.
 fn mana_sway(world : vec3<f32>, weight : f32, strength : f32) -> vec3<f32> {
@@ -502,6 +506,13 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     let emissive = emissive_color * emissive_strength;
 
     var color = ambient + direct + emissive;
+    // Standing out (ManaRenderMeshInstance.StandOut): the open sky's light caught on the edges and laid over the faces turned
+    // up to it, added whatever the paint and the shade, so a black car under trees keeps its shape.
+    if (object.fade_from.z > 0.0) {
+        let edge = pow(1.0 - ndotv, 3.0);
+        let upward = saturate(n.y * 0.5 + 0.5);
+        color = color + sky_irradiance * object.fade_from.z * (StandOutEdge * edge + StandOutTop * upward * upward + StandOutAll) * screen_ao;
+    }
     if (object.outline_parameters.w > 0.5) {
         color = mana_unlit(vertex_albedo);
     }

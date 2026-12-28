@@ -151,6 +151,38 @@ namespace ManaCore.Graphics
             }
         }
 
+        /// <summary>
+        /// Fills chunks from a density worked out a column at a time: <paramref name="column"/> is asked once for each (x, z)
+        /// and answers with the density at each height there. For shapes whose costly part does not depend on the height.
+        /// </summary>
+        public void FillColumns(IReadOnlyCollection<(int X, int Y, int Z)> chunks, Func<float, float, Func<float, float>> column)
+        {
+            var stacks = chunks.GroupBy(chunk => (chunk.X, chunk.Z)).Select(stack => stack.Select(chunk => (Chunk: chunk, Samples: GetOrAdd(chunk))).ToArray()).ToArray();
+            Parallel.For(0, stacks.Length, i =>
+            {
+                var stack = stacks[i];
+                for (var z = 0; z < ChunkCells; z++)
+                {
+                    for (var x = 0; x < ChunkCells; x++)
+                    {
+                        var at = SamplePoint(stack[0].Chunk, x, 0, z);
+                        var density = column(at.X, at.Z);
+                        foreach (var (chunk, samples) in stack)
+                        {
+                            for (var y = 0; y < ChunkCells; y++)
+                            {
+                                samples[Index(x, y, z)] = density(SamplePoint(chunk, x, y, z).Y);
+                            }
+                        }
+                    }
+                }
+            });
+            foreach (var chunk in chunks)
+            {
+                Touch(chunk);
+            }
+        }
+
         /// <summary>Adds rock where <paramref name="shape"/> is positive (a signed distance, positive inside).</summary>
         public void Add(Vector3 min, Vector3 max, Func<Vector3, float> shape) => Apply(min, max, (d, s) => MathF.Max(d, s), shape);
 

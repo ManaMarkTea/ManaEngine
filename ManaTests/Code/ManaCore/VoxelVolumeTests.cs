@@ -15,6 +15,31 @@ public static class VoxelVolumeChecks
         BallChecks(check);
         TunnelChecks(check);
         DirtyChecks(check);
+        ColumnChecks(check);
+    }
+
+    private static void ColumnChecks(Action<string, bool, string> check)
+    {
+        // Stacked chunks either side of zero, and one on its own.
+        (int X, int Y, int Z)[] chunks = [(0, -1, 0), (0, 0, 0), (0, 1, 0), (-1, 0, 2)];
+        static float Shape(Vector3 p) => MathF.Sin(p.X * 0.3f) * 4.0f + MathF.Cos(p.Z * 0.2f) * 3.0f - p.Y * 0.5f;
+        var points = new ManaVoxelVolume(0.75f);
+        points.FillChunks(chunks, Shape);
+        var columns = new ManaVoxelVolume(0.75f);
+        var asked = 0;
+        columns.FillColumns(chunks, (x, z) =>
+        {
+            Interlocked.Increment(ref asked);
+            return y => Shape(new Vector3(x, y, z));
+        });
+        var same = chunks.All(chunk =>
+        {
+            var a = points.Mesh(chunk);
+            var b = columns.Mesh(chunk);
+            return a.Positions.SequenceEqual(b.Positions) && a.Indices.SequenceEqual(b.Indices);
+        });
+        check("voxel columns: the same rock as point by point", same && points.Mesh((0, 0, 0)).TriangleCount > 0, "");
+        check("voxel columns: each column is asked for once", asked == 2 * ManaVoxelVolume.ChunkCells * ManaVoxelVolume.ChunkCells, $"{asked}");
     }
 
     private static void BallChecks(Action<string, bool, string> check)

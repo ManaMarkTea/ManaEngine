@@ -29,14 +29,46 @@ public static class PlantChecks
                     && near.Positions.All(at => float.IsFinite(at.X + at.Y + at.Z)));
                 Check($"{season} {species} stands on its foot, about as tall as its kind", min.Y > -0.35f && max.Y > tall * 0.7f && max.Y < tall * 1.3f, $"{min.Y:0.00} to {max.Y:0.00}, kind {tall}");
                 Check($"{season} {species} is lighter from afar", far.Indexes.Length < near.Indexes.Length, $"{far.Indexes.Length / 3} and {near.Indexes.Length / 3} triangles");
-                Check($"{season} {species} is light enough to strew", near.Indexes.Length / 3 < 700, $"{near.Indexes.Length / 3} triangles");
+                Check($"{season} {species} is light enough to strew", near.Indexes.Length / 3 < 1300, $"{near.Indexes.Length / 3} triangles");
             }
         }
         var oak = new ManaPlantSettings(ManaPlantSpecies.Oak);
         Check("alike plants share a mesh", ReferenceEquals(ManaPlantMesher.Mesh(oak), ManaPlantMesher.Mesh(oak)));
         Check("another seed grows another", ManaPlantMesher.Mesh(oak).GeometryHash != ManaPlantMesher.Mesh(oak with { Seed = 2 }).GeometryHash);
         Check("a height is kept to", MathF.Abs(ManaPlantMesher.Mesh(oak with { Height = 12.0f }).Bounds.Max.Y - 12.0f) < 2.4f);
+        Copying(Check);
         Strewing(Check);
+    }
+
+    // A game's models are read once and placed as copies: the copies are plants too, each to be made its own variant.
+    private static void Copying(Action<string, bool, string> check)
+    {
+        void Check(string what, bool ok, string detail = "") => check(what, ok, detail);
+        var world = new ManaWorld();
+        var context = new ManaContext(null!, null!, world) { DeferGpuUploads = true };
+        world.Context = context;
+        var prefab = new ManaSceneNode(context, Matrix4x4.Identity);
+        var plant = new ManaPlantComponent(prefab) { Species = ManaPlantSpecies.Maple, Seed = 5, Variants = 3 };
+        prefab.Components.Add(plant);
+        plant.Grow(far: true);
+        var model = Mana.Code.Models.ManaModel.FromNode("Maple", prefab);
+        ManaSceneNode Place() => model.Instantiate(context, "Maple", Matrix4x4.Identity);
+        ulong Shape(ManaSceneNode node)
+        {
+            var parts = new List<ManaRenderMeshInstance>();
+            node.UpdateTransform();
+            node.CollectRenderMeshInstances(parts);
+            return parts.Single().MeshData.GeometryHash;
+        }
+        var maple = new ManaPlantSettings(ManaPlantSpecies.Maple, Seed: 5);
+        var first = Place();
+        Check("a copied tree is still a plant with its variants", ManaPlantComponent.VariantsIn(first) == 3);
+        Check("and grows in full, however the first one stood", Shape(first) == ManaPlantMesher.Mesh(maple).GeometryHash);
+        var second = Place();
+        Check("a copy can be another variant", ManaPlantComponent.GrowTemplate(second, 1) && Shape(second) == ManaPlantMesher.Mesh(maple with { Seed = 6 }).GeometryHash);
+        var far = Place();
+        Check("or the coarse build", ManaPlantComponent.GrowTemplate(far, 0, far: true) && Shape(far) == ManaPlantMesher.Mesh(maple with { Far = true }).GeometryHash);
+        Check("and leaves the others as they were", Shape(first) == ManaPlantMesher.Mesh(maple).GeometryHash);
     }
 
     private static void Strewing(Action<string, bool, string> check)

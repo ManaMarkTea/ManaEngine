@@ -35,6 +35,11 @@ namespace Mana.Code.Vegetation
         private const float Ragged = 0.07f;
         /// <summary>A ball reaches at least this share of its size every way, whichever way its corners stray.</summary>
         private const float Core = 0.72f;
+        /// <summary>How deep the points are cut off a ball, as a share of its size, and how much it swells to make up for them.</summary>
+        private const float CutDeep = 0.17f;
+        private const float CutSwell = 1.05f;
+        /// <summary>Balls smaller than this, in the metres they are grown at, keep their points: nobody sees them.</summary>
+        private const float CutFrom = 0.5f;
         private static readonly Vector3 Bark = new(0.15f, 0.08f, 0.05f);
         private static readonly Vector3 BirchBark = new(0.88f, 0.86f, 0.80f);
         private static readonly Vector3 BirchMark = new(0.08f, 0.08f, 0.08f);
@@ -457,7 +462,8 @@ namespace Mana.Code.Vegetation
 
             private Vector3 Color(int shade) => _colors[shade % _colors.Length] * Between(0.95f, 1.05f);
 
-            // Every ball without the faces that lie inside another.
+            // Every ball without the faces that lie inside another. Near ones have their points cut off, which leaves a flat
+            // five-sided face at each and six-sided ones between, as on a football; small ones and those afar stay as they are.
             private void AddBalls()
             {
                 foreach (var ball in _balls)
@@ -465,27 +471,68 @@ namespace Mana.Code.Vegetation
                     var corners = new Vector3[Corners.Length];
                     for (var i = 0; i < corners.Length; i++)
                     {
-                        corners[i] = ball.Center + Vector3.Transform(Corners[i] * Between(1.0f - Ragged, 1.0f + Ragged), ball.Turn) * ball.Radius;
+                        corners[i] = Corners[i] * Between(1.0f - Ragged, 1.0f + Ragged);
                     }
-                    var used = new int[corners.Length];
-                    Array.Fill(used, -1);
+                    if (_settings.Far || ball.Radius.X < CutFrom)
+                    {
+                        foreach (var (a, b, c) in Faces)
+                        {
+                            Face(ball, [corners[a], corners[b], corners[c]]);
+                        }
+                        continue;
+                    }
                     foreach (var (a, b, c) in Faces)
                     {
-                        if (_balls.Any(other => other != ball && Inside(corners[a], other) && Inside(corners[b], other) && Inside(corners[c], other)))
-                        {
-                            continue;
-                        }
-                        Triangle(Corner(a), Corner(b), Corner(c), ball.Center);
+                        Face(ball, [Cut(a, b), Cut(b, a), Cut(b, c), Cut(c, b), Cut(c, a), Cut(a, c)]);
+                    }
+                    for (var i = 0; i < corners.Length; i++)
+                    {
+                        Face(ball, [.. Around[i].Select(next => Cut(i, next))]);
                     }
 
-                    int Corner(int i)
+                    // Where the edge from one corner to another meets the plane that takes the corner's point off.
+                    Vector3 Cut(int from, int to)
                     {
-                        if (used[i] < 0)
-                        {
-                            used[i] = Vertex(corners[i], Vector3.Normalize((corners[i] - ball.Center) / ball.Radius), ball.Color);
-                        }
-                        return used[i];
+                        var outward = Corners[from];
+                        var tall = corners[from].Length();
+                        var share = Math.Clamp(tall * CutDeep / MathF.Max(tall - Vector3.Dot(corners[to], outward), 0.01f), 0.1f, 0.45f);
+                        return Vector3.Lerp(corners[from], corners[to], share) * CutSwell;
                     }
+                }
+            }
+
+            // One flat face of a ball, corners in order round it and given on a ball of radius one.
+            private void Face(Ball ball, ReadOnlySpan<Vector3> corners)
+            {
+                Span<Vector3> placed = stackalloc Vector3[corners.Length];
+                for (var i = 0; i < corners.Length; i++)
+                {
+                    placed[i] = ball.Center + Vector3.Transform(corners[i], ball.Turn) * ball.Radius;
+                }
+                foreach (var other in _balls)
+                {
+                    if (other == ball)
+                    {
+                        continue;
+                    }
+                    var hidden = true;
+                    foreach (var corner in placed)
+                    {
+                        hidden &= Inside(corner, other);
+                    }
+                    if (hidden)
+                    {
+                        return;
+                    }
+                }
+                var first = _positions.Count;
+                foreach (var corner in placed)
+                {
+                    Vertex(corner, Vector3.Normalize((corner - ball.Center) / ball.Radius), ball.Color);
+                }
+                for (var i = 2; i < placed.Length; i++)
+                {
+                    Triangle(first, first + i - 1, first + i, ball.Center);
                 }
             }
 
@@ -561,6 +608,19 @@ namespace Mana.Code.Vegetation
             (0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
             (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)
         ];
+
+        /// <summary>The five corners next to each one, in order round it.</summary>
+        private static readonly int[][] Around = [.. Corners.Select((_, i) => Neighbours(i))];
+
+        private static int[] Neighbours(int corner)
+        {
+            var next = Faces.Where(face => face.Item1 == corner || face.Item2 == corner || face.Item3 == corner)
+                .SelectMany(face => new[] { face.Item1, face.Item2, face.Item3 }).Where(i => i != corner).Distinct();
+            var up = Corners[corner];
+            var side = Vector3.Normalize(Vector3.Cross(up, new Vector3(up.Y, up.Z, -up.X)));
+            var ahead = Vector3.Cross(up, side);
+            return [.. next.OrderBy(i => MathF.Atan2(Vector3.Dot(Corners[i], ahead), Vector3.Dot(Corners[i], side)))];
+        }
 
         private static Vector3[] MakeCorners()
         {

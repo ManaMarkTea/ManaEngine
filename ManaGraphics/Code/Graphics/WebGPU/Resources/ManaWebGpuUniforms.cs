@@ -202,7 +202,8 @@ namespace ManaGraphics.Code.Graphics.Resources
         public Vector4 UvTransform;
         public Vector4 Parallax;
         public Vector4 RelativeModelOrigin;
-        /// <summary>X: the world height the fade starts at, when Y is 1 (<see cref="ManaRenderMeshInstance.ClearsViewAbove"/>); else it is all over.</summary>
+        /// <summary>X: the world height the fade starts at, when Y is 1 (<see cref="ManaRenderMeshInstance.ClearsViewAbove"/>); else it is all over.
+        /// Z: <see cref="ManaRenderMeshInstance.StandOut"/>.</summary>
         public Vector4 FadeFrom;
 
         // Pure, so callers can dirty-check before uploading.
@@ -243,6 +244,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 Parallax = new Vector4(float.IsFinite(meshInstance.InsetDepth) ? Math.Max(0, meshInstance.InsetDepth) : 0,
                     meshInstance.TwoSidedLighting ? 1.0f : 0.0f, 1.0f - Math.Clamp(meshInstance.Fade, 0.0f, 1.0f),
                     Math.Clamp(meshInstance.Sway, 0.0f, 8.0f)),
+                FadeFrom = new Vector4(0.0f, 0.0f, Math.Clamp(meshInstance.StandOut, 0.0f, 4.0f), 0.0f),
                 OpacityMode = (float)meshInstance.OpacityMode,
                 NormalStrength = Math.Clamp(meshInstance.NormalStrength, 0.0f, 1.0f),
                 MaterialEmission = new Vector4(

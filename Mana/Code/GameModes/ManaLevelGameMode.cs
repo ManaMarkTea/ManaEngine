@@ -83,6 +83,9 @@ namespace Mana.Code.GameModes
         /// </summary>
         public virtual bool HandlesExitKeys => false;
 
+        /// <summary>Whether Escape alone is this mode's, for a menu of its own, while R stays with the host. A mode that takes both takes this.</summary>
+        public virtual bool HandlesEscape => HandlesExitKeys;
+
         /// <summary>
         /// Assets the mode loads by itself rather than through the level's nodes (models, pictures, sounds, and prefabs,
         /// whose own models come with them), by reference. Hosts that must fetch ahead -- the web build -- download these before play.
@@ -310,6 +313,8 @@ namespace Mana.Code.GameModes
         public bool ShowsPlayHud => _running.Count == 0 || (_running.Any(mode => mode.ShowsPlayHud) && !_running.Any(mode => mode.HidesPlayHud));
 
         public bool HandlesExitKeys => _running.Any(mode => mode.HandlesExitKeys);
+
+        public bool HandlesEscape => _running.Any(mode => mode.HandlesEscape);
 
         public bool KeepsEditorFloor => _running.All(mode => mode.KeepsEditorFloor);
 

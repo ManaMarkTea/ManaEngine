@@ -150,7 +150,8 @@ namespace Mana.Code.GameModes
 
             var stopKeyDown = keyboard.IsKeyPressed(Key.Escape);
             // Ejected (F8) counts: IsPlaying is false then, and Escape left the match running under the editor.
-            if (stopKeyDown && !_stopKeyWasDown && (IsPlaying || _playMode.IsEjected) && !modeKeys)
+            // Ejected, the mode's own menu cannot be reached: Escape stops play whoever takes it.
+            if (stopKeyDown && !_stopKeyWasDown && (_playMode.IsEjected || (IsPlaying && !_gameModes.HandlesEscape)))
             {
                 _playMode.Stop();
             }

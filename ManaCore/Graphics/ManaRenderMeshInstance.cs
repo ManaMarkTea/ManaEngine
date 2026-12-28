@@ -87,6 +87,12 @@ namespace ManaCore.Graphics
         /// <summary>Each side lit as the side facing the camera: a thin sheet seen from both sides.</summary>
         public bool TwoSidedLighting { get; init; }
 
+        /// <summary>
+        /// Light of its own for what must be seen against its surroundings (the player's car in a forest's shade): its edges and
+        /// the faces turned to the sky are lifted, whatever its colour and however deep the shadow. 0 none, 1 plain to see.
+        /// </summary>
+        public float StandOut { get; init; }
+
         /// <summary>The share of its pixels drawn, picked by an ordered dither: below 1 it dissolves in or out of view (scenery at the draw distance). Shadows ignore it.</summary>
         public float Fade { get; init; } = 1.0f;
 
