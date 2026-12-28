@@ -13,5 +13,8 @@ namespace ManaCore.Graphics
         public int ViewId { get; init; }
 
         public ManaPosition? PrecisePosition { get; init; }
+
+        /// <summary>What the camera follows, to be kept in sight: see <see cref="ManaRenderMeshInstance.ClearsViewAbove"/>. Null for nothing.</summary>
+        public Vector3? Subject { get; init; }
     }
 }

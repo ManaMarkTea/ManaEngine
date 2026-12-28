@@ -21,6 +21,47 @@ namespace ManaEditor.Code.Assets
             ManaGeoTools.Code.Planet.PlanetImageryComponent.StarterPicture
         ];
 
+        private static readonly string[] PictureExtensions = [".jpg", ".jpeg", ".png"];
+
+        /// <summary>
+        /// The prefabs and pictures a script's or mode's setting names, alone or in a list: a herd's animal, a stage's
+        /// ground. Code builds these at play, so no node shows them. A picture ending in "_albedo" brings its "_normal".
+        /// </summary>
+        public static IEnumerable<string> NamedFiles(System.Text.Json.JsonElement setting)
+        {
+            if (setting.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in setting.EnumerateArray())
+                {
+                    foreach (var file in NamedFiles(item))
+                    {
+                        yield return file;
+                    }
+                }
+                yield break;
+            }
+            if (setting.ValueKind != System.Text.Json.JsonValueKind.String || setting.GetString() is not { Length: > 0 } text)
+            {
+                yield break;
+            }
+            if (text.EndsWith(ManaPrefab.Extension, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return text;
+                yield break;
+            }
+            var extension = PictureExtensions.FirstOrDefault(end => text.EndsWith(end, StringComparison.OrdinalIgnoreCase));
+            if (extension == null)
+            {
+                yield break;
+            }
+            yield return text;
+            var stem = text[..^extension.Length];
+            if (stem.EndsWith("_albedo", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return stem[..^"albedo".Length] + "normal" + text[^extension.Length..];
+            }
+        }
+
         public static async Task EnsureAsync(ManaLevel level, string? contentRoot = null)
         {
             var catalog = ManaCore.Assets.ManaAssetCatalog.Current;
@@ -37,11 +78,41 @@ namespace ManaEditor.Code.Assets
             {
                 nodes.Enqueue((root, []));
             }
+            // Prefabs and files named in settings, each fetched once however many nodes name them.
+            var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            async Task FollowAsync(IEnumerable<System.Text.Json.JsonElement> settings)
+            {
+                foreach (var file in settings.SelectMany(NamedFiles))
+                {
+                    if (!named.Add(file))
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        if (file.EndsWith(ManaPrefab.Extension, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var path = Mana.Code.Content.ManaContentMounts.FullPath(contentRoot ?? ManaContentLibrary.Root, file)
+                                ?? throw new FileNotFoundException($"No content folder for '{file}'.");
+                            nodes.Enqueue((ManaPrefab.Load(path, contentRoot).Root, []));
+                        }
+                        else
+                        {
+                            await catalog.EnsureAsync(file);
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"Could not preload '{file}' named in the level's settings: {exception.Message}");
+                    }
+                }
+            }
             // What the level's game modes build at play time, which no node names. A prefab among them (the runner's
             // track sections) is walked like a placed one, for the models it uses.
             var modeAssets = new List<(string Asset, string Mode)>();
             foreach (var entry in level.GameModes ?? new())
             {
+                await FollowAsync(entry.Properties.Values);
                 foreach (var asset in ManaLevelGameModes.Create(entry.Type)?.Assets ?? [])
                 {
                     if (!asset.EndsWith(ManaPrefab.Extension, StringComparison.OrdinalIgnoreCase))
@@ -92,6 +163,7 @@ namespace ManaEditor.Code.Assets
                 }
                 foreach (var script in node.Scripts ?? [])
                 {
+                    await FollowAsync(script.Properties.Values);
                     var pictures = ManaSpriteAssetDependencies.Pictures(script, contentRoot);
                     foreach (var pack in pictures.Select(ManaSpriteAssetDependencies.PackOf).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
                     {

@@ -280,7 +280,7 @@ namespace ManaEditor.Code.UI.ManaUi
             {
                 if (type.SelectedIndex >= 0)
                 {
-                    UiDesignerDocument.Add(UiMarkup.CommonTypes[type.SelectedIndex]);
+                    UiDesignerDocument.Add(UiMarkup.CommonTypes[type.SelectedIndex], preview.SizeOf);
                 }
             }, "Add an element into the selected one, or after it when it holds nothing"));
 
@@ -1869,6 +1869,17 @@ namespace ManaEditor.Code.UI.ManaUi
                 _designSize = value;
                 InvalidateMeasure();
             }
+        }
+
+        /// <summary>How large an element of the open layout is on the design screen, or null when it is not drawn.</summary>
+        public Vector2? SizeOf(System.Text.Json.Nodes.JsonObject node)
+        {
+            if (_result != null && _result.Elements.TryGetValue(node, out var element) && element.Bounds.Width > 0.0f && element.Bounds.Height > 0.0f)
+            {
+                return new Vector2(element.Bounds.Width, element.Bounds.Height);
+            }
+
+            return null;
         }
 
         protected override bool IsSelfHitTestVisible => true;

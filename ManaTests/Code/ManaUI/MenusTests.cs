@@ -242,6 +242,27 @@ public static class MenuChecks
         Check("a live label reads the current state", new MenuItem().TextFrom(() => $"Into {chosen}").ResolveText() == "Into B");
         root.Popups.CloseAll();
 
+        // A searchable submenu takes typing at once, hides what does not match, and Enter runs the pick.
+        var ran = string.Empty;
+        var searchable = new MenuItem("Add") { IsSearchable = true }.WithItems(
+            new MenuItem("Box Collider", () => ran = "box"),
+            new MenuItem("Road Point", () => ran = "point"),
+            new MenuItem("Road", () => ran = "road"));
+        MenuFlyout.ShowAt(root, point, new[] { searchable });
+        root.UpdateLayout(new Vector2(1000, 700));
+        root.Input.InjectPointerMoved(FindAll<Control>(root.Popups.Topmost!).First(IsMenuRow).Bounds.Center);
+        root.UpdateLayout(new Vector2(1000, 700));
+        Check("a searchable submenu opens ready to type in", root.FocusManager.Focused is TextBox && root.Popups.Open.Count == 2);
+        var submenuWidth = root.Popups.Topmost!.Bounds.Width;
+        root.Input.InjectTextInput("ROAD");
+        root.UpdateLayout(new Vector2(1000, 700));
+        var found = FindAll<Control>(root.Popups.Topmost!).Where(row => IsMenuRow(row) && row.Visibility == Visibility.Visible).ToList();
+        Check("typing leaves only the matching rows", found.Count == 2, $"{found.Count} rows");
+        Check("and the menu keeps its width", MathF.Abs(root.Popups.Topmost!.Bounds.Width - submenuWidth) < 1.0f);
+        root.Input.InjectKeyDown(UiKey.Down);
+        root.Input.InjectKeyDown(UiKey.Enter);
+        Check("arrows move the pick and Enter runs it, closing the menu", ran == "road" && !root.Popups.HasOpenPopups, ran);
+
         // A context menu near the edge must stay on screen.
         MenuFlyout.ShowAt(root, new Vector2(995.0f, 695.0f), new[]
         {

@@ -75,6 +75,20 @@ public static class PlantChecks
         var data = shown[0].MeshData;
         Check("the wind bends the crown and not the foot", shown[0].Sway == 1.0f && data.Colors.Max(color => color.W) > 0.99f
             && data.Colors.Where((_, i) => data.Positions[i].Y <= 0.01f).All(color => color.W < 0.01f));
+        var clearing = new ManaCopyField("Clearing");
+        clearing.Add((0, 0), clearing.AddTemplate(Grown(false), clearsViewAbove: 1.0f), Matrix4x4.CreateScale(2.0f) * Matrix4x4.CreateTranslation(5.0f, 3.0f, 0.0f));
+        clearing.Show((0, 0), 1.0f);
+        var cleared = new List<ManaRenderMeshInstance>();
+        clearing.Collect(cleared, true, 0);
+        var stand = cleared[0].Copies!.Clusters[0].Cluster.Stands![0];
+        Check("a tree that clears the view says where it stands and how far it reaches", cleared[0].ClearsViewAbove == 1.0f
+            && new Vector3(stand.X, stand.Y, stand.Z) == new Vector3(5.0f, 3.0f, 0.0f) && stand.W > 0.2f && shown[0].Copies!.Clusters[0].Cluster.Stands == null, $"{stand}");
+        var camera = new ManaCameraData(Matrix4x4.Identity, Matrix4x4.Identity, Vector3.Zero, 0.1f, 100.0f) { Subject = new Vector3(10.0f, 0.0f, 0.0f) };
+        float Hidden(float x, float z) => ManaViewClearing.Share(camera, new Vector4(x, 0.0f, z, 1.0f));
+        Check("a tree in the way is mostly dithered", Hidden(5.0f, 0.0f) == ManaViewClearing.MostHidden && Hidden(5.0f, 1.9f) == ManaViewClearing.MostHidden);
+        Check("one beside the view or behind the subject is not", Hidden(5.0f, 4.1f) == 0.0f && Hidden(12.1f, 0.0f) == 0.0f, $"{Hidden(5.0f, 4.1f)} {Hidden(12.1f, 0.0f)}");
+        Check("and it goes gradually", Hidden(5.0f, 3.0f) is > 0.2f and < 0.7f, $"{Hidden(5.0f, 3.0f)}");
+        Check("nothing is without a subject", ManaViewClearing.Share(camera with { Subject = null }, new Vector4(5.0f, 0.0f, 0.0f, 1.0f)) == 0.0f);
         field.Show((0, 0), 0.0f);
         Check("a hidden cell is gone", Records().Count == 1);
     }

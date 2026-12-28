@@ -20,6 +20,10 @@ public static class ContentAssetChecks
         check("the model picker offers the project's prefabs by the path a level stores", picked.Any(found => found.Reference == "Prefabs/Lamp.manaprefab"),
             string.Join(", ", picked.Select(found => found.Reference)));
 
+        var settings = System.Text.Json.JsonSerializer.SerializeToElement(new object[] { "@Rally/Prefabs/Fox.manaprefab", new[] { "Textures/moss_albedo.jpg" }, "a.b", 3, "" });
+        var files = string.Join(", ", ManaLevelAssetPreloader.NamedFiles(settings));
+        check("the browser fetches prefabs and pictures a script's settings name", files == "@Rally/Prefabs/Fox.manaprefab, Textures/moss_albedo.jpg, Textures/moss_normal.jpg", files);
+
         var broken = new List<string>();
         foreach (var entry in prefabs)
         {

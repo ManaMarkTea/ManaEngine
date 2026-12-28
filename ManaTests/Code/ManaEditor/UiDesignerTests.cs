@@ -102,6 +102,10 @@ public static class UiDesignerChecks
         var intoBorder = UiDesignerDocument.Add("TextBlock");
         Check("a border that already has its child takes nothing more", !ReferenceEquals(border["child"], intoBorder) && border["child"] is JsonObject);
 
+        Placement(Check);
+        UiDesignerDocument.TryOpen(sample, out _);
+        root.UpdateLayout(new Vector2(1200, 700));
+
         var drawn = root.Render().InstanceCount;
         Check("the designer lays out and draws", drawn > 60, $"{drawn} instances");
 
@@ -111,6 +115,28 @@ public static class UiDesignerChecks
         Picker(root, Check);
         EveryProperty(Check);
         BindButton(root, Check);
+    }
+
+    // New elements start in the middle and never exactly on top of one another.
+    private static void Placement(Action<string, bool, string> check)
+    {
+        UiDesignerDocument.Replace(UiDesignerDocument.NewDocument("Placement"), null);
+        var grid = UiDesignerDocument.Root;
+        UiDesignerDocument.Select(grid);
+        var first = UiDesignerDocument.Add("Button");
+        UiDesignerDocument.Select(grid);
+        var second = UiDesignerDocument.Add("Button");
+        check("a new element in a grid is centred, below what is already there", first["horizontalAlignment"]?.ToString() == "Center"
+            && first["margin"]?.ToJsonString() == "[0,48,0,-48]" && second["margin"]?.ToJsonString() == "[0,96,0,-96]", second.ToJsonString());
+
+        UiDesignerDocument.Select(grid);
+        var canvas = UiDesignerDocument.Add("Canvas");
+        check("a panel fills its cell instead", canvas["horizontalAlignment"] == null, canvas.ToJsonString());
+        var box = UiDesignerDocument.Add("Border", _ => new Vector2(1000, 600));
+        UiDesignerDocument.Select(canvas);
+        var next = UiDesignerDocument.Add("Border", _ => new Vector2(1000, 600));
+        check("in a canvas it is in the middle, the next one beside it", box["canvas"]?.ToJsonString() == "{\"left\":400,\"top\":240}"
+            && next["canvas"]?.ToJsonString() == "{\"left\":424,\"top\":264}", box.ToJsonString() + next.ToJsonString());
     }
 
     private sealed class EveryTypeViewModel

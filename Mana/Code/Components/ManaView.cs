@@ -85,7 +85,7 @@ namespace Mana
             return new ManaCameraData(
                 Matrix4x4.CreateLookTo(Position, forward, up),
                 Matrix4x4.CreatePerspectiveFieldOfView(fov, aspect, near, far),
-                Position, near, far) { ViewId = ViewId };
+                Position, near, far) { ViewId = ViewId, Subject = Rig?.Subject };
         }
     }
 }

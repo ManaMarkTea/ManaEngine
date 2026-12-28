@@ -14,12 +14,16 @@ namespace ManaCore.Graphics
         /// <summary>Each copy's matrix for its normals.</summary>
         public Matrix4x4[] NormalPlaces { get; }
 
+        /// <summary>Where the whole thing each copy is part of stands (xyz its foot, w how far it reaches round it); null when nobody asks.</summary>
+        public Vector4[]? Stands { get; }
+
         /// <summary>The box round every copy of the mesh the cluster was made for.</summary>
         public (Vector3 Min, Vector3 Max) Bounds { get; }
 
-        public ManaMeshCluster(ManaMeshCpuData mesh, Matrix4x4[] places)
+        public ManaMeshCluster(ManaMeshCpuData mesh, Matrix4x4[] places, Vector4[]? stands = null)
         {
             Places = places;
+            Stands = stands;
             NormalPlaces = new Matrix4x4[places.Length];
             var min = new Vector3(float.MaxValue);
             var max = new Vector3(float.MinValue);

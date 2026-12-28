@@ -96,8 +96,16 @@ public static class PrefabChecks
             parent.AddChild(child);
             world.DefaultScene.Children.Add(parent);
             world.Selection.SelectedNode = parent;
+            var stood = SceneNodeTransformState.Capture(parent);
+            editor.History.RecordTransform(parent, stood with { Position = Vector3.Zero }, stood, "Move Door");
             model.AssetName = "Door";
             model.CreatePrefab(parent);
+            editor.History.Undo();
+            Check("undoing Make Prefab puts the plain node back where it was", world.DefaultScene.Children.Single() == parent && parent.Parent == null
+                && parent.Position == new Vector3(8, 0, 2) && world.Selection.SelectedNode == parent);
+            Check("and the steps before it are still there", editor.History.UndoDescription == "Move Door" && editor.History.Undo() && parent.Position == Vector3.Zero);
+            editor.History.Redo();
+            editor.History.Redo();
             var instance = world.Selection.SelectedNode!;
             Check("make prefab on a tree node makes an asset and a linked instance", instance.PrefabLink != null && model.Entries.Count == 1, model.Status);
             Check("creation preserves world placement and the full tree", instance.Position.X == 8 && instance.Children[0].Position == Vector3.Zero && instance.Children[0].Children.Count == 1);

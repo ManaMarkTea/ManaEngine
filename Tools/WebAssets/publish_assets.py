@@ -143,8 +143,8 @@ def publish(root, output):
             if source.is_file() and source.suffix.lower() in (".png", ".jpg", ".jpeg"):
                 sources[repo_path(root, source)] = source
 
-    # A game's own models, sounds and HUD pictures (Games/<Name>/Content/Models, /Audio, /UI/Pictures) are referenced by their repo path, as on desktop.
-    for folder in ("Models", "Audio", "UI/Pictures"):
+    # A game's own models, textures, sounds and HUD pictures (Games/<Name>/Content/Models, /Textures, /Audio, /UI/Pictures) are referenced by their repo path, as on desktop.
+    for folder in ("Models", "Textures", "Audio", "UI/Pictures"):
         for source in sorted(games_root(root).glob(f"Games/*/Content/{folder}/**/*")):
             if source.is_file():
                 sources[source.relative_to(games_root(root)).as_posix()] = source

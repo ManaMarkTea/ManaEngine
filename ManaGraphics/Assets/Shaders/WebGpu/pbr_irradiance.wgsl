@@ -522,10 +522,15 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     // A fade (MeshRendererComponent.Fade): a 4x4 Bayer pattern drops that share of the pixels, so it dissolves in.
-    if (object.parallax.z > 0.0) {
+    // One that only clears the view keeps the foot, breaking up over the last few tens of centimetres below its height.
+    var faded = object.parallax.z;
+    if (object.fade_from.y > 0.5) {
+        faded = faded * smoothstep(object.fade_from.x - 0.3, object.fade_from.x + 0.3, input.world_position.y);
+    }
+    if (faded > 0.0) {
         let cell = vec2<u32>(input.clip_position.xy) % vec2<u32>(4u, 4u);
         var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-        if ((bayer[cell.y * 4u + cell.x] + 0.5) / 16.0 < object.parallax.z) {
+        if ((bayer[cell.y * 4u + cell.x] + 0.5) / 16.0 < faded) {
             discard;
         }
     }

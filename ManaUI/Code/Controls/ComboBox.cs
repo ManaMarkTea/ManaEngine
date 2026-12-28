@@ -44,6 +44,9 @@ namespace ManaUI
 
         public string Placeholder { get; set; } = "Select…";
 
+        /// <summary>Opens with a search box over the list, for a list too long to read through.</summary>
+        public bool IsSearchable { get; set; }
+
         public IReadOnlyList<object> Items => _items;
 
         public int SelectedIndex
@@ -194,10 +197,29 @@ namespace ManaUI
 
             var theme = root.Theme;
             var list = new StackPanel().Vertical();
+            UiListSearch? search = null;
+            if (IsSearchable)
+            {
+                search = new UiListSearch("Search…", row => CommitSelection(((ComboBoxOption)row).Index));
+            }
 
             for (var i = 0; i < _items.Count; i++)
             {
-                list.Children.Add(BuildOptionRow(theme, i));
+                var row = BuildOptionRow(theme, i);
+                list.Children.Add(row);
+                search?.Add(row, DisplayMember(_items[i]));
+            }
+
+            var listHeight = MaxDropDownHeight - 6.0f;
+            if (search != null)
+            {
+                listHeight -= theme.ControlHeight + theme.Spacing;
+            }
+
+            UiElement content = list.Scrollable().Configure(viewer => viewer.MaxHeight = listHeight);
+            if (search != null)
+            {
+                content = new StackPanel().Vertical(theme.Spacing).Children(search.Box, content);
             }
 
             _popup = new UiPopup
@@ -211,16 +233,17 @@ namespace ManaUI
                     .Rounded(theme.CornerRadius)
                     .Shadow(14.0f)
                     .PaddingOf(3.0f)
-                    .Content(list.Scrollable().Configure(viewer => viewer.MaxHeight = MaxDropDownHeight - 6.0f))
+                    .Content(content)
             };
 
             _popup.Closed += (_, _) => InvalidateVisual();
 
             root.Popups.Show(_popup, this);
+            search?.Box.Focus();
             InvalidateVisual();
         }
 
-        private UiElement BuildOptionRow(UiTheme theme, int index)
+        private ComboBoxOption BuildOptionRow(UiTheme theme, int index)
         {
             var isSelected = index == _selectedIndex;
 
@@ -349,7 +372,7 @@ namespace ManaUI
     }
 
     /// <summary>One row in an open dropdown.</summary>
-    internal sealed class ComboBoxOption : Control
+    internal sealed class ComboBoxOption : Control, IUiSearchRow
     {
         private readonly ComboBox _owner;
         private readonly int _index;
@@ -365,7 +388,11 @@ namespace ManaUI
             HorizontalAlignment = HorizontalAlignment.Stretch;
         }
 
+        public int Index => _index;
+
         public bool IsSelectedOption { get; set; }
+
+        public bool IsSearchPick { get; set; }
 
         protected override Thickness ContentInset => new Thickness(8.0f, 4.0f);
 
@@ -386,7 +413,7 @@ namespace ManaUI
                     drawList.FillRect(Bounds, theme.Accent, new CornerRadius(3.0f));
                 }
             }
-            else if (IsPointerOver)
+            else if (IsPointerOver || IsSearchPick)
             {
                 drawList.FillRect(Bounds, theme.Hover, new CornerRadius(3.0f));
             }

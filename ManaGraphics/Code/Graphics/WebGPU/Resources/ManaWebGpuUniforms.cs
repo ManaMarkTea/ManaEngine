@@ -202,6 +202,8 @@ namespace ManaGraphics.Code.Graphics.Resources
         public Vector4 UvTransform;
         public Vector4 Parallax;
         public Vector4 RelativeModelOrigin;
+        /// <summary>X: the world height the fade starts at, when Y is 1 (<see cref="ManaRenderMeshInstance.ClearsViewAbove"/>); else it is all over.</summary>
+        public Vector4 FadeFrom;
 
         // Pure, so callers can dirty-check before uploading.
         public static ManaWebGpuObjectUniform For(ManaRenderMeshInstance meshInstance, in ManaCameraData camera)

@@ -731,7 +731,7 @@ namespace ManaEditor.Code.UI.ManaUi
 
             private List<MenuItem> BuildNodeMenu(ManaSceneNode node)
             {
-                var addComponent = new MenuItem("Add Component");
+                var addComponent = new MenuItem("Add Component") { IsSearchable = true };
                 foreach (var definition in SceneComponentCatalog.Definitions)
                 {
                     addComponent.Items.Add(new MenuItem(
@@ -751,7 +751,8 @@ namespace ManaEditor.Code.UI.ManaUi
                     BuildMoveToSceneMenu(_world, _selection, node),
                     addComponent,
                     new MenuItem("Make Prefab", () => ProjectAssetViewModel.For(_world).CreatePrefab(node))
-                        .EnabledWhen(() => ProjectAssetViewModel.For(_world).CanCreatePrefab(node)),
+                        .EnabledWhen(() => ProjectAssetViewModel.For(_world).CanCreatePrefab(node))
+                        .WithTooltip("Save this node and what is in it as a prefab file, and make it a linked instance. Undo unlinks it; the file stays."),
                     MenuItem.Separator(),
                     new MenuItem("Copy", () => SceneNodeEditing.Copy(node)).WithTooltip("Ctrl+C"),
                     new MenuItem("Paste", () => SceneNodeEditing.Paste(_world, _selection, _history))

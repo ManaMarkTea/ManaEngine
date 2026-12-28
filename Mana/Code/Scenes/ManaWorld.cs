@@ -664,7 +664,8 @@ namespace Mana
                     MainCamera.NearClipPlane,
                     MainCamera.FarClipPlane)
                 {
-                    PrecisePosition = MainCamera.PrecisePosition
+                    PrecisePosition = MainCamera.PrecisePosition,
+                    Subject = MainCamera.AttachedRig?.Subject
                 },
                 Meshes = meshes,
                 GpuParticles = gpuParticles,

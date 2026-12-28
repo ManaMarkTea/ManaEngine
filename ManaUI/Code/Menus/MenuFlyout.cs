@@ -22,19 +22,24 @@ namespace ManaUI
         }
 
         /// <summary>Opens a submenu beside a parent row.</summary>
-        internal static UiPopup ShowSubmenu(UiRoot root, UiElement anchor, IReadOnlyList<MenuItem> items)
+        internal static UiPopup ShowSubmenu(UiRoot root, UiElement anchor, IReadOnlyList<MenuItem> items, bool searchable = false)
         {
             return Open(root, items, popup =>
             {
                 popup.Placement = PopupPlacement.Right;
                 root.Popups.Show(popup, anchor);
-            });
+            }, searchable);
         }
 
-        private static UiPopup Open(UiRoot root, IReadOnlyList<MenuItem> items, Action<UiPopup> show)
+        private static UiPopup Open(UiRoot root, IReadOnlyList<MenuItem> items, Action<UiPopup> show, bool searchable = false)
         {
             var theme = root.Theme;
             var list = new StackPanel().Vertical();
+            UiListSearch? search = null;
+            if (searchable)
+            {
+                search = new UiListSearch("Search…", row => ((MenuRow)row).Activate());
+            }
 
             var popup = new UiPopup
             {
@@ -68,11 +73,14 @@ namespace ManaUI
                     continue;
                 }
 
-                list.Children.Add(new MenuRow(root, popup, item, hasCheckColumn, hasSubmenus));
+                var row = new MenuRow(root, popup, item, hasCheckColumn, hasSubmenus);
+                list.Children.Add(row);
+                search?.Add(row, item.ResolveText());
             }
 
-            LimitHeight(root, popup, list);
+            LimitHeight(root, popup, list, search?.Box);
             show(popup);
+            search?.Box.Focus();
             return popup;
         }
 
@@ -81,22 +89,31 @@ namespace ManaUI
         /// where its last rows could not be clicked. Wrapped only when needed: a scroll viewer takes all the
         /// room it is offered, so wrapping every menu would stretch the short ones.
         /// </summary>
-        private static void LimitHeight(UiRoot root, UiPopup popup, StackPanel list)
+        private static void LimitHeight(UiRoot root, UiPopup popup, StackPanel list, TextBox? searchBox)
         {
             // Border outline and padding take 8, and a margin is left for the bar the menu hangs from.
             var limit = root.Size.Y - 60.0f;
-            if (limit < 80.0f)
-            {
-                return;
-            }
-
             list.Measure(new Vector2(LayoutHelper.Infinity, LayoutHelper.Infinity));
-            if (list.DesiredSize.Y <= limit)
-            {
-                return;
-            }
 
             var theme = root.Theme;
+            if (searchBox != null)
+            {
+                limit -= theme.ControlHeight + theme.Spacing;
+                // The rows left by a search must not narrow the menu under the pointer.
+                list.MinWidth = list.DesiredSize.X;
+            }
+
+            if (limit < 80.0f || list.DesiredSize.Y <= limit)
+            {
+                if (searchBox != null && popup.Child is Border shortBorder)
+                {
+                    shortBorder.Child = null;
+                    shortBorder.Content(new StackPanel().Vertical(theme.Spacing).Children(searchBox, list));
+                }
+
+                return;
+            }
+
             var gutter = theme.ScrollBarThickness + theme.ScrollBarGap;
             if (popup.Child is not Border border)
             {
@@ -113,7 +130,14 @@ namespace ManaUI
             scroller.Content(list);
             scroller.Width = list.DesiredSize.X + gutter;
             scroller.Height = limit;
-            border.Content(scroller);
+            if (searchBox == null)
+            {
+                border.Content(scroller);
+            }
+            else
+            {
+                border.Content(new StackPanel().Vertical(theme.Spacing).Children(searchBox, scroller));
+            }
         }
 
         /// <summary>
@@ -160,7 +184,7 @@ namespace ManaUI
     /// cost far more than it explains.
     /// </para>
     /// </summary>
-    internal sealed class MenuRow : Control
+    internal sealed class MenuRow : Control, IUiSearchRow
     {
         /// <summary>Where a row's text starts, so hosted content can line up with it.</summary>
         internal const float LabelIndent = 26.0f;
@@ -193,6 +217,8 @@ namespace ManaUI
         }
 
         public override string Words => _item.ResolveText();
+
+        public bool IsSearchPick { get; set; }
 
         private float LeftInset => _hasCheckColumn ? CheckColumnWidth : 10.0f;
 
@@ -232,7 +258,7 @@ namespace ManaUI
             // A row stays highlighted while its own submenu is open, even though the pointer has moved off
             // it and into that submenu. Otherwise the open chain has nothing lit and the menu looks
             // inactive while it is being used.
-            var highlighted = enabled && (IsPointerOver || IsSubmenuOpen);
+            var highlighted = enabled && (IsPointerOver || IsSubmenuOpen || IsSearchPick);
 
             if (highlighted)
             {
@@ -322,7 +348,7 @@ namespace ManaUI
                 // Opening a different submenu replaces the current one immediately; there is nothing to
                 // travel towards any more.
                 _root.Popups.CloseDeeperThan(_owner);
-                _submenu = MenuFlyout.ShowSubmenu(_root, this, _item.Items);
+                _submenu = MenuFlyout.ShowSubmenu(_root, this, _item.Items, _item.IsSearchable);
                 _submenu.Closed += OnSubmenuClosed;
                 InvalidateVisual();
                 return;
@@ -354,15 +380,19 @@ namespace ManaUI
                 return;
             }
 
+            e.Handled = true;
+            Activate();
+        }
+
+        /// <summary>What a click on the row does.</summary>
+        internal void Activate()
+        {
             // A label is text, not a command: it must not highlight, close the menu, or do anything.
             // A parent row only opens its submenu; it has no action of its own.
             if (_item.IsLabel || _item.HasSubmenu || !_item.ResolveEnabled())
             {
-                e.Handled = true;
                 return;
             }
-
-            e.Handled = true;
 
             if (_item.StaysOpen)
             {

@@ -229,9 +229,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// </summary>
         /// <param name="relative">Per view, the matrix to draw with taking positions relative to the camera;
         /// <paramref name="viewProjections"/> then only culls.</param>
+        /// <param name="clearsView">Leaves out copies mostly dithered away from what the camera follows (<see cref="ManaViewClearing"/>).</param>
         /// <param name="name">What the views are for, in a profile.</param>
         public void Draw(string name, ManaWebGpuFrame frame, ReadOnlySpan<Matrix4x4> viewProjections, Func<int, nint> target, Func<ManaRenderMeshInstance, bool> include,
-            Func<int, (Vector3 Min, Vector3 Max), bool>? skip = null, ReadOnlySpan<Matrix4x4> relative = default)
+            Func<int, (Vector3 Min, Vector3 Max), bool>? skip = null, ReadOnlySpan<Matrix4x4> relative = default, bool clearsView = false)
         {
             var gather = ManaCore.Diagnostics.ManaFrameProfiler.Measure("Depth: Gather");
             _meshes.Clear();
@@ -299,8 +300,18 @@ namespace ManaGraphics.Code.Graphics.Renderers
                                 {
                                     continue;
                                 }
-                                foreach (var place in cluster.Places)
+                                Vector4[]? stands = null;
+                                if (clearsView && mesh.Instance.ClearsViewAbove > 0.0f && ManaViewClearing.Reaches(frame.Scene.Camera, cluster.Bounds))
                                 {
+                                    stands = cluster.Stands;
+                                }
+                                for (var i = 0; i < cluster.Places.Length; i++)
+                                {
+                                    if (stands != null && ManaViewClearing.Share(frame.Scene.Camera, stands[i]) > 0.5f)
+                                    {
+                                        continue;
+                                    }
+                                    var place = cluster.Places[i];
                                     first ??= mesh;
                                     var copy = place;
                                     if (view < relative.Length)

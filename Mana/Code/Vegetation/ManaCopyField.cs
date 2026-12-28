@@ -18,6 +18,9 @@ namespace Mana.Code.Vegetation
         {
             public required ManaSceneNode[] Nodes;
             public required float Sway;
+            public required float ClearsViewAbove;
+            /// <summary>How far each build reaches round its foot, metres.</summary>
+            public float[] Reach = [0.0f, 0.0f];
             public ManaRenderMeshInstance[]?[] Read = [null, null];
             public ManaRenderMeshInstance[][] Parts = [[], []];
         }
@@ -44,8 +47,9 @@ namespace Mana.Code.Vegetation
         public int Count { get; private set; }
 
         /// <summary>Adds something to copy, standing at the origin in no scene. <paramref name="far"/> is its coarse build, if it has one;
-        /// <paramref name="sway"/> how much its opaque parts bend in the wind, more the higher up it.</summary>
-        public int AddTemplate(ManaSceneNode near, ManaSceneNode? far = null, float sway = 0.0f)
+        /// <paramref name="sway"/> how much its opaque parts bend in the wind, more the higher up it. With <paramref name="clearsViewAbove"/>
+        /// over 0, a copy between the camera and what it follows is dithered from that many metres up.</summary>
+        public int AddTemplate(ManaSceneNode near, ManaSceneNode? far = null, float sway = 0.0f, float clearsViewAbove = 0.0f)
         {
             near.UpdateTransform();
             far?.UpdateTransform();
@@ -54,7 +58,7 @@ namespace Mana.Code.Vegetation
             {
                 nodes = [near, far];
             }
-            _templates.Add(new Template { Nodes = nodes, Sway = sway });
+            _templates.Add(new Template { Nodes = nodes, Sway = sway, ClearsViewAbove = clearsViewAbove });
             return _templates.Count - 1;
         }
 
@@ -163,7 +167,8 @@ namespace Mana.Code.Vegetation
                     IncludeInEnvironmentCapture = includeInEnvironmentCapture,
                     PostEffects = (byte)(part.PostEffects | postEffects),
                     OutlineEnabled = false,
-                    SelectionWireframe = false
+                    SelectionWireframe = false,
+                    ClearsViewAbove = _templates[template].ClearsViewAbove
                 };
                 if (CanBeCopies(part))
                 {
@@ -197,10 +202,16 @@ namespace Mana.Code.Vegetation
                 {
                     continue;
                 }
+                Vector4[]? stands = null;
+                if (_templates[template].ClearsViewAbove > 0.0f)
+                {
+                    var reach = _templates[template].Reach[build];
+                    stands = [.. places.Select(place => new Vector4(place.Translation, reach * new Vector3(place.M11, place.M12, place.M13).Length()))];
+                }
                 for (var i = 0; i < parts.Length; i++)
                 {
                     var local = parts[i].WorldTransform;
-                    made.Add((i, new ManaMeshCluster(parts[i].MeshData, [.. places.Select(place => local * place)])));
+                    made.Add((i, new ManaMeshCluster(parts[i].MeshData, [.. places.Select(place => local * place)], stands)));
                 }
             }
             return made;
@@ -221,11 +232,23 @@ namespace Mana.Code.Vegetation
                         continue;
                     }
                     template.Read[build] = _scratch.ToArray();
+                    template.Reach[build] = ReachOf(template.Read[build]!);
                     template.Parts[build] = Swaying(template.Read[build]!, template.Sway);
                     changed = true;
                 }
             }
             return changed;
+        }
+
+        private static float ReachOf(ManaRenderMeshInstance[] parts)
+        {
+            var reach = 0.0f;
+            foreach (var part in parts)
+            {
+                var (low, high) = part.MeshData.WorldBounds(part.WorldTransform);
+                reach = MathF.Max(reach, MathF.Max(MathF.Max(-low.X, high.X), MathF.Max(-low.Z, high.Z)));
+            }
+            return reach;
         }
 
         // Each vertex's height up the whole template goes in its colour's alpha, which is how much it bends. Only an opaque part can spare it.

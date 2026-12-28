@@ -429,7 +429,8 @@ namespace ManaEditor.Code.UI.ManaUi
         /// Adds an element: into the selected one when it holds children (or an empty single child), and
         /// otherwise after it, in its parent.
         /// </summary>
-        public static JsonObject Add(string type)
+        /// <param name="sizeOf">How large an element is drawn, to find the middle of a canvas.</param>
+        public static JsonObject Add(string type, Func<JsonObject, Vector2?>? sizeOf = null)
         {
             _selectionBefore = PathOf(Selected);
             var node = Starter(type);
@@ -451,9 +452,91 @@ namespace ManaEditor.Code.UI.ManaUi
                 return at;
             }
 
+            if (ParentOf(node) is { } parent)
+            {
+                PlaceNew(node, parent, sizeOf?.Invoke(parent));
+            }
+
             Selected = node;
             Touch(tree: true);
             return node;
+        }
+
+        private const float NewElementStep = 48.0f;
+
+        // Panels that lay their children out need no help. A grid cell or a canvas would leave each new element in its
+        // top-left corner, on top of the last: these start in the middle, each one below those already there.
+        private static void PlaceNew(JsonObject node, JsonObject parent, Vector2? parentSize)
+        {
+            var parentType = TypeOf(parent);
+            if (parentType == typeof(Canvas))
+            {
+                var middle = (parentSize ?? new Vector2(400, 300)) * 0.5f;
+                var left = MathF.Round(middle.X - (Number(node["width"]) ?? 80.0f) * 0.5f);
+                var top = MathF.Round(middle.Y - (Number(node["height"]) ?? 32.0f) * 0.5f);
+                while (Others().Any(other => Number(other["canvas"]?["left"]) == left && Number(other["canvas"]?["top"]) == top))
+                {
+                    left += NewElementStep * 0.5f;
+                    top += NewElementStep * 0.5f;
+                }
+
+                node["canvas"] = new JsonObject { ["left"] = left, ["top"] = top };
+            }
+            else if (parentType == typeof(Grid))
+            {
+                // Beside the selected element means in its cell.
+                if (Selected?["grid"] is { } cell && ReferenceEquals(ParentOf(Selected), parent))
+                {
+                    node["grid"] = cell.DeepClone();
+                }
+
+                if (HoldsChildren(node))
+                {
+                    // A panel fills its cell.
+                    return;
+                }
+
+                node["horizontalAlignment"] = "Center";
+                node["verticalAlignment"] = "Center";
+                var down = 0.0f;
+                while (Others().Any(other => IsCentredAt(other, down) && JsonNode.DeepEquals(other["grid"], node["grid"])))
+                {
+                    down += NewElementStep;
+                }
+
+                if (down > 0.0f)
+                {
+                    node["margin"] = new JsonArray(0.0f, down, 0.0f, -down);
+                }
+            }
+
+            IEnumerable<JsonObject> Others() => ChildrenOf(parent).OfType<JsonObject>().Where(other => !ReferenceEquals(other, node));
+        }
+
+        private static bool IsCentredAt(JsonObject node, float down)
+        {
+            if (node["horizontalAlignment"]?.ToString() != "Center" || node["verticalAlignment"]?.ToString() != "Center")
+            {
+                return false;
+            }
+
+            if (node["margin"] is JsonArray { Count: 4 } margin)
+            {
+                return Number(margin[1]) == down;
+            }
+
+            return down == 0.0f;
+        }
+
+        // A size can be written as a number or bound to something.
+        private static float? Number(JsonNode? value)
+        {
+            if (value is JsonValue && float.TryParse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var number))
+            {
+                return number;
+            }
+
+            return null;
         }
 
         // White, since a layout is drawn over the game and the designer's dark stage; the editor's own text is dark on both.

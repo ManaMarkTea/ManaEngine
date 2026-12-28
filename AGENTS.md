@@ -525,7 +525,8 @@ are baked from; the live editor draws new ones with the GPU instead.
   in 40 m clusters. Each cluster is culled and faded whole and drawn as instances (`ManaMeshCopies`,
   `ManaCore/Graphics/`), in the shadow and depth passes too, with a coarse far build where the template has one. Sway is
   in the vertex shader (the height share is in the colour's alpha), so moving trees stay instanced; their shadows stand
-  still, and reflection captures leave copies out. Use it for anything repeated in the hundreds.
+  still, and reflection captures leave copies out. A template added with `clearsViewAbove` is dithered from that many
+  metres up wherever a copy stands between the camera and its rig's `Subject` (`ManaViewClearing`), in each view. Use it for anything repeated in the hundreds.
 - **Plants:** a `Plant` script (`ManaPlantComponent`) grows a low-poly tree or bush from its settings (`ManaPlantMesher`)
   with a coarse build past `farDistance`; a prefab of one can be scattered or planted by a game, each copy one of its
   `variants`.

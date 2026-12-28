@@ -23,6 +23,8 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         private readonly ManaWebGpuInstanceBuffer _instances;
         private readonly List<(float Distance, ManaMeshCluster Cluster, float Fade)> _clusters = new();
         private readonly List<(ManaWebGpuSceneMesh Mesh, ManaMeshCluster Cluster, float Fade)> _fading = new();
+        // Solid copies that stand in the way of what the camera follows, drawn with the build that can drop pixels.
+        private readonly List<ManaWebGpuObjectUniform> _clearing = new();
         private RenderPipeline* _boundPipeline;
         private bool _customGroupBound;
         private long _frameNumber;
@@ -120,6 +122,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 var solid = IsSolid(_opaque[index].Mesh.Instance);
                 var count = 0;
                 _fading.Clear();
+                _clearing.Clear();
                 for (var i = index; i < end; i++)
                 {
                     var mesh = _opaque[i].Mesh;
@@ -134,6 +137,10 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 foreach (var (mesh, cluster, fade) in _fading)
                 {
                     AddCluster(index, mesh, cluster, fade, false, ref count);
+                }
+                foreach (var record in _clearing)
+                {
+                    AddRecord(index, record, false, ref count);
                 }
                 Flush(index, false, ref count);
                 index = end;
@@ -320,7 +327,15 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         private void AddCluster(int first, ManaWebGpuSceneMesh mesh, ManaMeshCluster cluster, float fade, bool solid, ref int count)
         {
             var record = mesh.ObjectUniform(_frameNumber, _camera);
-            record.Parallax.Z = 1.0f - Math.Clamp(fade, 0.0f, 1.0f);
+            var hidden = 1.0f - Math.Clamp(fade, 0.0f, 1.0f);
+            record.Parallax.Z = hidden;
+            var above = mesh.Instance.ClearsViewAbove;
+            Vector4[]? stands = null;
+            // One already fading with distance is too far off to be in the way.
+            if (above > 0.0f && hidden <= 0.0f && ManaViewClearing.Reaches(_camera, cluster.Bounds))
+            {
+                stands = cluster.Stands;
+            }
             for (var i = 0; i < cluster.Places.Length; i++)
             {
                 record.Model = cluster.Places[i];
@@ -328,6 +343,16 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 if (_camera.PrecisePosition is { } precise)
                 {
                     record.RelativeModelOrigin = new Vector4((new ManaPosition(record.Model.Translation) - precise).ToVector3(), 1.0f);
+                }
+                if (stands != null)
+                {
+                    record.Parallax.Z = ManaViewClearing.Share(_camera, stands[i]);
+                    record.FadeFrom = new Vector4(stands[i].Y + above, 1.0f, 0.0f, 0.0f);
+                    if (solid && record.Parallax.Z > 0.0f)
+                    {
+                        _clearing.Add(record);
+                        continue;
+                    }
                 }
                 AddRecord(first, record, solid, ref count);
             }

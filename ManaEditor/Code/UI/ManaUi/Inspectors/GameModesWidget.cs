@@ -74,6 +74,16 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
                 }
 
                 // Only modes the level does not run yet; one of each is plenty.
+                if (scene.GameModes.Count == 0 && IsNeverSaved(scene, context))
+                {
+                    rows.Children.Clear();
+                    rows.Children.Add(new TextBlock()
+                        .Text("This scene is not part of the open level and is never saved. Select the level's own scene to choose its game modes.")
+                        .Foreground(theme.TextMuted)
+                        .Wrap());
+                    return rows;
+                }
+
                 var addable = ManaLevelGameModes.Available.Where(d => scene.GameModes.All(m => m.Type != d.Type)).ToList();
                 if (addable.Count > 0)
                 {
@@ -107,6 +117,17 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
             });
 
             return new Expander().Header("Game modes").Content(list);
+        }
+
+        // The editor's own scene beside an open level, or a prefab being edited: a mode added there would be lost.
+        private static bool IsNeverSaved(ManaScene scene, InspectorContext context)
+        {
+            if (scene.LevelPath != null || context.Engine?.World is not { } world)
+            {
+                return false;
+            }
+
+            return ProjectAssetViewModel.For(world).IsEditing || world.Scenes.Any(other => other.LevelPath != null);
         }
     }
 }

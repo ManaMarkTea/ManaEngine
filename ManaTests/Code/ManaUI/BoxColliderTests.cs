@@ -87,6 +87,48 @@ public static class BoxColliderChecks
             history.Redo();
             history.Undo();
             Check("repeated collider undo does not duplicate bodies", physics.PhysicsMap.Count == 2);
+
+            Layout();
+            var picker = All<ComboBox>(view).First(combo => combo.Placeholder == "Add component");
+            picker.OpenDropDown();
+            Layout();
+            root.Input.InjectTextInput("point ro");
+            Layout();
+            var rows = All<Control>(root.Popups.Topmost!).Where(row => row.GetType().Name == "ComboBoxOption").ToList();
+            var left = rows.Count(row => row.Visibility == Visibility.Visible);
+            Check("typing in Add component narrows the list", left > 0 && left < rows.Count);
+            root.Input.InjectKeyDown(UiKey.Enter);
+            Layout();
+            Check("Enter adds the component found", node.Components.OfType<ManaRoadPointComponent>().Count() == 1 && !root.Popups.HasOpenPopups);
+            history.Undo();
+            Layout();
+
+            picker = All<ComboBox>(view).First(combo => combo.Placeholder == "Add component");
+            var before = node.Components.Count;
+            picker.OpenDropDown();
+            Layout();
+            root.Input.InjectTextInput("no such thing");
+            root.Input.InjectKeyDown(UiKey.Enter);
+            Check("Enter with nothing found adds nothing", node.Components.Count == before);
+            root.Input.InjectKeyDown(UiKey.Escape);
+            Check("Escape closes the list", !root.Popups.HasOpenPopups);
+
+            // Game modes are only offered on a scene that is saved.
+            bool Offered()
+            {
+                world.Selection.SelectedNode = null;
+                world.Selection.SelectedComponent = null;
+                world.Selection.SelectedScene = scene;
+                world.Selection.NotifySceneGraphChanged();
+                Layout();
+                var modes = All<Expander>(view).First(section => section.Header == "Game modes");
+                modes.IsExpanded = true;
+                Layout();
+                return !All<TextBlock>(modes).Any(line => line.Text.Contains("never saved"));
+            }
+            Check("an unsaved scene on its own can take game modes", Offered());
+            world.Scenes.Add(new ManaScene(context) { Name = "Level", LevelPath = "C:/levels/open.manalevel" });
+            Check("the editor's scene beside an open level cannot", !Offered());
         }
         finally
         {

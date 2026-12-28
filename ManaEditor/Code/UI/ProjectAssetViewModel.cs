@@ -325,7 +325,7 @@ namespace ManaEditor.Code.UI
             var scene = SceneEditorOperations.FindOwningScene(_world, node) ?? throw new InvalidOperationException("Select a node in the world.");
             var parent = node.Parent;
             var siblings = parent?.Children ?? scene.Children;
-            var index = siblings.IndexOf(node);
+            var before = SceneNodeTransformState.Capture(node);
             var wrapper = new ManaSceneNode(_world.Context, Matrix4x4.Identity)
             {
                 Name = asset.Name, Position = node.Position, Rotation = node.Rotation, Scale = node.Scale,
@@ -336,17 +336,38 @@ namespace ManaEditor.Code.UI
                     BaselineJson = JsonSerializer.Serialize(root, ManaLevel.SerializerOptions)
                 }
             };
-            siblings[index] = wrapper;
-            wrapper.Children.Add(node);
-            node.Parent = wrapper;
-            node.Position = Vector3.Zero;
-            node.Rotation = Vector3.Zero;
-            node.Scale = Vector3.One;
-            wrapper.UpdateTransform();
-            _editor?.History.Clear();
-            EditorSelectionSnapshot.SelectNode(_world.Selection, wrapper, true);
+            Link();
+            // The same node goes in and out of the instance, so the steps before this one still undo. The file stays.
+            _editor?.History.Record($"Make Prefab {asset.Name}", Unlink, Link);
             _entries = ManaContentLibrary.List(ContentRoot);
             Status = $"Created {asset.Name}; selected object is now a linked instance.";
+
+            void Link()
+            {
+                lock (_world.SceneLock)
+                {
+                    siblings[siblings.IndexOf(node)] = wrapper;
+                    wrapper.Children.Add(node);
+                    node.Parent = wrapper;
+                    new SceneNodeTransformState(Vector3.Zero, Vector3.Zero, Vector3.One).Apply(node);
+                    wrapper.UpdateTransform();
+                }
+
+                EditorSelectionSnapshot.SelectNode(_world.Selection, wrapper, true);
+            }
+
+            void Unlink()
+            {
+                lock (_world.SceneLock)
+                {
+                    siblings[siblings.IndexOf(wrapper)] = node;
+                    wrapper.Children.Remove(node);
+                    node.Parent = parent;
+                    before.Apply(node);
+                }
+
+                EditorSelectionSnapshot.SelectNode(_world.Selection, node, true);
+            }
         });
 
         // Keep the preview at scene level until committed so cancelling it cannot affect the asset.

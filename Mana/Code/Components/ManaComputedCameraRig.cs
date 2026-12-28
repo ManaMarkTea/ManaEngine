@@ -18,6 +18,11 @@ namespace Mana
 
         public float? FieldOfViewDegrees { get; set; }
 
+        /// <summary>What it follows, asked for as each frame is drawn; null for nothing.</summary>
+        public Func<Vector3?>? Follows { get; init; }
+
+        public Vector3? Subject => Follows?.Invoke();
+
         public Vector3 CameraPosition { get; private set; }
 
         public Vector3 CameraRotation { get; private set; }

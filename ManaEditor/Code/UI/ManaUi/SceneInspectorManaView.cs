@@ -136,7 +136,9 @@ namespace ManaEditor.Code.UI.ManaUi
             var theme = inspector.Theme;
             var add = new ComboBox
             {
-                Placeholder = "Add component"
+                Placeholder = "Add component",
+                IsSearchable = true,
+                MaxDropDownHeight = 360.0f
             }.WithTooltip("Attach a component to this node.");
             add.SetItems(SceneComponentCatalog.Definitions, definition => definition.Label);
             add.SelectionChanged += (_, index) =>

@@ -90,6 +90,13 @@ namespace ManaCore.Graphics
         /// <summary>The share of its pixels drawn, picked by an ordered dither: below 1 it dissolves in or out of view (scenery at the draw distance). Shadows ignore it.</summary>
         public float Fade { get; init; } = 1.0f;
 
+        /// <summary>
+        /// Above 0, each of its <see cref="Copies"/> between the camera and its subject is dithered from this many metres over
+        /// its foot to its top (<see cref="ManaViewClearing"/>), so the subject shows and the foot still says something stands
+        /// there. Needs clusters with <see cref="ManaMeshCluster.Stands"/>. Shadows ignore it.
+        /// </summary>
+        public float ClearsViewAbove { get; init; }
+
         /// <summary>Drawn into the shadow maps; off, the light passes through it.</summary>
         public bool CastsShadows { get; init; } = true;
 

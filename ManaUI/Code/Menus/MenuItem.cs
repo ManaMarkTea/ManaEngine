@@ -52,6 +52,9 @@ namespace ManaUI
 
         public bool HasSubmenu => Items.Count > 0;
 
+        /// <summary>The submenu opens with a search box over its rows, for one too long to read through.</summary>
+        public bool IsSearchable { get; set; }
+
         public static MenuItem Separator() => new() { IsSeparator = true };
 
         /// <summary>
