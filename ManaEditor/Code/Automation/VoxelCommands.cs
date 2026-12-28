@@ -225,6 +225,7 @@ namespace ManaEditor.Code.Automation
                 }
             });
 
+            UiHandCommands.Register(runner);
             runner.Register("open_tools", _ => ManaEditor.Code.UI.ManaUi.ViewportToolbarManaView.OpenSnapOptions());
 
             runner.Register("open_panel", command => ManaEditor.Code.UI.ManaUi.EditorWorkspace.RequestPanel(context.World, command.Name ?? ""));

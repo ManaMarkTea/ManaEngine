@@ -141,7 +141,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | Command | Fields | Does |
 |---|---|---|
 | `open_level` | `path` | Opens a level in the editor, as File > Open does |
-| `wait` | `frames` | Holds that many rendered frames (loading, physics settling, an animation) |
+| `wait` | `frames`, or `seconds`, or `until` (seconds since the script began) | Holds that many rendered frames (loading, physics settling, an animation), or that long; `until` keeps a run's steps at fixed times |
 | `move_camera` | `position`, `target`, `frames`, `background`, `fov` | Puts the editor camera somewhere, facing a point; with `frames`, glides there eased (`background` lets the script go on meanwhile); `fov` sets the vertical field of view in degrees (55 by default) |
 | `view` | `name`, `rect` (x, y, width, height: shares of the window from its top left), `position`, `target`, `fov`, `visible` | An extra camera (`ManaView`) at `position` facing `target`, drawn into `rect` over the main picture; `visible: false` takes it away (`name: "*"` all). Fixture: `Tools/Automation/Checks/extra-views.json` |
 | `select_node` | `name` | Selects a node by name (brings up its Inspector and gizmo), or a scene by name (its level settings and game modes) |
@@ -171,12 +171,16 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `drop_to_floor` | | Drops the selection onto whatever is below it (the End key) |
 | `gizmo_mode` / `scale_box` | `name` / `name`, `position` | Translate, Rotate or Scale; drags a Scale box handle of the selection (`+x`, `-y`, a corner `-x+y`) to a world point and logs the node's position and scale |
 | `viewport_menu` | `position`, `name` | The viewport's right-click Add menu at a world point; with `name` (an entry, e.g. `Cube`) picks it and logs the new node's position and scene |
+| `ui_click` | `name`, `count`, `preset` (`right`, `double`) | Clicks what has `name` written on it, as a person would: the topmost, or the `count`th on screen. Fails when it is missing, covered or switched off |
+| `ui_set` / `ui_type` | `name` (row label), `part` (text) / `name` (text) | Types into the field on a labelled row and presses Enter; types into whatever has the focus |
+| `ui_read` | `name` (a tag for the log) | Logs all the words on screen, in drawing order, to find what `ui_click` can use |
 | `grid_autotile` / `grid_generate` | see `ManaCommandFile` | Paints a road preset through cells; runs the WFC generator |
 | `planet_detail` / `planet_status` / `planet_merge` | `name` (planet, default `Earth`); detail: `position` (longitude, latitude), `count` (target zoom, default 7); merge: `position` (root face, row, column) | Desktop planet checks: request detail, log streaming counters, or merge a root's refined children. Fixture: `Tools/Automation/Checks/planet-streaming.json` |
 | `bow` | `name` (`hold`, `hold_up`, `release`) | Holds or lets go of the Bow's fire key while playing, so a script can shoot |
 | `touch` | `name` (`down`, `move`, `up`, `tilt`, `clear`), `count` (finger id), `position` ([x, y] shares of the window from its top left; tilt: [x, y, z] gravity in the device's frame) | A finger or the phone's tilt for a mode that draws its own touch controls (`ManaTouchControls.Fingers`, read from `ManaTouchInput.Shared`) |
 | `import_filter` | `name` | Types into the Import panel's filter (e.g. a pack name) to bring its models into view |
 | `profile_reset` / `profile_dump` | `path` | Frame profiler: start fresh; write the per-scope report |
+| `profile_report` | `path`, `frames` (600) or `seconds`, `background` (record while the script goes on), `name` (an earlier run's `.json`) | Times that many frames on the CPU and the GPU and writes a page (`.md`) and its numbers (`.json`): what holds the frame up, each GPU pass with its draws and triangles, CPU scopes, the heaviest objects, the slowest frames; with `name`, what each took before. World Perf's **Record a report** is the same. `Tools/Profiling/profile.py` runs a build and takes them at given times. Use a release build with `MANA_UNCAPPED=1`, and compare runs on the same machine only. New GPU passes call `Gpu.PassTimer.Time` before they begin |
 | `log_meshes` | `count` (groups, 30) | Logs what the frame draws grouped by name with numbers taken out, largest first, with vertices -- which kind of thing a high mesh count is made of |
 | `log_memory` | `name` | Logs live managed memory after a full collection, the GC heap and committed bytes -- compare a level against another, or before and after a change |
 | `gpu_report` | `path` (optional) | Live GPU object counts by kind from wgpu-native's registry (buffers, textures, views, bind groups, pipelines, command buffers), and what moved since the last call; desktop/mobile only. Run it twice with a still scene between: a climbing count is a leak. Blind to wrapper handles such as pass encoders. `Tools/Automation/Checks/gpu-leak.json` |
@@ -444,6 +448,12 @@ are baked from; the live editor draws new ones with the GPU instead.
   properties and `[ServerRpc]`/`[ClientRpc]`/`[MulticastRpc]` methods, generated by the `ManaNetGenerator` analyzer; the
   `NetworkTransform` script replicates a level node. Rooms: `ManaRelay` (Kestrel) serves `/relay/<room>`, live on hera as
   `wss://hera.manamarktea.com/relay/<room>` (ManaServers `mana_relay`). Rally (ManaGames) is the first game.
+- **Recorded runs:** `Mana/Code/Recording/` (Plans/Multiplayer.md, "Recorded runs"). A game writes its state into a
+  `ManaRecording`, plays it back with `ManaPlayback`, and shares finished `ManaRun`s through a `ManaRunBoard`
+  (`--runs <http address>`; offline it holds the player's own). `ManaRelay --runs <folder>` stores them,
+  `--courses <folder>` refuses impossible ones, and weekly boards (`ManaRunSeason`) end in medals (`ManaRunAwards`).
+  Ghosts fade by dithering and set `MeshRendererComponent.CastsShadows` false. `Saving/ManaPlayerSave` keeps a player's
+  progress and their secret.
 - **Render loop:** `BaseGameMode` drives update + render. `ManaGameModeGraphicsBridge` finalizes material texture data for WebGPU. `ManaWorld.CreateRenderScene()` collects mesh instances each frame.
 - **WebGPU frame:** `ManaWebGpuContext` owns the frame skeleton and shutdown order; `ManaWebGpuNativeDevice` the native
   handles and their (desktop or browser) bring-up, `ManaWebGpuWindowSurface` the swap chain
@@ -479,20 +489,48 @@ are baked from; the live editor draws new ones with the GPU instead.
   only the patches a brush touched. Saved as `ManaLevelTerrain` (deflated base64 heights and paint, `ManaLevelTerrainCodec`).
   The Terrain window (`TerrainToolManaView`) floats while one is selected; brush state is `TerrainEditing`, pointer input
   `TerrainInputController`, the ring `TerrainBrushOverlay`. Reference: `Content/Levels/Tests/Terrain.manalevel`.
-  A `Scatter` script on a terrain (`ManaScatterComponent`: `models` -- a `[ModelPath]` list with the Inspector's model
-  picker --, `layer` 0 grass/1 dirt/2 rock/3 sand, `density` a square metre, `minimumPaint`, `maximumSlope`, `seed`,
-  `scale` [min, max], `followSlope`, `randomTurn`, `maximumCount`, `fadeDistance` -- copies past it are not drawn,
-  shrinking away over its last quarter --, `colliders`/`colliderWidth` -- a box trunk per copy) strews model copies on a
+  A `Scatter` script on a terrain (`ManaScatterComponent`: `models` -- a `[ModelPath]` list with the Inspector's picker of
+  prefabs and models --, `layer` 0 grass/1 dirt/2 rock/3 sand, `density` a square metre, `minimumPaint`, `maximumSlope`, `seed`,
+  `avoidRoads` (on: roads and junctions stay bare, plus `roadMargin` metres; `ManaRoadFootprint`),
+  `scale` [min, max], `followSlope`, `randomTurn`, `maximumCount`, `sway` (how much they bend in the wind),
+  `fadeDistance` -- copies past it are not drawn, dithering away over its last quarter --, `colliders`/`colliderWidth` -- a box trunk per copy) strews model copies on a
   jittered grid where that layer is painted, regrown 0.3 s after the terrain's `Revision` changes. Copies are not nodes:
-  the component is an `IManaRenderInstanceSource` handing the renderer one cached draw record per copy and part (never
-  saved; clicks fall through to the terrain). The Terrain level grows grass, a wood and rocks this way (~2,900 copies;
-  collecting them is ~0.2 ms a frame).
+  the component is an `IManaRenderInstanceSource` drawing them from a `ManaCopyField` (below; never saved; clicks fall
+  through to the terrain). The Terrain level grows grass, a wood and rocks this way (~2,900 copies).
   The layers are drawn with ground pictures (on by default; the Inspector's Level JSON > Layers turns them off, saved as
   `"textured": false`): `Assets/Textures/Terrain/terrain_albedo.jpg`/`terrain_normal.jpg`, a 2 x 2 atlas of the CC0
   grass, soil, granite and sand packs made by `Tools/Terrain/make_terrain_atlas.py` (each pulled toward its layer's
   flat colour). The patches' GPU vertex colour is the four paint weights (`ManaMeshCpuData.ShaderColors`; the CPU
   colours stay for the probes) and they draw with the PBR shader's `MANA_TERRAIN` build, which tiles each quarter every
   4 m in world space and blends them by weight sharpened by brightness, so edges break up rather than smear.
+- **Roads:** a `Road` script on a node (`ManaRoadComponent`) lays a road through its children that carry a `RoadPoint`
+  (`lanes` 1-8, `width` 0 = as wide as the lanes), in order; Add Node > Road makes one with four balls to drag, which it
+  hides in play. `style` is Dirt, Sand, CityAsphalt, CountryAsphalt or Rainbow; `colors` overrides its colours (several
+  make bands), `loop` closes it, `oneWay` drops the yellow line, `taper` is how gradually lanes are added, `blend` scales
+  how far edges fade, `solid` gives it a collider. With `followGround` it lies on any `ManaTerrainNode` under it, smoothed
+  and lifted wherever the ground would come through (the terrain itself is never changed); off, it keeps its points'
+  heights and is a slab in the air. In `Mana/Code/Roads/`: `ManaRoadPath` is the sampled centreline (width, lanes, bank,
+  height), `ManaRoadLook` the table of styles -- a new one is an entry there --, `ManaRoadMesher` the meshes: surface,
+  fade (alpha-blended over the drawn ground) and paint, in 40 m stretches. All three are plain data, so games can measure
+  a road and tests need no GPU. Reference:
+  `Content/Levels/Tests/Roads.manalevel`, check `Tools/Automation/Checks/roads.json`.
+- **Road junctions:** a `RoadJunction` script on a node (`ManaRoadJunctionComponent`; Add Node > Road > Junction) joins
+  every road passing or ending within `reach` of it and within 4 m of its height: T, crossroads, fork or more. `corner`
+  is how early the corners' curves start, `stops` which roads get a stop line (Joining, All, None), `crossings` the
+  zebras over roads with pavements, `solid` its collider. `ManaRoadJunction.Build` (plain data) turns each road into arms,
+  cuts them back until every corner fits (never past half way to the next junction), and lays one surface edged as the
+  widest road is; each road leaves out its `Cuts`. A game whose cars drive on heights of its own gives `Height`, as
+  Rally's forks do. Reference: `Content/Levels/Tests/Road Junctions.manalevel`, check `road-junctions.json`.
+- **Many copies (`ManaCopyField`, `Mana/Code/Vegetation/`):** one template per kind of thing, any number of places, grouped
+  in 40 m clusters. Each cluster is culled and faded whole and drawn as instances (`ManaMeshCopies`,
+  `ManaCore/Graphics/`), in the shadow and depth passes too, with a coarse far build where the template has one. Sway is
+  in the vertex shader (the height share is in the colour's alpha), so moving trees stay instanced; their shadows stand
+  still, and reflection captures leave copies out. Use it for anything repeated in the hundreds.
+- **Plants:** a `Plant` script (`ManaPlantComponent`) grows a low-poly tree or bush from its settings (`ManaPlantMesher`)
+  with a coarse build past `farDistance`; a prefab of one can be scattered or planted by a game, each copy one of its
+  `variants`.
+- **`discard` and speed:** the PBR shader's `MANA_SOLID` build has no `discard`, so Apple's GPUs can skip hidden pixels.
+  Opaque meshes that do not fade or cut out use it; anything new that needs `discard` must stay out of it (`IsSolid`).
 - **Voxel terrain:** `ManaVoxelVolume` (`ManaCore/Graphics/`) is density in sparse 16-cell chunks (positive is solid),
   filled from a function (`Fill`, `FillChunks` in parallel) or shaped by brushes (`Add`/`Carve`, spheres, capsules),
   each dirty chunk meshed by surface nets (`Mesh(chunk)`, seamless across chunks, outward winding) -- caves and overhangs

@@ -52,9 +52,11 @@ namespace ManaEditor.Code.UI.ManaUi
 
         public PlaceSearchModel PlaceSearch { get; } = new();
 
+        private bool _saveLayout = true;
+
         public static IReadOnlyList<string> PanelIds => EditorPanelRegistry.Ids;
 
-        /// <summary>Builds the workspace over a <see cref="UiRoot"/> so it can be exercised headlessly. Panels needing <paramref name="editor"/>/<paramref name="world"/> just don't appear without them.</summary>
+        /// <summary>Builds the workspace over a <see cref="UiRoot"/> so it can be exercised headlessly. Without <paramref name="saveLayout"/> it opens as last left but is never written back. Panels needing <paramref name="editor"/>/<paramref name="world"/> just don't appear without them.</summary>
         public static UiElement Attach(
             UiRoot root,
             ManaUiShowcaseViewModel vm,
@@ -62,13 +64,15 @@ namespace ManaEditor.Code.UI.ManaUi
             bool persist = true,
             VoxelEditorViewModel? editor = null,
             global::Mana.ManaWorld? world = null,
-            string? layoutPath = null)
-            => For(root).AttachCore(root, vm, liveStat, persist, editor, world, layoutPath);
+            string? layoutPath = null,
+            bool saveLayout = true)
+            => For(root).AttachCore(root, vm, liveStat, persist, editor, world, layoutPath, saveLayout);
 
         private UiElement AttachCore(
             UiRoot root, ManaUiShowcaseViewModel vm, Func<string>? liveStat, bool persist,
-            VoxelEditorViewModel? editor, ManaWorld? world, string? layoutPath)
+            VoxelEditorViewModel? editor, ManaWorld? world, string? layoutPath, bool saveLayout)
         {
+            _saveLayout = saveLayout;
             if (world != null)
             {
                 Assets = EditorAssetServices.For(world);
@@ -232,7 +236,7 @@ namespace ManaEditor.Code.UI.ManaUi
             var dragController = new DockDragController(root, new[] { top, left, right, bottom });
             DragController = dragController;
 
-            var layoutSession = new EditorWorkspaceLayout(root, top, left, right, bottom, dragController, Resolve, persist, layoutPath);
+            var layoutSession = new EditorWorkspaceLayout(root, top, left, right, bottom, dragController, Resolve, persist && _saveLayout, layoutPath);
             layoutSession.Restore(saved, state.Preset);
             BindDesktopAssets(dragController);
 

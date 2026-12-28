@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Numerics;
 using Mana;
 using Mana.Code;
@@ -21,7 +22,7 @@ public static class ScatterChecks
         // 32 m square, all grass, with a rock patch of radius 4 m painted at its centre.
         var terrain = new ManaTerrainNode(context, 65, 65, 0.5f);
         terrain.Apply(new ManaTerrainDab(ManaTerrainBrush.Paint, 0.0f, 0.0f, 4.0f, 1.0f, 0.0f, Layer: 2));
-        var scatter = new ManaScatterComponent(terrain) { Models = ["a", "b"], Layer = 2, Density = 1.0f, MinimumPaint = 0.5f };
+        var scatter = new ManaScatterComponent(terrain) { Models = ["a", "b"], Layer = ManaTerrainLayer.Rock, Density = 1.0f, MinimumPaint = 0.5f };
 
         var rocks = scatter.Plan().ToList();
         var area = MathF.PI * 4.0f * 4.0f;
@@ -58,7 +59,7 @@ public static class ScatterChecks
         Drawing(Check);
     }
 
-    // Copies are draw records, not nodes: one per copy and part, moved with the terrain, thinned by distance.
+    // Copies are instances, not nodes: a record for each part of a model, moved with the terrain, thinned by distance.
     private static void Drawing(Action<string, bool, string> check)
     {
         void Check(string what, bool ok, string detail = "") => check(what, ok, detail);
@@ -67,24 +68,34 @@ public static class ScatterChecks
         world.Context = context;
         var terrain = new ManaTerrainNode(context, 65, 65, 0.5f);
         terrain.Apply(new ManaTerrainDab(ManaTerrainBrush.Paint, 0.0f, 0.0f, 6.0f, 1.0f, 0.0f, Layer: 2));
-        var scatter = new ManaScatterComponent(terrain) { Models = ["Prefabs/Target Practice/Pea.manaprefab"], Layer = 2, Density = 1.0f };
+        var scatter = new ManaScatterComponent(terrain) { Models = ["Prefabs/Target Practice/Pea.manaprefab"], Layer = ManaTerrainLayer.Rock, Density = 1.0f };
         terrain.Components.Add(scatter);
+        Check("a level that saved its layer as a number still reads it",
+            JsonSerializer.Deserialize<ManaTerrainLayer>("2", ManaEditor.Code.Levels.ManaLevel.SerializerOptions) == ManaTerrainLayer.Rock
+                && JsonSerializer.Deserialize<ManaTerrainLayer>("\"Rock\"", ManaEditor.Code.Levels.ManaLevel.SerializerOptions) == ManaTerrainLayer.Rock);
         var childrenBefore = terrain.Children.Count;
         scatter.Rebuild();
 
+        var records = new List<ManaRenderMeshInstance>();
         List<ManaRenderMeshInstance> Copies()
         {
             var meshes = new List<ManaRenderMeshInstance>();
             terrain.CollectRenderMeshInstances(meshes);
-            return meshes.Where(mesh => mesh.InstanceKey?.Contains('#') == true).ToList();
+            records = meshes.Where(mesh => mesh.Copies != null).ToList();
+            return records.SelectMany(mesh => mesh.Separate()).OrderBy(mesh => mesh.WorldTransform.Translation.X).ToList();
         }
 
         var copies = Copies();
         var count = scatter.Count;
-        Check("every copy is drawn", count > 50 && copies.Count >= count && copies.Count % count == 0, $"{copies.Count} records for {count} copies");
+        Check("every copy is drawn", count > 50 && copies.Count >= count && copies.Count % count == 0, $"{copies.Count} parts for {count} copies");
         Check("without a node for each", terrain.Children.Count == childrenBefore, $"{terrain.Children.Count} children, {childrenBefore} before");
-        Check("each its own scene mesh to the renderer", copies.Select(copy => copy.InstanceKey).Distinct().Count() == copies.Count);
-        Check("the same records while nothing moves", Copies().Zip(copies).All(pair => ReferenceEquals(pair.First, pair.Second)));
+        Check("in one record for each part, not each copy", records.Count == copies.Count / count, $"{records.Count} records");
+        var bounds = records[0].WorldBounds();
+        Check("whose box holds every copy", records[0].Separate().All(copy => copy.WorldTransform.Translation is var at
+            && at.X >= bounds.Min.X - 0.5f && at.X <= bounds.Max.X + 0.5f && at.Z >= bounds.Min.Z - 0.5f && at.Z <= bounds.Max.Z + 0.5f));
+        var clusters = records[0].Copies?.Clusters.Select(shown => shown.Cluster).ToList() ?? [];
+        Copies();
+        Check("the same clusters while nothing moves", clusters.SequenceEqual(records[0].Copies?.Clusters.Select(shown => shown.Cluster) ?? []));
 
         terrain.Position = new Vector3(100.0f, 0.0f, 0.0f);
         terrain.UpdateTransform();
@@ -94,10 +105,11 @@ public static class ScatterChecks
         var camera = new CameraComponent(new ManaSceneNode(context, Matrix4x4.CreateTranslation(100.0f, 1.0f, 0.0f)));
         camera.Owner.UpdateTransform();
         world.MainCamera = camera;
-        scatter.FadeDistance = 3.0f;
+        scatter.FadeDistance = 4.0f;
+        scatter.Rebuild();
         var near = Copies();
         Check("a fade distance draws only the near ones", near.Count > 0 && near.Count < moved.Count / 2, $"{near.Count} of {moved.Count}");
-        Check("shrinking those at its edge", near.Any(copy => copy.WorldTransform.GetDeterminant() < moved[0].WorldTransform.GetDeterminant() * 0.9f));
+        Check("thinning those at its edge", records.Any(record => record.Copies?.Clusters.Any(shown => shown.Fade is > 0.0f and < 1.0f) == true));
 
         // Trunks: a box body per copy, standing where it stands, gone again when turned off.
         context.Physics = new ManaPhysics(context);

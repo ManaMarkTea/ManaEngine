@@ -35,6 +35,8 @@ namespace ManaUI
         /// <summary>Raised on Enter, and on losing focus after an edit -- the "value is settled" moment.</summary>
         public event EventHandler<string>? TextCommitted;
 
+        public override string Words => Placeholder;
+
         public string Text
         {
             get => _text;

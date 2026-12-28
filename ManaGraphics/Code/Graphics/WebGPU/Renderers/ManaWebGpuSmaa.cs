@@ -92,6 +92,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 ClearValue = new Color { R = 0.0, G = 0.0, B = 0.0, A = 0.0 }
             };
             var descriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &colorAttachment };
+            Gpu.PassTimer.Time("SMAA", &descriptor);
             var pass = Api.CommandEncoderBeginRenderPass(encoder, &descriptor);
             try
             {

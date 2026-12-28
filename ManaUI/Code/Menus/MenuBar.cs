@@ -122,6 +122,8 @@ namespace ManaUI
 
         public MenuItem Menu { get; }
 
+        public override string Words => Menu.Text;
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
             var root = Root;

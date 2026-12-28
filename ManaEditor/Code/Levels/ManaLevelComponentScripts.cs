@@ -178,6 +178,30 @@ namespace ManaEditor.Code.Levels
                 },
                 new()
                 {
+                    Type = Mana.Code.Components.ManaPlantComponent.ScriptType,
+                    ComponentType = typeof(Mana.Code.Components.ManaPlantComponent),
+                    Create = node => new Mana.Code.Components.ManaPlantComponent(node)
+                },
+                new()
+                {
+                    Type = Mana.Code.Components.ManaRoadComponent.ScriptType,
+                    ComponentType = typeof(Mana.Code.Components.ManaRoadComponent),
+                    Create = node => new Mana.Code.Components.ManaRoadComponent(node)
+                },
+                new()
+                {
+                    Type = Mana.Code.Components.ManaRoadPointComponent.ScriptType,
+                    ComponentType = typeof(Mana.Code.Components.ManaRoadPointComponent),
+                    Create = node => new Mana.Code.Components.ManaRoadPointComponent(node)
+                },
+                new()
+                {
+                    Type = Mana.Code.Components.ManaRoadJunctionComponent.ScriptType,
+                    ComponentType = typeof(Mana.Code.Components.ManaRoadJunctionComponent),
+                    Create = node => new Mana.Code.Components.ManaRoadJunctionComponent(node)
+                },
+                new()
+                {
                     Type = "Cloth",
                     ComponentType = typeof(Mana.Code.Components.ManaClothComponent),
                     Create = node => new Mana.Code.Components.ManaClothComponent(node)
@@ -341,6 +365,10 @@ namespace ManaEditor.Code.Levels
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaBoxColliderComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaLightSourceComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaGlowComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPlantComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaRoadComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaRoadPointComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaRoadJunctionComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaParticleEmitterComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaGpuParticleEmitterComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPlatformer2DComponent))]

@@ -32,6 +32,9 @@ namespace ManaGraphics.Code.Graphics
         /// <summary>Point lights can cast shadows: the device allows the extra texture, and shaders build with MANA_POINT_SHADOWS.</summary>
         public bool SupportsPointShadows { get; init; }
 
+        /// <summary>Times each pass while a profile is being captured.</summary>
+        public required Resources.ManaWebGpuPassTimer PassTimer { get; init; }
+
         /// <summary>The phone profile (native phones, or the browser's choice): smaller reflection cubes and shadows, no AO, a particle budget.</summary>
         public static bool UseMobileRendering
         {

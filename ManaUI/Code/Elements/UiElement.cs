@@ -87,6 +87,9 @@ namespace ManaUI
 
         public string? Name { get; set; }
 
+        /// <summary>The words this element itself draws, for scripts that find things by what they say; empty when it draws none.</summary>
+        public virtual string Words => string.Empty;
+
         private UiElement? _parent;
 
         // Root and IsEffectivelyEnabled are asked for constantly -- by text drawing, by polled bindings, by hit

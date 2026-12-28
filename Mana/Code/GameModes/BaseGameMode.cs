@@ -151,6 +151,7 @@ namespace Mana.Code
             // under the following frame. deltaTime is the gap since the last tick, which is exactly the
             // duration of the frame being closed.
             ManaFrameProfiler.EndFrame(deltaTime * 1000.0);
+            ManaProfileRun.Update();
 
             ManaTime.GlobalTime.UpdateTime(deltaTime);
 

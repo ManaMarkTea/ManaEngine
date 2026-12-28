@@ -59,6 +59,12 @@ namespace ManaCore.Graphics
         /// <summary>Set by <c>--join &lt;address&gt;</c>: play joins the session at that address (<c>host:port</c> or a ws/wss URL).</summary>
         public static string? NetJoinAddress { get; private set; }
 
+        /// <summary>
+        /// Set by <c>--runs &lt;address&gt;</c>: the server that keeps and ranks finished runs, such as
+        /// <c>http://localhost:5080/runs</c> (<c>ManaRelay --runs &lt;folder&gt;</c>). Without it runs stay on this machine.
+        /// </summary>
+        public static string? NetRunsAddress { get; private set; }
+
         /// <summary>Set by <c>--name &lt;name&gt;</c>: what other players see this one called.</summary>
         public static string NetPlayerName { get; private set; } = "Player";
 
@@ -172,6 +178,22 @@ namespace ManaCore.Graphics
                 if (TryReadOptionValue(args, ref i, "--join", out var joinValue))
                 {
                     NetJoinAddress = joinValue;
+                    continue;
+                }
+
+                if (TryReadOptionValue(args, ref i, "--runs", out var runsValue))
+                {
+                    // Runs stay on this computer, whatever server the game would use by itself.
+                    if (string.Equals(runsValue, "off", StringComparison.OrdinalIgnoreCase))
+                    {
+                        NetRunsAddress = "";
+                        continue;
+                    }
+                    if (!Uri.TryCreate(runsValue, UriKind.Absolute, out var runs) || runs.Scheme is not ("http" or "https"))
+                    {
+                        throw new ArgumentException($"--runs {runsValue}: give an http or https address, or off.");
+                    }
+                    NetRunsAddress = runsValue;
                     continue;
                 }
 

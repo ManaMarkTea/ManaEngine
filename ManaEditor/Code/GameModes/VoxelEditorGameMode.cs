@@ -183,7 +183,9 @@ namespace Mana.Code.GameModes
                 _manaUiShowcase,
                 () => $"render frame {RenderFrame:N0}",
                 editor: _viewModel,
-                world: Context.World);
+                world: Context.World,
+                // A script opens and closes panels; the person's own layout is not its to change.
+                saveLayout: string.IsNullOrEmpty(CommandFilePath));
 
             // Play collapses the whole workspace away and leaves the controls hint. Polled rather than
             // rebuilt on the switch, because _playMode does not exist yet -- this runs before Load.

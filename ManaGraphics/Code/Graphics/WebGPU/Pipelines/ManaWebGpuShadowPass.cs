@@ -40,7 +40,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             {
                 _cull[i] = toOrigin * _map.CascadeViewProjections[i];
             }
-            _drawer.Draw(frame, _cull, cascade => (nint)_map.CascadeView(cascade), ManaWebGpuShadowMap.IsCaster, relative: _map.CascadeViewProjections);
+            _drawer.Draw("Shadow Cascade", frame, _cull, cascade => (nint)_map.CascadeView(cascade), ManaWebGpuShadowMap.IsCaster, relative: _map.CascadeViewProjections);
         }
 
         public override void Dispose()

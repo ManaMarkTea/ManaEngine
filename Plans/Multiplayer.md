@@ -153,6 +153,26 @@ to the level URL. An HTTPS site needs a same-origin /relay/ WebSocket proxy or a
 The desktop and web launchers retry a dropped join three times with a fresh identity and a fresh snapshot.
 The transport protocol is version 2. Update all clients and relays together.
 
+## Recorded runs
+
+`Mana/Code/Recording/` records, plays back, stores and shares runs for any game. The run server is part of `ManaRelay`:
+
+```powershell
+dotnet run --project ManaRelay -- --urls http://127.0.0.1:7777 --runs <folder> --courses <folder>
+```
+
+- `POST /runs/<board>` stores a run, `GET /runs/<board>` returns the board, `GET /runs/<game>/awards` its medals.
+- A player's secret is made on their device and sent only when posting. The server keeps and returns only its hash, so
+  nobody can post as somebody else.
+- Limits: runs per board and per player, total disk, request size and rate (`ManaRunStore`, `ManaRunService`). Over the limit the
+  slowest go first.
+- `ManaRunSeason` names weekly boards, `<course>-w<week>`, from Monday 00:00 UTC. A day after a week ends
+  `ManaRunAwards` gives the first three drivers medals in `awards.json`; 14 days after, the runs are deleted.
+  **Back up `awards.json`**: the medals exist nowhere else.
+- With `--courses`, only this week's boards of known courses are accepted, and `ManaRunCourse` checks each recording: start,
+  gates at their splits, top speed, gaps and the final time. This shows a drive was possible, not that a person drove
+  it. Replaying the player's inputs on the server would be the next step, and needs identical physics on every machine.
+
 ## 2D Sample co-op
 
 Open **2D Sample**, select **Co-op**, enter a name and choose **Create a new room**. Give the code to a

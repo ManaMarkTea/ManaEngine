@@ -22,6 +22,32 @@ namespace ManaCore.Graphics
         public required Matrix4x4 WorldTransform { get; init; }
         public ManaPosition? PrecisePosition { get; init; }
 
+        /// <summary>
+        /// Many copies of this mesh, in place of the one at <see cref="WorldTransform"/>: a forest in one record. Only for
+        /// opaque and cut-out meshes of the standard shader. Reflection captures and effect masks leave copies out.
+        /// </summary>
+        public ManaMeshCopies? Copies { get; init; }
+
+        /// <summary>The box round the mesh where it stands, or round every copy of it.</summary>
+        public (Vector3 Min, Vector3 Max) WorldBounds()
+        {
+            if (Copies != null)
+            {
+                return Copies.Bounds;
+            }
+            return MeshData.WorldBounds(WorldTransform);
+        }
+
+        /// <summary>The mesh, or each of its copies, as a plain record of its own.</summary>
+        public IEnumerable<ManaRenderMeshInstance> Separate()
+        {
+            if (Copies == null)
+            {
+                return [this];
+            }
+            return Copies.Clusters.SelectMany(shown => shown.Cluster.Places).Select(place => this with { Copies = null, WorldTransform = place });
+        }
+
         public Vector3 PositionRelativeTo(in ManaCameraData camera)
         {
             if (PrecisePosition == null && camera.PrecisePosition == null)
@@ -63,6 +89,9 @@ namespace ManaCore.Graphics
 
         /// <summary>The share of its pixels drawn, picked by an ordered dither: below 1 it dissolves in or out of view (scenery at the draw distance). Shadows ignore it.</summary>
         public float Fade { get; init; } = 1.0f;
+
+        /// <summary>Drawn into the shadow maps; off, the light passes through it.</summary>
+        public bool CastsShadows { get; init; } = true;
 
         /// <summary>
         /// Bends in the world's wind (pbr_irradiance.wgsl's mana_sway): 1 a tree's usual sway, 0 still. Each vertex's colour

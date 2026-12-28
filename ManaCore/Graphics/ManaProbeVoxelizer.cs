@@ -57,7 +57,7 @@ namespace ManaCore.Graphics
             var boxMin = volume.Min;
             var boxMax = volume.Min + volume.Size;
 
-            Parallel.ForEach(meshes, new ParallelOptions { CancellationToken = token }, mesh =>
+            Parallel.ForEach(meshes.SelectMany(mesh => mesh.Separate()), new ParallelOptions { CancellationToken = token }, mesh =>
             {
                 if (mesh.Unlit || mesh.IsTransparent || mesh.OpacityMode == ManaOpacityMode.Blend || mesh.OpacityMode == ManaOpacityMode.Additive)
                 {

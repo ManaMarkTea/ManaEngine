@@ -134,6 +134,7 @@ namespace ManaEditor.Code.UI.ManaUi
                     ["type"] = "TextBlock",
                     ["text"] = "New layout",
                     ["fontSize"] = 32,
+                    ["foreground"] = StarterText,
                     ["horizontalAlignment"] = "Center",
                     ["verticalAlignment"] = "Center"
                 })
@@ -455,10 +456,13 @@ namespace ManaEditor.Code.UI.ManaUi
             return node;
         }
 
+        // White, since a layout is drawn over the game and the designer's dark stage; the editor's own text is dark on both.
+        private const string StarterText = "#FFFFFFFF";
+
         // What a new element starts as, so it can be seen and has something to grab.
         private static JsonObject Starter(string type) => type switch
         {
-            "TextBlock" => new JsonObject { ["type"] = type, ["text"] = "Text" },
+            "TextBlock" => new JsonObject { ["type"] = type, ["text"] = "Text", ["fontSize"] = 24, ["foreground"] = StarterText },
             "Button" => new JsonObject { ["type"] = type, ["text"] = "Button" },
             "Grid" => new JsonObject { ["type"] = type, ["columns"] = "*, *", ["rows"] = "Auto" },
             "Border" => new JsonObject { ["type"] = type, ["width"] = 200, ["height"] = 120, ["background"] = "@Surface", ["cornerRadius"] = 6 },

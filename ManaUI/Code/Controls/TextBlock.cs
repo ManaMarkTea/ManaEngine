@@ -29,6 +29,8 @@ namespace ManaUI
             _text = text;
         }
 
+        public override string Words => Text;
+
         public string Text
         {
             get => _text;

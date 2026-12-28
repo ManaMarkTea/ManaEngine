@@ -307,6 +307,15 @@ public static class PopupChecks
         Check("something with no tooltip stays quiet", root.Popups.Open.Count == openBefore,
             $"{root.Popups.Open.Count} popups");
 
+        // A quick click: arriving and pressing between two ticks.
+        root.Input.InjectPointerMoved(described.Bounds.Center);
+        root.Input.InjectPointerPressed(described.Bounds.Center, PointerButton.Left, 50.0);
+        root.Input.InjectPointerReleased(described.Bounds.Center, PointerButton.Left);
+        root.Popups.Tick(0.1);
+        root.Popups.Tick(2.0);
+        Check("a click keeps the tooltip away, even one as the pointer arrives", root.Popups.Open.Count == openBefore,
+            $"{root.Popups.Open.Count} popups");
+
         root.Input.InjectPointerMoved(new Vector2(900.0f, 600.0f));
         root.Popups.Tick(0.1);
 

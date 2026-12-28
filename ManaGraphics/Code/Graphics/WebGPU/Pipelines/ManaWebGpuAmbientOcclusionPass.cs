@@ -131,7 +131,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             var rotation = camera.View;
             rotation.Translation = Vector3.Zero;
             _relative[0] = rotation * camera.Projection;
-            _drawer.Draw(frame, _view, _ => (nint)_depthView, Occludes, relative: _relative);
+            _drawer.Draw("Depth", frame, _view, _ => (nint)_depthView, Occludes, relative: _relative);
 
             Matrix4x4.Invert(camera.Projection, out var inverse);
             Matrix4x4.Invert(camera.View, out var inverseView);
@@ -172,6 +172,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         private void Dispatch(CommandEncoder* encoder, ComputePipeline* pipeline, BindGroup* group, uint width, uint height)
         {
             var descriptor = new ComputePassDescriptor();
+            Gpu.PassTimer.Time("Ambient Occlusion", &descriptor);
             var pass = Api.CommandEncoderBeginComputePass(encoder, &descriptor);
             try
             {

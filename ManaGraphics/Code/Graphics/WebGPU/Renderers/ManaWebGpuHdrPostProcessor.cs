@@ -151,6 +151,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     ColorAttachmentCount = 1,
                     ColorAttachments = &colorAttachment
                 };
+                Gpu.PassTimer.Time("Bloom", &passDescriptor);
                 var pass = Api.CommandEncoderBeginRenderPass(commandEncoder, &passDescriptor);
                 Api.RenderPassEncoderSetPipeline(pass, _brightPipeline);
                 Api.RenderPassEncoderSetBindGroup(pass, 0, _brightBindGroup, 0, null);
@@ -173,6 +174,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     ColorAttachmentCount = 1,
                     ColorAttachments = &colorAttachment
                 };
+                Gpu.PassTimer.Time("Bloom", &passDescriptor);
                 var pass = Api.CommandEncoderBeginRenderPass(commandEncoder, &passDescriptor);
                 Api.RenderPassEncoderSetPipeline(pass, _blurHPipeline);
                 Api.RenderPassEncoderSetBindGroup(pass, 0, _blurHBindGroup, 0, null);
@@ -195,6 +197,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     ColorAttachmentCount = 1,
                     ColorAttachments = &colorAttachment
                 };
+                Gpu.PassTimer.Time("Bloom", &passDescriptor);
                 var pass = Api.CommandEncoderBeginRenderPass(commandEncoder, &passDescriptor);
                 Api.RenderPassEncoderSetPipeline(pass, _blurVPipeline);
                 Api.RenderPassEncoderSetBindGroup(pass, 0, _blurVBindGroup, 0, null);
@@ -223,6 +226,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 ClearValue = new Color { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }
             };
             var passDescriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &colorAttachment };
+            Gpu.PassTimer.Time("Tone Map", &passDescriptor);
             var pass = Api.CommandEncoderBeginRenderPass(encoder, &passDescriptor);
             Api.RenderPassEncoderSetPipeline(pass, _tonemapPipeline);
             Api.RenderPassEncoderSetBindGroup(pass, 0, _combineBindGroup, 0, null);

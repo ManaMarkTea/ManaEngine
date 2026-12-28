@@ -17,6 +17,15 @@ namespace Mana.Code.Nodes
         Paint
     }
 
+    /// <summary>The paint layers in the order a level saves them.</summary>
+    public enum ManaTerrainLayer
+    {
+        Grass,
+        Dirt,
+        Rock,
+        Sand
+    }
+
     /// <summary>One dab of a terrain brush, in the terrain's own space.</summary>
     public readonly record struct ManaTerrainDab(
         ManaTerrainBrush Brush,

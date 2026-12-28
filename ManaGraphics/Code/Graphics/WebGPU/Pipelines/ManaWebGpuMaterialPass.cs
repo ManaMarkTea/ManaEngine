@@ -18,9 +18,11 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         private readonly Dictionary<(string Shader, int Flags), nint> _pipelines = new();
         private readonly List<(nint Pipeline, ulong Batch, float Distance, ManaWebGpuSceneMesh Mesh)> _opaque = new();
         // Runs of _opaque to draw: one mesh alone (Offset Alone), or many alike as one instanced draw.
-        private readonly List<(int Start, int Count, uint Offset)> _runs = new();
+        private readonly List<(int Start, int Count, uint Offset, bool Solid)> _runs = new();
         private readonly ManaWebGpuObjectUniform[] _records = new ManaWebGpuObjectUniform[ManaWebGpuSceneBindings.InstancesPerDraw];
         private readonly ManaWebGpuInstanceBuffer _instances;
+        private readonly List<(float Distance, ManaMeshCluster Cluster, float Fade)> _clusters = new();
+        private readonly List<(ManaWebGpuSceneMesh Mesh, ManaMeshCluster Cluster, float Fade)> _fading = new();
         private RenderPipeline* _boundPipeline;
         private bool _customGroupBound;
         private long _frameNumber;
@@ -40,7 +42,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             try
             {
                 // The default material, compiled up front rather than on the first frame that draws a mesh.
-                GetOrCreatePipeline("ManaPbrShader");
+                GetOrCreatePipeline("ManaPbrShader", solid: true);
             }
             catch
             {
@@ -101,31 +103,44 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 var end = index + 1;
                 if (batch != 0)
                 {
-                    while (end < _opaque.Count && end - index < ManaWebGpuSceneBindings.InstancesPerDraw
-                        && _opaque[end].Pipeline == pipeline && _opaque[end].Batch == batch)
+                    while (end < _opaque.Count && _opaque[end].Pipeline == pipeline && _opaque[end].Batch == batch)
                     {
                         end++;
                     }
                 }
 
-                var count = end - index;
-                if (count < 2)
+                if (end - index == 1 && _opaque[index].Mesh.Instance.Copies == null)
                 {
-                    _runs.Add((index, 1, Alone));
+                    _runs.Add((index, 1, Alone, true));
                     index = end;
                     continue;
                 }
 
-                for (var i = 0; i < count; i++)
+                // The batch's meshes are all solid or all not (their pipelines differ), but some of a mesh's copies can be fading.
+                var solid = IsSolid(_opaque[index].Mesh.Instance);
+                var count = 0;
+                _fading.Clear();
+                for (var i = index; i < end; i++)
                 {
-                    _records[i] = _opaque[index + i].Mesh.ObjectUniform(_frameNumber, _camera);
+                    var mesh = _opaque[i].Mesh;
+                    if (mesh.Instance.Copies is { } copies)
+                    {
+                        GatherCopies(index, mesh, copies, solid, ref count);
+                        continue;
+                    }
+                    AddRecord(index, mesh.ObjectUniform(_frameNumber, _camera), solid, ref count);
                 }
-                _runs.Add((index, count, _instances.Append<ManaWebGpuObjectUniform>(_records.AsSpan(0, count))));
+                Flush(index, solid, ref count);
+                foreach (var (mesh, cluster, fade) in _fading)
+                {
+                    AddCluster(index, mesh, cluster, fade, false, ref count);
+                }
+                Flush(index, false, ref count);
                 index = end;
             }
             _instances.Upload();
 
-            foreach (var (start, count, offset) in _runs)
+            foreach (var (start, count, offset, solid) in _runs)
             {
                 if (offset == Alone)
                 {
@@ -133,7 +148,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 }
                 else
                 {
-                    DrawInstanced(pass, _opaque[start].Mesh, (uint)count, offset);
+                    DrawInstanced(pass, _opaque[start].Mesh, (uint)count, offset, solid);
                 }
             }
 
@@ -200,6 +215,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 DepthStencilAttachment = &depthAttachment
             };
 
+            Gpu.PassTimer.Time("Handles", &descriptor);
             var pass = Api.CommandEncoderBeginRenderPass(frame.Encoder, &descriptor);
             _boundPipeline = null;
             try
@@ -254,6 +270,69 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             sceneMesh.Mesh.Draw(pass);
         }
 
+        // One more copy for the draw being gathered, which goes out when it is full.
+        private void AddRecord(int first, in ManaWebGpuObjectUniform record, bool solid, ref int count)
+        {
+            _records[count++] = record;
+            if (count == _records.Length)
+            {
+                Flush(first, solid, ref count);
+            }
+        }
+
+        private void Flush(int first, bool solid, ref int count)
+        {
+            if (count > 0)
+            {
+                _runs.Add((first, count, _instances.Append<ManaWebGpuObjectUniform>(_records.AsSpan(0, count)), solid));
+                count = 0;
+            }
+        }
+
+        // The clusters in view, nearest first; each copy is the mesh's own record moved to where the copy stands.
+        private void GatherCopies(int first, ManaWebGpuSceneMesh mesh, ManaMeshCopies copies, bool solid, ref int count)
+        {
+            var view = _camera.View;
+            view.Translation = Vector3.Zero;
+            var viewProjection = view * _camera.Projection;
+            var eye = _camera.Position;
+            _clusters.Clear();
+            foreach (var (cluster, fade) in copies.Clusters)
+            {
+                var centre = (cluster.Bounds.Min + cluster.Bounds.Max) * 0.5f - eye;
+                if (ManaFrustumTest.SphereMeets(viewProjection, centre, (cluster.Bounds.Max - cluster.Bounds.Min).Length() * 0.5f))
+                {
+                    _clusters.Add((centre.LengthSquared(), cluster, fade));
+                }
+            }
+            _clusters.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
+            foreach (var (_, cluster, fade) in _clusters)
+            {
+                if (solid && fade < 1.0f)
+                {
+                    _fading.Add((mesh, cluster, fade));
+                    continue;
+                }
+                AddCluster(first, mesh, cluster, fade, solid, ref count);
+            }
+        }
+
+        private void AddCluster(int first, ManaWebGpuSceneMesh mesh, ManaMeshCluster cluster, float fade, bool solid, ref int count)
+        {
+            var record = mesh.ObjectUniform(_frameNumber, _camera);
+            record.Parallax.Z = 1.0f - Math.Clamp(fade, 0.0f, 1.0f);
+            for (var i = 0; i < cluster.Places.Length; i++)
+            {
+                record.Model = cluster.Places[i];
+                record.NormalMatrix = cluster.NormalPlaces[i];
+                if (_camera.PrecisePosition is { } precise)
+                {
+                    record.RelativeModelOrigin = new Vector4((new ManaPosition(record.Model.Translation) - precise).ToVector3(), 1.0f);
+                }
+                AddRecord(first, record, solid, ref count);
+            }
+        }
+
         // Group 0 is bound after every pipeline change, not once per pass: switching to a pipeline whose layout is
         // incompatible with the bound one (the skybox's group 0 is {uniform, sampler, cube}) unsets it.
         private void Bind(RenderPassEncoder* pass, RenderPipeline* pipeline)
@@ -269,9 +348,9 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         }
 
         // Many meshes alike in one draw: the first one's geometry and textures, each one's own object uniform.
-        private void DrawInstanced(RenderPassEncoder* pass, ManaWebGpuSceneMesh first, uint count, uint offset)
+        private void DrawInstanced(RenderPassEncoder* pass, ManaWebGpuSceneMesh first, uint count, uint offset, bool solid)
         {
-            Bind(pass, InstancedPipelineFor(first.Instance));
+            Bind(pass, InstancedPipelineFor(first.Instance, solid));
             var group = first.InstancedBindGroup(_bindings.InstancedObjectLayout, _instances.Buffer, _instances.Generation);
             Api.RenderPassEncoderSetBindGroup(pass, 1, group, 1, &offset);
             first.Mesh.DrawInstanced(pass, count);
@@ -297,11 +376,18 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             return key;
         }
 
-        private RenderPipeline* InstancedPipelineFor(ManaRenderMeshInstance instance) =>
+        private RenderPipeline* InstancedPipelineFor(ManaRenderMeshInstance instance, bool solid) =>
             GetOrCreatePipeline(
                 instance.ShaderName,
                 cullBackFaces: instance.OpacityMode is ManaOpacityMode.Blend or ManaOpacityMode.Additive,
-                instanced: true);
+                instanced: true,
+                solid: solid);
+
+        // Drops none of its pixels, so it draws with the build that has no discard: a tiled GPU (Apple's, a phone's) then
+        // finds what is in front before it lights anything, however the meshes are ordered.
+        private static bool IsSolid(ManaRenderMeshInstance instance) =>
+            (instance.ShaderName is null or "ManaPbrShader") && !instance.IsTransparent && !instance.AlwaysOnTop
+            && instance.OpacityMode == ManaOpacityMode.Opaque && instance.Fade >= 1.0f;
 
         private RenderPipeline* PipelineFor(ManaRenderMeshInstance instance) =>
             GetOrCreatePipeline(
@@ -312,11 +398,12 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 cullBackFaces: instance.OpacityMode is ManaOpacityMode.Blend or ManaOpacityMode.Additive,
                 alwaysOnTop: instance.AlwaysOnTop,
                 additiveBlend: instance.OpacityMode == ManaOpacityMode.Additive,
-                terrain: instance.TerrainLayers);
+                terrain: instance.TerrainLayers,
+                solid: IsSolid(instance));
 
         private RenderPipeline* GetOrCreatePipeline(
             string? shaderName, bool isTransparent = false, bool disableDepthWrite = false, bool cullBackFaces = false,
-            bool alwaysOnTop = false, bool additiveBlend = false, bool instanced = false, bool terrain = false)
+            bool alwaysOnTop = false, bool additiveBlend = false, bool instanced = false, bool terrain = false, bool solid = false)
         {
             shaderName ??= "ManaPbrShader";
 
@@ -329,6 +416,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             if (instanced) { flags |= 32; }
             if (terrain) { flags |= 64; }
             if (_sampleCount > 1) { flags |= 128; }
+            if (solid) { flags |= 256; }
             var pipelineKey = (shaderName, flags);
             if (_pipelines.TryGetValue(pipelineKey, out var cachedPipeline))
             {
@@ -351,6 +439,11 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             {
                 moduleKey = shaderName + "#terrain";
                 defines = ["MANA_TERRAIN"];
+            }
+            if (solid)
+            {
+                moduleKey += "#solid";
+                defines = [.. defines, "MANA_SOLID"];
             }
             if (!_shaderModules.TryGetValue(moduleKey, out var shaderModule))
             {

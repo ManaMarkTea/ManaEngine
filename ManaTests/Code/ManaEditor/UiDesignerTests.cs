@@ -84,6 +84,7 @@ public static class UiDesignerChecks
         var added = UiDesignerDocument.Add("TextBlock");
         Check("adding beside a button puts the new element after it, in the same panel",
             UiDesignerDocument.ChildrenOf(stack).Count == before + 1 && UiDesignerDocument.ChildrenOf(stack).IndexOf(added) == 3);
+        Check("new text is white, so it shows on the dark stage", added["foreground"]?.GetValue<string>() == "#FFFFFFFF");
 
         UiDesignerDocument.Move(added, -1);
         Check("moving it up swaps it with the one before", UiDesignerDocument.ChildrenOf(stack).IndexOf(added) == 2);

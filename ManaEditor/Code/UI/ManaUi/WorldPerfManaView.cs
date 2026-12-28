@@ -31,6 +31,7 @@ namespace ManaEditor.Code.UI.ManaUi
 
             return new StackPanel().Vertical(theme.Spacing).Padding(8.0f).Children(
                 Summary(theme),
+                ReportRow(theme, world),
                 meshCount,
                 new Expander().Header("Frame timings · avg over 120 frames").Expanded().Section(theme.Spacing,
                     FrameRows(theme)),
@@ -77,6 +78,30 @@ namespace ManaEditor.Code.UI.ManaUi
                     return ($"{ManaFrameProfiler.HitchCount}", color);
                 }).GridColumn(3),
                 reset.CenterV().GridColumn(4));
+        }
+
+        // Records a few seconds of whatever is on screen and says where the page about it went.
+        private static UiElement ReportRow(UiTheme theme, ManaWorld world)
+        {
+            var record = new ManaUI.Button().Label("Record a report").Variant(ButtonVariant.Subtle).OnClick(() =>
+            {
+                if (!ManaProfileRun.Running)
+                {
+                    ManaProfileRun.Start(world.Context, System.IO.Path.Combine(Environment.CurrentDirectory, "Artifacts", "Scratch", "Profiles", $"profile {DateTime.Now:yyyy-MM-dd HH-mm-ss}"),
+                        ManaProfileRun.DefaultFrames);
+                }
+            });
+            record.WithTooltip($"Times the next {ManaProfileRun.DefaultFrames} frames on the CPU and the GPU and writes a page: what holds the frame up, each pass, the heaviest objects.");
+            var status = new TextBlock().Foreground(theme.TextMuted).FontSize(theme.FontSizeSmall);
+            status.BindTextPolled(() =>
+            {
+                if (ManaProfileRun.Running)
+                {
+                    return $"Recording {ManaProfileCapture.FrameCount} of {ManaProfileRun.DefaultFrames} frames";
+                }
+                return ManaProfileRun.LastPath;
+            });
+            return new Grid().Columns("Auto, *", 6.0f).Rows("Auto").Children(record.GridColumn(0), status.CenterV().GridColumn(1));
         }
 
         private static UiElement Stat(UiTheme theme, string caption, Func<(string Text, Vector4 Color)> read)

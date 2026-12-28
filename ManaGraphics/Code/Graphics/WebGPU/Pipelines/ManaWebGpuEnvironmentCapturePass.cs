@@ -125,6 +125,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 ColorAttachments = &colorAttachment
             };
 
+            Gpu.PassTimer.Time("Reflections", &renderPassDescriptor);
             var renderPass = Api.CommandEncoderBeginRenderPass(frame.Encoder, &renderPassDescriptor);
             try
             {
@@ -251,13 +252,14 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 DepthStencilAttachment = &depthStencilAttachment
             };
 
+            Gpu.PassTimer.Time("Reflections", &renderPassDescriptor);
             var renderPass = Api.CommandEncoderBeginRenderPass(frame.Encoder, &renderPassDescriptor);
             try
             {
                 Api.RenderPassEncoderSetPipeline(renderPass, pipeline);
                 foreach (var sceneMesh in frame.Meshes)
                 {
-                    if (!sceneMesh.Instance.IncludeInEnvironmentCapture)
+                    if (!sceneMesh.Instance.IncludeInEnvironmentCapture || sceneMesh.Instance.Copies != null)
                     {
                         continue;
                     }

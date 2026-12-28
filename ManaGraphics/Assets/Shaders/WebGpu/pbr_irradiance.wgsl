@@ -515,6 +515,9 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     // flat-shading facet normal and the tangent frame -- has already been taken, and derivatives after a
     // discard are undefined.
     let opacity_mode = u32(object.opacity_mode + 0.5);
+#if MANA_SOLID
+    // Nothing to drop (ManaWebGpuMaterialPass.IsSolid).
+#else
     if (opacity_mode == 2u && alpha < object.material_factors.w) {
         discard;
     }
@@ -526,6 +529,7 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
             discard;
         }
     }
+#endif
 
     var output_alpha = select(1.0, alpha, opacity_mode == 3u || opacity_mode == 4u);
 
@@ -632,9 +636,12 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     if (debug_mode != 0u) {
         // The -1 alpha marks the colour for the tone map to leave alone, which a blended pipeline would blend with
         // instead (behind * 2 - colour, black after a few layers of glass): blended surfaces step aside.
+#if MANA_SOLID
+#else
         if (opacity_mode == 3u || opacity_mode == 4u) {
             discard;
         }
+#endif
         color = debug_color_to_surface(color);
         output_alpha = -1.0;
     }

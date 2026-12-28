@@ -59,7 +59,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 return;
             }
             _map.UploadMatrices();
-            _drawer.Draw(frame, _views.AsSpan(0, count), view => (nint)_map.LayerView(_viewLayers[view]), ManaWebGpuShadowMap.IsCaster,
+            _drawer.Draw("Point Shadow", frame, _views.AsSpan(0, count), view => (nint)_map.LayerView(_viewLayers[view]), ManaWebGpuShadowMap.IsCaster,
                 (view, bounds) => Encloses(bounds, _viewLights[view]));
         }
 
@@ -85,7 +85,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 {
                     continue;
                 }
-                var (min, max) = instance.MeshData.WorldBounds(instance.WorldTransform);
+                var (min, max) = instance.WorldBounds();
                 if (Vector3.DistanceSquared(Vector3.Clamp(position, min, max), position) > range * range)
                 {
                     continue;

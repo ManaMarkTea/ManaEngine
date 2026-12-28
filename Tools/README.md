@@ -17,7 +17,7 @@ These are development tools, not runtime dependencies unless a build explicitly 
 | `Native` | Builds ManaEditor's FBX reader (`ManaEditor/Native/Fbx`, ufbx): `build-mana-fbx.ps1` on Windows (MSVC), `build-mana-fbx.sh` on the Mac. Rebuild and commit both after changing `mana_fbx.c` or updating ufbx. `build-wgpu.ps1` builds the Windows wgpu-native (wgpu-native's tag plus `WgpuXr/mana_xr.rs` and a wgpu-hal patch for PC VR) with its `THIRD-PARTY-NOTICES.txt`, published as a release of this repo that ManaGraphics downloads; `WgpuBindings/generate.py` writes the C# WebGPU bindings and the browser's `mana_webgpu.c` from wgpu-native's headers. |
 | `PixelFx` | `parity.mjs` writes pixelfx's own per-frame hashes of each ported effect (a checkout at `../References/pixelfx`) for `PixelFxParityChecks`. |
 | `Planet` | `make_baseline.py` builds the planet's whole-globe height baseline; `make_airports.py` writes `Assets/GeoData/airports.csv` (OurAirports' large airports) for the flight traffic's airport rings. |
-| `Profiling` | Collects desktop .NET performance traces. |
+| `Profiling` | `profile.py` runs a build, takes performance reports at given times and sums them up. `Run-PerfTrace.ps1` collects desktop .NET performance traces. |
 | `Sky` | Generates the constellation data shared by shaders and C#. |
 | `Sprites` | Reproduces the bow/arrow sprite assets (`make_bows.py`) and the sprite stack samples in `Content/Sprites/Stacks/` (`make_sprite_stacks.py`: small voxel models cut into slice sheets). |
 | `Terrain` | Reproduces the terrain layer atlases from the licensed material packs. |

@@ -256,7 +256,8 @@ namespace ManaEditor.Code.UI.ManaUi
                 ordered.Add(selected);
             }
 
-            foreach (var component in node.Components)
+            // What a node is for comes before what it looks like: a road point's lanes above its ball's material.
+            foreach (var component in node.Components.OrderBy(component => component is MeshRendererComponent or ManaCollisionComponent))
             {
                 if (component is ManaCollisionComponent and not ManaBoxColliderComponent)
                 {

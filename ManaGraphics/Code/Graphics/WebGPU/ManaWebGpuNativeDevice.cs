@@ -112,6 +112,9 @@ namespace ManaGraphics.Code.Graphics
         /// <summary>The device samples BC1-BC7 blocks, so DDS textures upload as they are stored.</summary>
         public bool SupportsBlockCompression { get; private set; }
 
+        /// <summary>The GPU can say how long a pass took (<see cref="Resources.ManaWebGpuPassTimer"/>).</summary>
+        public bool SupportsTimestamps { get; private set; }
+
         /// <summary>Room for the point-light shadow map: one sampled texture a fragment shader more than WebGPU's default 16.</summary>
         public bool SupportsPointShadows { get; private set; }
 
@@ -205,13 +208,21 @@ namespace ManaGraphics.Code.Graphics
         private unsafe void RequestDevice()
         {
             var descriptor = new DeviceDescriptor();
-            var blockCompression = FeatureName.TextureCompressionBC;
+            var features = stackalloc FeatureName[2];
+            var featureCount = 0;
             // MANA_NO_BC=1 decodes DDS to RGBA as a device without BC would: what a benchmark compares against.
-            if (_api.AdapterHasFeature(Adapter, blockCompression) && Environment.GetEnvironmentVariable("MANA_NO_BC") != "1")
+            var blockCompression = _api.AdapterHasFeature(Adapter, FeatureName.TextureCompressionBC) && Environment.GetEnvironmentVariable("MANA_NO_BC") != "1";
+            if (blockCompression)
             {
-                descriptor.RequiredFeatureCount = 1;
-                descriptor.RequiredFeatures = &blockCompression;
+                features[featureCount++] = FeatureName.TextureCompressionBC;
             }
+            var timestamps = _api.AdapterHasFeature(Adapter, FeatureName.TimestampQuery);
+            if (timestamps)
+            {
+                features[featureCount++] = FeatureName.TimestampQuery;
+            }
+            descriptor.RequiredFeatureCount = (nuint)featureCount;
+            descriptor.RequiredFeatures = features;
             // The PBR shader binds the default limit's 16 textures already; ask for what the adapter has when it is more.
 #if !MANA_BROWSER
             var required = new Limits();
@@ -252,7 +263,8 @@ namespace ManaGraphics.Code.Graphics
             {
                 throw new InvalidOperationException($"Failed to request WebGPU device. {_requestFailure}");
             }
-            SupportsBlockCompression = descriptor.RequiredFeatureCount > 0;
+            SupportsBlockCompression = blockCompression;
+            SupportsTimestamps = timestamps;
             SupportsPointShadows = descriptor.RequiredLimits != null;
         }
 

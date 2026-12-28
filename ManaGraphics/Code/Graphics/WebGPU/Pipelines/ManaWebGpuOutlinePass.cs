@@ -59,6 +59,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             };
 
             var pipeline = GetOrCreatePipeline();
+            Gpu.PassTimer.Time("Outline", &descriptor);
             var renderPass = Api.CommandEncoderBeginRenderPass(frame.Encoder, &descriptor);
             try
             {
@@ -73,6 +74,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                     Api.RenderPassEncoderRelease(renderPass);
                     colorAttachment.LoadOp = LoadOp.Load;
                     depthAttachment.View = frame.HandleDepth;
+                    Gpu.PassTimer.Time("Outline", &descriptor);
                     renderPass = Api.CommandEncoderBeginRenderPass(frame.Encoder, &descriptor);
                     Api.RenderPassEncoderSetPipeline(renderPass, pipeline);
                     Api.RenderPassEncoderSetBindGroup(renderPass, 0, _bindings.FrameGroup, 0, null);

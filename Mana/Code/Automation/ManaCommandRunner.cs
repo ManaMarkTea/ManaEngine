@@ -39,6 +39,10 @@ namespace Mana.Code.Automation
         private readonly System.Diagnostics.Stopwatch _paceClock = System.Diagnostics.Stopwatch.StartNew();
         private double _paceAhead;
         private int _waitFramesRemaining;
+        // Seconds since the script's first step, and the moment a wait holds it until.
+        private readonly System.Diagnostics.Stopwatch _scriptClock = new();
+        private double _waitUntil;
+        private bool _profileHolds;
         private Task? _pendingScreenshot;
 
         // record .. stop_record: every frame saved as <folder>/00000.jpg.. at a fixed step, for ffmpeg to join.
@@ -79,7 +83,7 @@ namespace Mana.Code.Automation
         public double? PaceSeconds { get; set; }
 
         /// <summary>Every command has run and no glide is under way.</summary>
-        public bool IsFinished => _index >= _commands.Count && _glides.Count == 0 && _waitFramesRemaining == 0;
+        public bool IsFinished => _index >= _commands.Count && _glides.Count == 0 && _waitFramesRemaining == 0 && !ManaProfileRun.Running;
 
         /// <summary>Runs one command at once, outside the script (a preview's clean-up).</summary>
         public void Run(ManaCommand command)
@@ -138,6 +142,17 @@ namespace Mana.Code.Automation
             }
 
             if (StepGlides())
+            {
+                return;
+            }
+
+            _scriptClock.Start();
+            if (ManaProfileRun.Running && _profileHolds)
+            {
+                return;
+            }
+
+            if (_scriptClock.Elapsed.TotalSeconds < _waitUntil)
             {
                 return;
             }
@@ -317,6 +332,7 @@ namespace Mana.Code.Automation
             Register("wait", (command, _) =>
             {
                 _waitFramesRemaining = Math.Max(0, command.Frames);
+                _waitUntil = command.Until ?? _scriptClock.Elapsed.TotalSeconds + Math.Max(0.0, command.Seconds);
                 return ManaCommandFlow.Pause;
             });
 
@@ -651,6 +667,24 @@ namespace Mana.Code.Automation
 
             Register("profile_dump", command => WriteProfileReport(RequirePath(command)));
 
+            // Records so many frames, then writes what they cost: a page (.md) and its numbers (.json), which a later
+            // run's "name" compares with.
+            Register("profile_report", (command, _) =>
+            {
+                if (ManaProfileRun.Running)
+                {
+                    // One at a time: the next starts when this one is written.
+                    return ManaCommandFlow.Retry;
+                }
+                ManaProfileRun.Start(Context, RequirePath(command), command.Frames, command.Name, command.Seconds);
+                _profileHolds = !command.Background;
+                if (command.Background)
+                {
+                    return ManaCommandFlow.Next;
+                }
+                return ManaCommandFlow.Pause;
+            });
+
             // What the frame draws, grouped by name with numbers taken out: which kind of thing the mesh count is made of.
             Register("log_meshes", command =>
             {
@@ -660,7 +694,7 @@ namespace Mana.Code.Automation
                 {
                     var key = System.Text.RegularExpressions.Regex.Replace(mesh.Name, "[0-9]+", "#");
                     groups.TryGetValue(key, out var group);
-                    groups[key] = (group.Count + 1, group.Vertices + mesh.MeshData.Positions.Length);
+                    groups[key] = (group.Count + (mesh.Copies?.Count ?? 1), group.Vertices + (long)(mesh.Copies?.Count ?? 1) * mesh.MeshData.Positions.Length);
                 }
                 var top = command.Count;
                 if (top <= 0)
@@ -703,6 +737,11 @@ namespace Mana.Code.Automation
 
             Register("quit", (_, _) =>
             {
+                if (ManaProfileRun.Running)
+                {
+                    // Its report is still to be written.
+                    return ManaCommandFlow.Retry;
+                }
                 Context.Window.Close();
                 return ManaCommandFlow.Pause;
             });

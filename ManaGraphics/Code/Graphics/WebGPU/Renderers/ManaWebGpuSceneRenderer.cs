@@ -302,6 +302,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             };
 
             var drawStopwatch = Stopwatch.StartNew();
+            Gpu.PassTimer.Time("Scene", &descriptor);
             var scenePass = Api.CommandEncoderBeginRenderPass(encoder, &descriptor);
             try
             {
@@ -459,7 +460,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 {
                     continue;
                 }
-                if (instance.AlwaysOnTop)
+                // Copies are left out cluster by cluster, as they are gathered (ManaWebGpuMaterialPass).
+                if (instance.AlwaysOnTop || instance.Copies != null)
                 {
                     _visibleMeshes.Add(mesh);
                     continue;
@@ -487,7 +489,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             foreach (var mesh in meshes)
             {
                 var instance = mesh.Instance;
-                var (min, max) = instance.MeshData.WorldBounds(instance.WorldTransform);
+                var (min, max) = instance.WorldBounds();
                 var nearest = System.Numerics.Vector3.Clamp(eye, min, max);
                 if (System.Numerics.Vector3.DistanceSquared(nearest, eye) <= reachSquared)
                 {

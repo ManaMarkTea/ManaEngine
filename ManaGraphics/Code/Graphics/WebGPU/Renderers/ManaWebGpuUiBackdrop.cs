@@ -101,6 +101,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 ColorAttachments = &attachment
             };
 
+            Gpu.PassTimer.Time("UI Blur", &descriptor);
             var pass = Api.CommandEncoderBeginRenderPass(encoder, &descriptor);
             Api.RenderPassEncoderSetPipeline(pass, _pipeline);
             Api.RenderPassEncoderSetBindGroup(pass, 0, _bindGroups[level], 0, null);

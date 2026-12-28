@@ -750,6 +750,14 @@ public static class InspectorChecks
         scene.Children.Add(sceneClickNode);
 
         world.Selection.SelectedNode = sceneClickNode;
+        world.Selection.SelectedComponent = null;
+        root.UpdateLayout(new Vector2(420, 700));
+        var ownFirst = FindAll<Expander>(view).Select(e => e.Header).ToList();
+        Check("a node's own settings come above its mesh",
+            ownFirst.FindIndex(h => h.Contains("Pickup Motion", StringComparison.Ordinal)) is >= 0 and var own
+                && own < ownFirst.FindIndex(h => h.Contains("Mesh Renderer", StringComparison.Ordinal)),
+            string.Join(", ", ownFirst));
+
         world.Selection.SelectedComponent = clickedRenderer;
         root.UpdateLayout(new Vector2(420, 700));
 

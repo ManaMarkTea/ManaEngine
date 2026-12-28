@@ -26,6 +26,12 @@ namespace Mana.Code.Automation
         /// <summary>wait: number of rendered frames to hold before the next command. move_camera, sky: glide there over this many frames.</summary>
         public int Frames { get; set; }
 
+        /// <summary>wait, profile_report: this many seconds, whatever the frame rate.</summary>
+        public double Seconds { get; set; }
+
+        /// <summary>wait: until the script has run this many seconds, so a run's steps keep their times.</summary>
+        public double? Until { get; set; }
+
         /// <summary>talk: one face pose per recorded frame.</summary>
         public Mana.Code.Components.ManaFacePose[]? Poses { get; set; }
 
@@ -77,7 +83,7 @@ namespace Mana.Code.Automation
         /// <summary>grid_generate: big rooms' cells a side, when set; they are otherwise the preset's.</summary>
         public int BigSize { get; set; }
 
-        /// <summary>move_camera, sky with frames: run the glide alongside the commands after it instead of holding them.</summary>
+        /// <summary>move_camera, sky with frames: run the glide alongside the commands after it instead of holding them. profile_report: record while the script goes on.</summary>
         public bool Background { get; set; }
 
         /// <summary>screenshot: the scene alone across the whole window, without the editor's panels or the HUD.</summary>

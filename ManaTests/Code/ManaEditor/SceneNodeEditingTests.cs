@@ -6,6 +6,8 @@ using Mana.Code.Nodes;
 using Mana.Code.UI;
 using ManaEditor.Code.Levels;
 using ManaEditor.Code.UI;
+using ManaEditor.Code.UI.ManaUi;
+using ManaEditor.Code.UI.ManaUi.Inspectors;
 using ManaUI;
 
 namespace ManaTests;
@@ -88,5 +90,62 @@ public static class SceneNodeEditingChecks
         history.RecordMerging("slider", "Change", () => undoCount -= 10, () => undoCount++);
         history.Undo();
         Check("a run of changes to one value is one undo step, back to where it started", undoCount == -1 && history.UndoDescription.StartsWith("Paste"));
+
+        var before = scene.Children.Count;
+        SceneAddNodeMenu.Items(selection, () => scene, null, new Vector3(3, 0, 0), history: history).Single(item => item.Text == "Empty Node").Invoke();
+        var added = selection.SelectedNode;
+        Check("a node from the Add menu is an undo step", scene.Children.Count == before + 1 && history.UndoDescription == "Add Node", history.UndoDescription);
+        history.Undo();
+        Check("undo takes it out", scene.Children.Count == before && added != null && !scene.Children.Contains(added));
+        history.Redo();
+        Check("redo puts the same one back, selected", added != null && scene.Children.Contains(added) && selection.SelectedNode == added);
+        SceneAddNodeMenu.Items(selection, () => scene, holder, Vector3.Zero, history: history).Single(item => item.Text == "Empty Node").Invoke();
+        var child = selection.SelectedNode;
+        Check("one added under a node lands there", child != null && child.Parent == holder && holder.Children.Contains(child));
+        history.Undo();
+        Check("and undo takes it from there", child != null && !holder.Children.Contains(child) && !scene.Children.Contains(child));
+
+        GameModes(fonts, scene, history, Check);
+    }
+
+    private static void GameModes(ManaFontManager fonts, ManaScene scene, EditorUndoHistory history, Action<string, bool, string> check)
+    {
+        var root = new UiRoot(fonts);
+        root.Content = new StackPanel().Children(InspectorWidgetFactory.CreateDefault().BuildAll(scene, new InspectorContext(UiTheme.Dark(), null, history: history)).ToArray());
+        void Click(string words)
+        {
+            root.UpdateLayout(new Vector2(500, 3000));
+            var at = Find<Button>(root.Content!).First(button => Find<TextBlock>(button).Any(text => text.Text == words)).Bounds.Center;
+            root.Input.InjectPointerMoved(at);
+            root.Input.InjectPointerPressed(at, PointerButton.Left, 1.0);
+            root.Input.InjectPointerReleased(at, PointerButton.Left);
+        }
+
+        Click("Add");
+        check("the Inspector adds a game mode", scene.GameModes.Count == 1, $"{scene.GameModes.Count}");
+        history.Undo();
+        check("which undo takes away", scene.GameModes.Count == 0, "");
+        history.Redo();
+        Click("Remove");
+        check("Remove takes it off the level", scene.GameModes.Count == 0, "");
+        history.Undo();
+        check("and undo puts it back", scene.GameModes.Count == 1, "");
+        scene.GameModes.Clear();
+    }
+
+    private static IEnumerable<T> Find<T>(UiElement element) where T : UiElement
+    {
+        if (element is T typed)
+        {
+            yield return typed;
+        }
+
+        foreach (var child in element.VisualChildren)
+        {
+            foreach (var nested in Find<T>(child))
+            {
+                yield return nested;
+            }
+        }
     }
 }

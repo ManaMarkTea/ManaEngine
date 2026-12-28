@@ -229,7 +229,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// </summary>
         /// <param name="relative">Per view, the matrix to draw with taking positions relative to the camera;
         /// <paramref name="viewProjections"/> then only culls.</param>
-        public void Draw(ManaWebGpuFrame frame, ReadOnlySpan<Matrix4x4> viewProjections, Func<int, nint> target, Func<ManaRenderMeshInstance, bool> include,
+        /// <param name="name">What the views are for, in a profile.</param>
+        public void Draw(string name, ManaWebGpuFrame frame, ReadOnlySpan<Matrix4x4> viewProjections, Func<int, nint> target, Func<ManaRenderMeshInstance, bool> include,
             Func<int, (Vector3 Min, Vector3 Max), bool>? skip = null, ReadOnlySpan<Matrix4x4> relative = default)
         {
             var gather = ManaCore.Diagnostics.ManaFrameProfiler.Measure("Depth: Gather");
@@ -242,7 +243,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 }
                 // 0 for a mesh drawn alone: a cutout needs its textures, which the instanced shader does not read.
                 var geometry = 0UL;
-                if ((int)sceneMesh.Instance.OpacityMode < 2)
+                if ((int)sceneMesh.Instance.OpacityMode < 2 || sceneMesh.Instance.Copies != null)
                 {
                     geometry = sceneMesh.Instance.MeshData.GeometryHash;
                     if (geometry == 0)
@@ -250,7 +251,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                         geometry = 1;
                     }
                 }
-                _meshes.Add((geometry, sceneMesh, sceneMesh.Instance.MeshData.WorldBounds(sceneMesh.Instance.WorldTransform)));
+                _meshes.Add((geometry, sceneMesh, sceneMesh.Instance.WorldBounds()));
             }
             _meshes.Sort(static (a, b) => a.Geometry.CompareTo(b.Geometry));
             gather.Dispose();
@@ -287,6 +288,34 @@ namespace ManaGraphics.Code.Graphics.Renderers
                         index++;
                         if (!InsideBox(bounds, planes) || skip?.Invoke(view, bounds) == true)
                         {
+                            continue;
+                        }
+                        if (mesh.Instance.Copies is { } copies)
+                        {
+                            // Copies always go out as instances: the mesh's own uniform says nothing of where they stand.
+                            foreach (var (cluster, _) in copies.Clusters)
+                            {
+                                if (!InsideBox(cluster.Bounds, planes) || skip?.Invoke(view, cluster.Bounds) == true)
+                                {
+                                    continue;
+                                }
+                                foreach (var place in cluster.Places)
+                                {
+                                    first ??= mesh;
+                                    var copy = place;
+                                    if (view < relative.Length)
+                                    {
+                                        copy.Translation = Relative(place.Translation, frame.Scene.Camera);
+                                    }
+                                    _batch[count++] = copy;
+                                    if (count == _batch.Length)
+                                    {
+                                        AddRun(view, first, count);
+                                        first = null;
+                                        count = 0;
+                                    }
+                                }
+                            }
                             continue;
                         }
                         first ??= mesh;
@@ -353,6 +382,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     StencilReadOnly = true
                 };
                 var passDescriptor = new RenderPassDescriptor { ColorAttachmentCount = 0, ColorAttachments = null, DepthStencilAttachment = &depthAttachment };
+                Gpu.PassTimer.Time(PassName(name, view, viewProjections.Length), &passDescriptor);
                 var pass = Api.CommandEncoderBeginRenderPass(frame.Encoder, &passDescriptor);
                 try
                 {
@@ -399,10 +429,29 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
         }
 
+        // Several views are told apart: a shadow's far cascades hold far more than its near one.
+        private static string PassName(string name, int view, int views)
+        {
+            if (views == 1 || !ManaCore.Diagnostics.ManaProfileCapture.Recording)
+            {
+                return name;
+            }
+            return $"{name} {view + 1}";
+        }
+
+        private static Vector3 Relative(Vector3 at, in ManaCameraData camera)
+        {
+            if (camera.PrecisePosition is { } precise)
+            {
+                return (new ManaPosition(at) - precise).ToVector3();
+            }
+            return at - camera.Position;
+        }
+
         // One mesh alone needs no array; several share one instanced draw.
         private void AddRun(int view, ManaWebGpuSceneMesh first, int count)
         {
-            if (count == 1)
+            if (count == 1 && first.Instance.Copies == null)
             {
                 _alone.Add((view, first));
                 return;

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using ManaEditor.Code.Assets;
 using ManaUI;
 
 // ManaEditor has a global `using Silk.NET.Input`, which also defines Button.
@@ -8,17 +9,33 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
 {
     /// <summary>
     /// Picking models for a <c>[ModelPath]</c> property (a Scatter's grass and trees): a slot naming the one chosen,
-    /// which opens a searchable list of every model in the asset packs and the loose Assets/Models. Stores what
-    /// a Mesh node stores: a "zip:" path into a pack, or a repo path.
+    /// which opens a searchable list of the project's prefabs, then every model in the asset packs and the loose
+    /// Assets/Models. Stores a prefab's content path, or what a Mesh node stores: a "zip:" path into a pack, or a repo path.
     /// </summary>
     public static class ModelPicker
     {
         private const int MaxShown = 80;
 
-        private readonly record struct Candidate(string Reference, string Name, string Folder);
+        public readonly record struct Candidate(string Reference, string Name, string Folder);
 
         // Read once: opening every pack is a few hundred milliseconds, and packs do not change while the editor runs.
         private static readonly Lazy<List<Candidate>> All = new(Candidates);
+
+        /// <summary>What a filter finds, prefabs first. They are read again each time, as one may have just been made.</summary>
+        public static List<Candidate> Find(string filter, List<Candidate> prefabs)
+        {
+            var words = filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return prefabs.Concat(All.Value)
+                .Where(c => words.All(word => c.Reference.Contains(word, StringComparison.OrdinalIgnoreCase))).ToList();
+        }
+
+        public static List<Candidate> Prefabs() =>
+            ManaContentLibrary.List().Where(entry => entry.Kind == ManaContentKinds.Prefab.Name)
+                .Select(entry =>
+                {
+                    var reference = entry.RelativePath.Replace('\\', '/');
+                    return new Candidate(reference, entry.Name, $"Prefab in {Path.GetDirectoryName(reference)?.Replace('\\', '/')}");
+                }).ToList();
 
         public static UiElement Slot(UiTheme theme, string label, Func<string> read, Action<string> write)
         {
@@ -93,6 +110,7 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
             }
 
             UiPopup? popup = null;
+            var prefabs = Prefabs();
             var list = new StackPanel().Vertical(2.0f);
             var count = new TextBlock().Foreground(theme.TextMuted).FontSize(theme.FontSizeSmall);
 
@@ -105,8 +123,7 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
                     popup?.Close();
                 }));
 
-                var words = filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                var matches = All.Value.Where(c => words.All(word => c.Reference.Contains(word, StringComparison.OrdinalIgnoreCase))).ToList();
+                var matches = Find(filter, prefabs);
                 foreach (var candidate in matches.Take(MaxShown))
                 {
                     var chosen = candidate;
@@ -122,10 +139,10 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
                 }
                 count.Text = matches.Count > MaxShown
                     ? $"{label}: {MaxShown} of {matches.Count} -- type to narrow"
-                    : $"{label}: {matches.Count} models";
+                    : $"{label}: {matches.Count} found";
             }
 
-            var filterBox = new TextBox().Hint("Filter: name or pack (e.g. survival tree)");
+            var filterBox = new TextBox().Hint("Filter: name, folder or pack (e.g. survival tree)");
             filterBox.TextChanged += (_, text) => Show(text);
             Show(string.Empty);
 

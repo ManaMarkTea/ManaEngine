@@ -7,5 +7,6 @@
   <ItemGroup>
     <!-- The dedicated host shares the exact wire implementation without carrying engine assets. -->
     <Compile Include="../Mana/Code/Networking/ManaNetProtocol.cs;../Mana/Code/Networking/ManaNetReader.cs;../Mana/Code/Networking/ManaNetWriter.cs;../Mana/Code/Networking/ManaNetRelay.cs;../Mana/Code/Networking/ManaRelaySocket.cs" LinkBase="Networking" />
+    <Compile Include="../Mana/Code/Recording/ManaRun.cs;../Mana/Code/Recording/ManaRunStore.cs;../Mana/Code/Recording/ManaRunService.cs;../Mana/Code/Recording/ManaRecording.cs;../Mana/Code/Recording/ManaRunSeason.cs;../Mana/Code/Recording/ManaRunCourse.cs;../Mana/Code/Recording/ManaRunAwards.cs" LinkBase="Recording" />
   </ItemGroup>
 </Project>

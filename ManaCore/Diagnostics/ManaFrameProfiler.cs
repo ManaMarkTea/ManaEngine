@@ -227,6 +227,19 @@ namespace ManaCore.Diagnostics
                     hitchReport = BuildHitchReportLocked(frameMs);
                 }
 
+                if (ManaProfileCapture.Recording)
+                {
+                    var scopes = new List<(string, double, int, long)>(Entries.Count);
+                    foreach (var (name, entry) in Entries)
+                    {
+                        if (entry.FrameCalls > 0)
+                        {
+                            scopes.Add((name, entry.FrameMs, entry.FrameCalls, entry.FrameBytes));
+                        }
+                    }
+                    ManaProfileCapture.AddFrame(frameMs, scopes, LastAllocatedMb, LastGcDelta.Gen0, LastGcPauseMs);
+                }
+
                 foreach (var entry in Entries.Values)
                 {
                     entry.CloseFrame(_cursor);

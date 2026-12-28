@@ -192,6 +192,8 @@ namespace ManaUI
             Tooltip = item.Tooltip;
         }
 
+        public override string Words => _item.ResolveText();
+
         private float LeftInset => _hasCheckColumn ? CheckColumnWidth : 10.0f;
 
         protected override Vector2 MeasureOverride(Vector2 availableSize)

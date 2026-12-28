@@ -316,6 +316,17 @@ public static class PersistenceChecks
 
             Check("and reopening comes up dark", third.Theme.Kind == UiThemeKind.Dark,
                 third.Theme.Kind.ToString());
+
+            var scripted = new UiRoot(fonts);
+            scripted.Content = EditorWorkspace.Attach(
+                scripted, new ManaUiShowcaseViewModel(), () => "frame", persist: true, layoutPath: scratch, saveLayout: false);
+            scripted.UpdateLayout(new Vector2(1600, 900));
+            FindFirst<MenuBar>(scripted)!.Menus.First(m => m.Text == "Appearance")
+                .Items.First(i => i.Text == "Theme").Items.First(i => i.Text == "Light").Invoked?.Invoke();
+            scripted.UpdateLayout(new Vector2(1600, 900));
+            Check("a script's changes never reach the saved layout",
+                scripted.Theme.Kind == UiThemeKind.Light && ManaUiWorkspaceLayout.Load(scratch)?.Theme == UiThemeKind.Dark,
+                $"{scripted.Theme.Kind}, saved {ManaUiWorkspaceLayout.Load(scratch)?.Theme}");
         }
         finally
         {

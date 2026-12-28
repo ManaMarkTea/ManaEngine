@@ -109,7 +109,7 @@ namespace Mana.Code.GameModes
                 items.Add(MenuItem.Separator());
             }
 
-            items.AddRange(SceneAddNodeMenu.Items(selection, () => scene, null, position, normal));
+            items.AddRange(SceneAddNodeMenu.Items(selection, () => scene, null, position, normal, viewModel.History));
             return items;
         }
 

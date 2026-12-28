@@ -777,7 +777,7 @@ namespace ManaEditor.Code.UI.ManaUi
             }
 
             private MenuItem BuildAddNodeMenu(ManaScene scene, ManaSceneNode? parent) =>
-                SceneAddNodeMenu.Submenu(_selection, scene, parent, parent?.WorldTransform.Translation ?? Vector3.Zero);
+                SceneAddNodeMenu.Submenu(_selection, scene, parent, parent?.WorldTransform.Translation ?? Vector3.Zero, _history);
 
             private ManaScene? FindOwningScene(ManaSceneNode node)
             {

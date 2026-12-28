@@ -40,6 +40,9 @@ namespace Mana
         /// <summary>The share of its pixels drawn, by an ordered dither (0 none, 1 all): to dissolve something in or out of view rather than pop it.</summary>
         public float Fade { get; set; } = 1.0f;
 
+        /// <summary>Whether it blocks the sun and the lamps. Off for what is there only to be seen, such as a racing ghost: shadows ignore <see cref="Fade"/>.</summary>
+        public bool CastsShadows { get; set; } = true;
+
         /// <summary>A textured terrain: the vertex colour is four layer weights, the maps a 2 x 2 atlas (ManaTerrainNode).</summary>
         public bool TerrainLayers { get; set; }
 

@@ -71,7 +71,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         /// <summary>Whether a mesh casts a sun shadow: the editor room and helpers do not, nor anything see-through.</summary>
         public static bool IsCaster(ManaRenderMeshInstance instance) =>
-            !instance.IsTransparent && !instance.AlwaysOnTop && instance.IncludeInEnvironmentCapture
+            instance.CastsShadows && !instance.IsTransparent && !instance.AlwaysOnTop && instance.IncludeInEnvironmentCapture
             && instance.ShaderName != "ManaGridShader";
 
         /// <summary>How far from the camera shadows reach this frame: <see cref="MaxShadowDistance"/>, or less in a small scene.</summary>
@@ -197,7 +197,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 {
                     continue;
                 }
-                var (worldMin, worldMax) = mesh.MeshData.WorldBounds(mesh.WorldTransform);
+                var (worldMin, worldMax) = mesh.WorldBounds();
                 var min = worldMin - camera.Position;
                 var max = worldMax - camera.Position;
                 var farthest = Vector3.Max(Vector3.Abs(min), Vector3.Abs(max));

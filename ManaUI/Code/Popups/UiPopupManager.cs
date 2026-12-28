@@ -186,6 +186,10 @@ namespace ManaUI
         /// <summary>Called by the router on every press, including one arriving mid-drag.</summary>
         internal void NotifyPointerPressed()
         {
+            // The press may arrive before the tick that notices the pointer is here; without this the tooltip would
+            // come up over the dialog the press opened.
+            _tooltipCandidate = NearestTooltip(_root.Input.HoveredElement);
+            _tooltipHoverTime = 0.0;
             SuppressTooltip();
         }
 

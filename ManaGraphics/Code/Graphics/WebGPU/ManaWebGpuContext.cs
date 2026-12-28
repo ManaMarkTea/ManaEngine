@@ -161,7 +161,8 @@ namespace ManaGraphics.Code.Graphics
             _gpu = new ManaWebGpuDevice(_api, native, _surfaceFormat, _depthFormat)
             {
                 SupportsBlockCompression = native.SupportsBlockCompression,
-                SupportsPointShadows = native.SupportsPointShadows
+                SupportsPointShadows = native.SupportsPointShadows,
+                PassTimer = new ManaWebGpuPassTimer(_api, native, _readbackRegistry)
             };
             ManaConsole.WriteDiagnostic($"WebGPU block-compressed textures: {native.SupportsBlockCompression}; point-light shadows: {native.SupportsPointShadows}.");
             _ui = new ManaWebGpuUiCompositor(_gpu);
@@ -965,7 +966,11 @@ namespace ManaGraphics.Code.Graphics
 
             CheckPendingEnvironmentMap();
 
-            if (!surface.TryAcquire(out var surfaceTexture, out var surfaceView))
+            // With the display's frames all in use this waits for one: time the frame spends doing nothing.
+            var acquire = Stopwatch.StartNew();
+            var acquired = surface.TryAcquire(out var surfaceTexture, out var surfaceView);
+            ManaFrameProfiler.Record(ManaCore.Diagnostics.ManaProfileCapture.AcquireScope, acquire.Elapsed.TotalMilliseconds);
+            if (!acquired)
             {
                 // A minimized window has no image, but the headset still wants its frames.
                 if (XrRunning)
@@ -1052,6 +1057,7 @@ namespace ManaGraphics.Code.Graphics
                     ColorAttachments = &surfaceAttachment
                 };
 
+                _gpu!.PassTimer.Time("Tone Map + UI", &toneMapDescriptor);
                 toneMapPass = _api.CommandEncoderBeginRenderPass(encoder, &toneMapDescriptor);
                 if (drewScene && !drewToSurface)
                 {
@@ -1080,6 +1086,7 @@ namespace ManaGraphics.Code.Graphics
                     _ui!.CaptureBackdrop(encoder, surfaceTexture, size);
 
                     surfaceAttachment.LoadOp = LoadOp.Load;
+                    _gpu.PassTimer.Time("Tone Map + UI", &toneMapDescriptor);
                     toneMapPass = _api.CommandEncoderBeginRenderPass(encoder, &toneMapDescriptor);
                 }
 
@@ -1110,12 +1117,16 @@ namespace ManaGraphics.Code.Graphics
 
                 _api.RenderPassEncoderEnd(toneMapPass);
                 copies = _frameCapture?.Encode(encoder, surfaceTexture, size, _environment?.Map);
+                _gpu.PassTimer.Resolve(encoder);
 
                 var submitStopwatch = Stopwatch.StartNew();
                 var commandBufferDescriptor = new CommandBufferDescriptor();
                 commandBuffer = _api.CommandEncoderFinish(encoder, &commandBufferDescriptor);
                 _api.QueueSubmit(_native.Queue, 1, &commandBuffer);
+                _gpu.PassTimer.Submitted();
+                var present = Stopwatch.StartNew();
                 surface.Present();
+                ManaFrameProfiler.Record(ManaCore.Diagnostics.ManaProfileCapture.PresentScope, present.Elapsed.TotalMilliseconds);
 
                 // Submitted: each staging buffer now belongs to its readback.
                 if (copies is { } submitted)
@@ -1141,6 +1152,7 @@ namespace ManaGraphics.Code.Graphics
                 {
                     _frameCapture!.Abandon(unsubmitted);
                 }
+                _gpu!.PassTimer.Abandon();
                 if (commandBuffer != null)
                 {
                     _api.CommandBufferRelease(commandBuffer);
@@ -1205,6 +1217,7 @@ namespace ManaGraphics.Code.Graphics
             _meshTextures?.Dispose();
 
             _windowSurface?.Dispose();
+            _gpu?.PassTimer.Dispose();
 
             _native?.Dispose();
             _native = null;

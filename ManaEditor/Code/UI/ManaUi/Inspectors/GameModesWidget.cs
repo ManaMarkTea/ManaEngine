@@ -41,8 +41,24 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
                     var header = new DockPanel().FillLast();
                     header.Children.Add(new Button().Label("Remove").OnClick(() =>
                     {
-                        scene.GameModes.Remove(mode);
-                        version = new Version();
+                        var index = scene.GameModes.IndexOf(mode);
+                        if (index < 0)
+                        {
+                            return;
+                        }
+
+                        void Remove()
+                        {
+                            scene.GameModes.Remove(mode);
+                            version = new Version();
+                        }
+
+                        Remove();
+                        context.History?.Record($"Remove {ManaLevelGameModes.DisplayName(mode)}", () =>
+                        {
+                            scene.GameModes.Insert(Math.Min(index, scene.GameModes.Count), mode);
+                            version = new Version();
+                        }, Remove);
                     }).DockTo(Dock.Right));
                     header.Children.Add(new TextBlock().Text(ManaLevelGameModes.DisplayName(mode)).FontSize(theme.FontSizeHeading).CenterV());
                     rows.Children.Add(header);
@@ -68,8 +84,18 @@ namespace ManaEditor.Code.UI.ManaUi.Inspectors
                     {
                         if (choice >= 0 && choice < addable.Count && ManaLevelGameModes.Create(addable[choice].Type) is { } created)
                         {
-                            scene.GameModes.Add(created);
-                            version = new Version();
+                            void AddMode()
+                            {
+                                scene.GameModes.Add(created);
+                                version = new Version();
+                            }
+
+                            AddMode();
+                            context.History?.Record($"Add {ManaLevelGameModes.DisplayName(created)}", () =>
+                            {
+                                scene.GameModes.Remove(created);
+                                version = new Version();
+                            }, AddMode);
                         }
                     }).DockTo(Dock.Right).Margin(theme.Spacing, 0.0f, 0.0f, 0.0f));
                     add.Children.Add(picker);

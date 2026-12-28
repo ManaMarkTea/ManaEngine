@@ -135,6 +135,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             Api.RenderPassEncoderSetVertexBuffer(renderPass, 0, _vertexBuffer, 0, ulong.MaxValue);
             Api.RenderPassEncoderSetIndexBuffer(renderPass, _indexBuffer, IndexFormat.Uint32, 0, ulong.MaxValue);
+            ManaCore.Diagnostics.ManaProfileCapture.Draw(IndexCount / 3, 1);
             Api.RenderPassEncoderDrawIndexed(renderPass, IndexCount, 1, 0, 0, 0);
         }
 
@@ -148,6 +149,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             Api.RenderPassEncoderSetVertexBuffer(renderPass, 0, _vertexBuffer, 0, ulong.MaxValue);
             Api.RenderPassEncoderSetIndexBuffer(renderPass, _indexBuffer, IndexFormat.Uint32, 0, ulong.MaxValue);
+            ManaCore.Diagnostics.ManaProfileCapture.Draw(IndexCount / 3, instances);
             Api.RenderPassEncoderDrawIndexed(renderPass, IndexCount, instances, 0, 0, 0);
         }
 
@@ -161,6 +163,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             Api.RenderPassEncoderSetVertexBuffer(renderPass, 0, _vertexBuffer, 0, ulong.MaxValue);
             Api.RenderPassEncoderSetIndexBuffer(renderPass, indexBuffer, IndexFormat.Uint32, 0, ulong.MaxValue);
+            ManaCore.Diagnostics.ManaProfileCapture.Draw(indexCount / 3, 1);
             Api.RenderPassEncoderDrawIndexed(renderPass, indexCount, 1, 0, 0, 0);
         }
 

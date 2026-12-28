@@ -1,4 +1,5 @@
 using Mana.Code.Networking;
+using Mana.Code.Recording;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(server =>
@@ -58,6 +59,92 @@ app.MapGet("/relay/{code}", async (HttpContext context, string code) =>
         }
     }
 });
+// Finished runs, kept in the folder given: listed, fetched and added under /runs/<board>. With --courses <folder> only runs
+// that hold up against that folder's courses are taken. A finished week's first three are awarded in awards.json.
+if (builder.Configuration["runs"] is { Length: > 0 } folder)
+{
+    var store = new ManaRunStore(folder);
+    var awards = new ManaRunAwards(store, Path.Combine(folder, "awards.json"));
+    IReadOnlyDictionary<string, ManaRunCourse>? courses = null;
+    if (builder.Configuration["courses"] is { Length: > 0 } courseFolder)
+    {
+        courses = ManaRunCourse.ReadFolder(courseFolder);
+        app.Logger.LogInformation("Checking runs on {Count} courses", courses.Count);
+    }
+    else
+    {
+        app.Logger.LogWarning("No --courses folder: every time sent is believed");
+    }
+    var runs = new ManaRunService(store, courses, awards, problem => app.Logger.LogInformation("{Problem}", problem));
+    void Settle()
+    {
+        try
+        {
+            awards.Close(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            app.Logger.LogError(error, "Cannot settle the finished weeks");
+        }
+    }
+    Settle();
+    var hourly = new Timer(_ => Settle(), null, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+    app.Lifetime.ApplicationStopped.Register(hourly.Dispose);
+    // A run takes minutes to drive, so both limits are far above honest use. By address first, so one sender cannot use up everyone's.
+    var uploads = System.Threading.RateLimiting.PartitionedRateLimiter.CreateChained(
+        System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(Sender(context), _ => new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) })),
+        System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(_ =>
+            System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("", _ => new() { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) })));
+    // Behind a proxy on this machine (Caddy) every call comes from here, and the proxy says who it is from. Nobody else is believed.
+    static string Sender(HttpContext context)
+    {
+        var address = context.Connection.RemoteIpAddress;
+        if (address != null && System.Net.IPAddress.IsLoopback(address)
+            && context.Request.Headers["X-Forwarded-For"].LastOrDefault()?.Split(',')[^1].Trim() is { Length: > 0 and < 64 } from)
+        {
+            return from;
+        }
+        return address?.ToString() ?? "";
+    }
+    async Task Answer(HttpContext context, (System.Net.HttpStatusCode Status, byte[] Body) answer)
+    {
+        // A game page served from elsewhere may read these too.
+        context.Response.Headers.AccessControlAllowOrigin = "*";
+        context.Response.StatusCode = (int)answer.Status;
+        context.Response.ContentType = "application/octet-stream";
+        context.Response.ContentLength = answer.Body.Length;
+        await context.Response.Body.WriteAsync(answer.Body, context.RequestAborted);
+    }
+    // A browser asks first before it posts a run from a page served elsewhere.
+    app.MapMethods("/runs/{board}", ["OPTIONS"], (HttpContext context) =>
+    {
+        context.Response.Headers.AccessControlAllowOrigin = "*";
+        context.Response.Headers.AccessControlAllowMethods = "GET, POST";
+        context.Response.Headers.AccessControlAllowHeaders = "Content-Type";
+        context.Response.StatusCode = 204;
+    });
+    app.MapGet("/runs/{board}", (HttpContext context, string board) => Answer(context, runs.List(board)));
+    app.MapGet("/runs/{game}/awards", (HttpContext context, string game) => Answer(context, runs.Awards(game)));
+    app.MapGet("/runs/{board}/{id}", (HttpContext context, string board, string id) => Answer(context, runs.Get(board, id)));
+    app.MapPost("/runs/{board}", async (HttpContext context, string board) =>
+    {
+        using var permit = uploads.AttemptAcquire(context);
+        if (!permit.IsAcquired)
+        {
+            await Answer(context, (System.Net.HttpStatusCode.TooManyRequests, []));
+            return;
+        }
+        if (context.Request.ContentLength is not (> 0 and <= ManaRunService.MaxBodyBytes))
+        {
+            await Answer(context, (System.Net.HttpStatusCode.RequestEntityTooLarge, []));
+            return;
+        }
+        var body = new byte[(int)context.Request.ContentLength];
+        await context.Request.Body.ReadExactlyAsync(body, context.RequestAborted);
+        await Answer(context, runs.Add(board, body));
+    });
+}
 app.Run();
 
 sealed class Room

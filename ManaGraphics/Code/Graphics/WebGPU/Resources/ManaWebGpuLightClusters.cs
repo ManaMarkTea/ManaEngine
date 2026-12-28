@@ -97,6 +97,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             _pending = false;
 
             var descriptor = new ComputePassDescriptor();
+            Gpu.PassTimer.Time("Light Clusters", &descriptor);
             var pass = Api.CommandEncoderBeginComputePass(encoder, &descriptor);
             try
             {

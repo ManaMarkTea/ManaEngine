@@ -28,7 +28,7 @@ namespace ManaEditor.Code.Terrain
         /// <summary>Where the brush is over the terrain, in world space, for the ring; null when off it.</summary>
         public static Vector3? Hover { get; set; }
 
-        public static readonly string[] LayerNames = ["Grass", "Dirt", "Rock", "Sand"];
+        public static readonly string[] LayerNames = Enum.GetNames<ManaTerrainLayer>();
 
         public static bool IsSculpting(ManaTerrainNode terrain) => ReferenceEquals(Target, terrain);
 

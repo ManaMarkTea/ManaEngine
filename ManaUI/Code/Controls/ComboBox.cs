@@ -104,6 +104,8 @@ namespace ManaUI
 
         // ----- rendering ------------------------------------------------------------------------------
 
+        public override string Words => SelectedItem is { } item ? DisplayMember(item) : Placeholder;
+
         protected override void OnRender(ManaUiDrawList drawList)
         {
             var root = Root;

@@ -81,6 +81,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     ClearValue = new Color(0, 0, 0, 1)
                 };
                 var passDescriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &attachment };
+                Gpu.PassTimer.Time("Target Preview", &passDescriptor);
                 var pass = Api.CommandEncoderBeginRenderPass(encoder, &passDescriptor);
                 try
                 {

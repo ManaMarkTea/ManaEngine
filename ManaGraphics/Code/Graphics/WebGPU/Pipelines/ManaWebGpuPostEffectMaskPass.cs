@@ -97,6 +97,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             };
 
             var pipeline = GetOrCreatePipeline();
+            Gpu.PassTimer.Time("Effect Masks", &descriptor);
             var renderPass = Api.CommandEncoderBeginRenderPass(frame.Encoder, &descriptor);
             try
             {
@@ -104,7 +105,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 Api.RenderPassEncoderSetBindGroup(renderPass, 0, _bindings.FrameGroup, 0, null);
                 foreach (var sceneMesh in frame.Meshes)
                 {
-                    if (!ManaPostEffects.Has(sceneMesh.Instance.PostEffects, slot) || sceneMesh.Instance.AlwaysOnTop)
+                    if (!ManaPostEffects.Has(sceneMesh.Instance.PostEffects, slot) || sceneMesh.Instance.AlwaysOnTop || sceneMesh.Instance.Copies != null)
                     {
                         continue;
                     }

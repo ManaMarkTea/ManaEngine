@@ -16,6 +16,10 @@ public static class ContentAssetChecks
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
         var prefabs = ManaContentLibrary.List().Where(entry => entry.Kind == "Prefab").ToList();
+        var picked = ManaEditor.Code.UI.ManaUi.Inspectors.ModelPicker.Find("lamp.manaprefab", ManaEditor.Code.UI.ManaUi.Inspectors.ModelPicker.Prefabs());
+        check("the model picker offers the project's prefabs by the path a level stores", picked.Any(found => found.Reference == "Prefabs/Lamp.manaprefab"),
+            string.Join(", ", picked.Select(found => found.Reference)));
+
         var broken = new List<string>();
         foreach (var entry in prefabs)
         {

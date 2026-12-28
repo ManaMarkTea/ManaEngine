@@ -81,6 +81,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 StencilReadOnly = true
             };
             var descriptor = new RenderPassDescriptor { ColorAttachmentCount = 0, ColorAttachments = null, DepthStencilAttachment = &depthAttachment };
+            Gpu.PassTimer.Time("MSAA Depth", &descriptor);
             var pass = Api.CommandEncoderBeginRenderPass(encoder, &descriptor);
             try
             {

@@ -43,6 +43,17 @@ namespace ManaCore.Graphics
         /// <summary>Sample the maps without blending texels -- pixel art stays crisp instead of blurring.</summary>
         public bool NearestFiltering { get; init; }
 
+        /// <summary>The same mesh with other vertex colours.</summary>
+        public ManaMeshCpuData WithColors(Vector4[] colors) => new()
+        {
+            Indexes = Indexes, Positions = Positions, Normals = Normals, Colors = colors, ViewId = ViewId,
+            TextureCoordinates0 = TextureCoordinates0, TextureCoordinates1 = TextureCoordinates1,
+            AlbedoTexturePath = AlbedoTexturePath, AlbedoTextureBytes = AlbedoTextureBytes, AlbedoDynamicTexture = AlbedoDynamicTexture,
+            AlbedoFactor = AlbedoFactor, NormalTexturePath = NormalTexturePath, EmissionTexturePath = EmissionTexturePath,
+            MetallicTexturePath = MetallicTexturePath, RoughnessTexturePath = RoughnessTexturePath,
+            OcclusionTexturePath = OcclusionTexturePath, OpacityTexturePath = OpacityTexturePath, NearestFiltering = NearestFiltering
+        };
+
         private ulong? _geometryHash;
         private static long _nextUniqueHash;
 

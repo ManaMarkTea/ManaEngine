@@ -301,6 +301,7 @@ namespace ManaGraphics.Code.Graphics.Resources
         private void Dispatch(CommandEncoder* encoder, Step step, uint offset, int x, int y, int z)
         {
             var descriptor = new ComputePassDescriptor();
+            Gpu.PassTimer.Time("Light Probes", &descriptor);
             var pass = Api.CommandEncoderBeginComputePass(encoder, &descriptor);
             try
             {
