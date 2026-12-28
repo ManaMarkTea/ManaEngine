@@ -59,6 +59,11 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             var sky = scene.Sky with { TowardSun = ManaWebGpuSkyPass.TowardSun(scene) };
             var eye = ManaSky.PlanetEye(scene.Camera, sky.Planet);
             map.FramesSinceSkyDrawn++;
+            if (map.SkyFilterPart >= 0)
+            {
+                map.SkyFilterPart = _environment.PrefilterPart(frame.Encoder, map, map.SkyFilterPart) ? map.SkyFilterPart + 1 : -1;
+                return;
+            }
             var changedObserver = sky.Mode != ManaSkyMode.Space &&
                 (Vector4.DistanceSquared(map.DrawnSkyEye, eye) > 0.0001f
                     || MathF.Abs(map.DrawnSkyEye.Length() - eye.Length()) > 0.00035f);
@@ -88,12 +93,25 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                     (TextureView*)prefilteredMap.TextureView, face);
             }
 
-            _environment.Prefilter(frame.Encoder, map);
+            if (map.DrawnSky is { } before && Drifted(before, sky))
+            {
+                // A part a frame from the next one on: filtered all at once, a moving day stuttered each time.
+                map.SkyFilterPart = 0;
+            }
+            else
+            {
+                _environment.Prefilter(frame.Encoder, map);
+            }
             map.DrawnSky = sky;
             map.DrawnSkyEye = eye;
             map.HasPhoto = false;
             map.FramesSinceSkyDrawn = 0;
         }
+
+        // Whether a sky is so like the one before it that a few frames lit by some of each show nothing.
+        private static bool Drifted(ManaSky.State drawn, ManaSky.State sky) =>
+            drawn.Mode == sky.Mode && MathF.Abs(drawn.Daylight - sky.Daylight) < 0.1f && MathF.Abs(drawn.Space - sky.Space) < 0.1f
+            && Vector3.Dot(drawn.TowardSun, sky.TowardSun) > 0.995f;
 
         private static bool SkyMoved(ManaSky.State drawn, ManaSky.State sky)
         {

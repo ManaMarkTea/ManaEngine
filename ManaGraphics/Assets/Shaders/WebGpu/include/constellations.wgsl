@@ -12,4 +12,8 @@ struct ConstellationTable {
     segments : array<vec4<u32>, 101>,
     // Where each figure sits in the sky, so its lines can come up as the view turns toward it.
     centres : array<vec4<f32>, 20>,
+    // The stars, then the segments, near enough to each patch of sky to show in it, a bit each (ManaConstellationCells).
+    near : array<vec4<u32>, 1728>,
 };
+// Patches of sky along each edge of a cube's face.
+const SKY_CELLS : u32 = 12u;

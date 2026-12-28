@@ -158,6 +158,7 @@ namespace Mana.Code.Components
         private ManaParticleMesh? _mesh;
         private MeshRendererComponent? _renderer;
         private int _builtCapacity;
+        private bool _publishedEmpty;
         private bool _started;
         private float _emitCarry;
 
@@ -340,6 +341,7 @@ namespace Mana.Code.Components
         private void Rebuild(int capacity)
         {
             _builtCapacity = capacity;
+            _publishedEmpty = false;
             _mesh = new ManaParticleMesh(Owner.Context, capacity, VerticesPerParticle, RimPoints);
             var material = _mesh.Materials[0];
             material.Unlit = true;
@@ -357,10 +359,12 @@ namespace Mana.Code.Components
         /// <summary>Writes every particle's quad into the mesh, farthest from the camera first so blending layers right.</summary>
         private void Publish()
         {
-            if (_mesh == null)
+            // An emitter at rest has nothing new to send: its mesh is uploaded whole each time it is published.
+            if (_mesh == null || AliveCount == 0 && _publishedEmpty)
             {
                 return;
             }
+            _publishedEmpty = AliveCount == 0;
 
             Matrix4x4.Invert(Owner.WorldTransform, out var toLocal);
             var camera = Owner.Context.World.CameraNode;

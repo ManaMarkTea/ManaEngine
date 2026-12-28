@@ -87,6 +87,13 @@ namespace ManaGraphics.Code.Graphics.Resources
             compute.DispatchIrradiance(commandEncoder, map.PrefilteredReflectionMapResource, map.IrradianceMapResource);
         }
 
+        /// <summary>One part of <see cref="Prefilter"/>, counted from 0. False when that was the last.</summary>
+        public bool PrefilterPart(CommandEncoder* commandEncoder, ManaWebGpuEnvironmentReflectionMap map, int part)
+        {
+            GetOrCreatePrefilter().DispatchPart(commandEncoder, map.EnvironmentMapResource, map.PrefilteredReflectionMapResource, map.IrradianceMapResource, part);
+            return part + 1 < ManaWebGpuEnvironmentPrefilterCompute.Parts;
+        }
+
         private void PrefilterNow(ManaWebGpuEnvironmentReflectionMap map)
         {
             GetOrCreatePrefilter().DispatchNow(map.EnvironmentMapResource, map.PrefilteredReflectionMapResource, map.IrradianceMapResource);

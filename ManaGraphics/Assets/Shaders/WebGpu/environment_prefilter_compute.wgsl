@@ -4,6 +4,8 @@ struct PrefilterParams {
     sample_count : u32,
     // 1: diffuse irradiance (cosine-weighted hemisphere) instead of a GGX reflection lobe.
     mode : u32,
+    // The face the first layer of the dispatch writes.
+    first_face : u32,
 };
 
 @group(0) @binding(0) var source_sampler : sampler;
@@ -135,7 +137,8 @@ fn irradiance(direction : vec3<f32>) -> vec3<f32> {
 }
 
 @compute @workgroup_size(8, 8, 1)
-fn cs_main(@builtin(global_invocation_id) id : vec3<u32>) {
+fn cs_main(@builtin(global_invocation_id) invocation : vec3<u32>) {
+    let id = invocation + vec3<u32>(0u, 0u, params.first_face);
     let destination_size = textureDimensions(destination_cube);
     if (id.x >= destination_size.x || id.y >= destination_size.y || id.z >= 6u) {
         return;

@@ -6,7 +6,10 @@ namespace ManaGraphics.Code.Graphics
     /// <summary>The sky's star catalogue, laid out as skybox.wgsl's ConstellationTable (include/constellations.wgsl).</summary>
     internal static class ManaConstellationTable
     {
-        private static readonly float[] Stars =
+        /// <summary>Patches of sky along each edge of a cube's face.</summary>
+        public const int Cells = 12;
+
+        internal static readonly float[] Stars =
         {
             0.02077f, 0.99145f, 0.12880f, 0.50000f, 0.19521f, 0.97033f, -0.14263f, 0.13000f,
             0.15076f, 0.98236f, 0.11060f, 1.64000f, 0.12187f, 0.99253f, -0.00524f, 2.20000f,
@@ -94,7 +97,7 @@ namespace ManaGraphics.Code.Graphics
             0.20000f, 0.90000f, 0.20000f, 0.00000f, 0.80000f, 0.80000f, 0.20000f, 0.30000f
         };
 
-        private static readonly uint[] Segments =
+        internal static readonly uint[] Segments =
         {
             7, 0, 0, 0, 0, 5, 0, 0, 5, 6, 0, 0, 7, 2, 0, 0, 2, 3, 0, 0, 3, 1, 0, 0, 3, 4, 0, 0, 4, 5, 0, 0, 8, 9, 1, 0, 9, 10, 1, 0, 10, 11, 1, 0, 11, 8, 1, 0, 11, 12, 1, 0, 12, 13, 1, 0, 13, 14, 1, 0, 15, 18, 2, 0, 18, 19, 2, 0, 19, 20, 2, 0, 20, 16, 2, 0, 16, 17, 2, 0, 17, 21, 2, 0, 21, 20, 2, 0, 23, 22, 3, 0, 22, 24, 3, 0, 24, 25, 3, 0, 25, 26, 3, 0, 27, 28, 4, 0, 28, 31, 4, 0, 30, 28, 4, 0, 28, 29, 4, 0, 32, 36, 5, 0, 36, 35, 5, 0, 35, 34, 5, 0, 34, 33, 5, 0, 33, 36, 5, 0, 38, 37, 6, 0, 37, 39, 6, 0, 42, 41, 7, 0, 41, 43, 7, 0, 41, 44, 7, 0, 44, 40, 7, 0, 40, 45, 7, 0, 45, 46, 7, 0, 46, 47, 7, 0, 47, 48, 7, 0, 48, 49, 7, 0, 49, 50, 7, 0, 50, 51, 7, 0, 51, 52, 7, 0, 52, 53, 7, 0, 54, 56, 8, 0, 56, 58, 8, 0, 58, 59, 8, 0, 59, 60, 8, 0, 56, 57, 8, 0, 57, 55, 8, 0, 55, 61, 8, 0, 61, 54, 8, 0, 57, 61, 8, 0, 66, 68, 9, 0, 68, 62, 9, 0, 62, 64, 9, 0, 65, 68, 9, 0, 65, 63, 9, 0, 69, 73, 10, 0, 73, 72, 10, 0, 72, 75, 10, 0, 70, 74, 10, 0, 74, 71, 10, 0, 77, 76, 11, 0, 76, 79, 11, 0, 79, 78, 11, 0, 78, 81, 11, 0, 79, 80, 11, 0, 82, 83, 12, 0, 84, 86, 13, 0, 85, 87, 13, 0, 88, 89, 14, 0, 90, 91, 15, 0, 91, 92, 15, 0, 92, 93, 15, 0, 90, 94, 15, 0, 95, 96, 16, 0, 96, 98, 16, 0, 98, 97, 16, 0, 97, 95, 16, 0, 98, 99, 16, 0, 99, 100, 16, 0, 101, 104, 17, 0, 104, 105, 17, 0, 105, 106, 17, 0, 106, 102, 17, 0, 102, 107, 17, 0, 107, 103, 17, 0, 103, 101, 17, 0, 103, 106, 17, 0, 108, 109, 18, 0, 109, 63, 18, 0, 63, 110, 18, 0, 110, 108, 18, 0, 111, 112, 19, 0
         };
@@ -121,6 +124,7 @@ namespace ManaGraphics.Code.Graphics
             bytes.AddRange(MemoryMarshal.AsBytes(Warmth.AsSpan()).ToArray());
             bytes.AddRange(MemoryMarshal.AsBytes(Segments.AsSpan()).ToArray());
             bytes.AddRange(MemoryMarshal.AsBytes(Centres.AsSpan()).ToArray());
+            bytes.AddRange(MemoryMarshal.AsBytes(ManaConstellationCells.Build().AsSpan()).ToArray());
             return bytes.ToArray();
         }
     }

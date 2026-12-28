@@ -83,6 +83,46 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
         }
 
+        /// <summary>How many parts <see cref="DispatchPart"/> cuts a convolution into.</summary>
+        public const int Parts = 9;
+
+        /// <summary>
+        /// One part of <see cref="Dispatch"/> and <see cref="DispatchIrradiance"/>, for a caller that spreads them over frames. The
+        /// first blurred level is most of the work, so it goes a face at a time.
+        /// </summary>
+        public void DispatchPart(CommandEncoder* commandEncoder, ManaWebGpuTextureResource sourceMap, ManaWebGpuTextureResource destinationMap,
+            ManaWebGpuTextureResource irradianceMap, int part)
+        {
+            if (part is >= 1 and <= 6)
+            {
+                Level(1, (uint)(part - 1), 1);
+                return;
+            }
+            if (part == 0)
+            {
+                Level(0, 0, 6);
+                return;
+            }
+            if (part == 7)
+            {
+                Level(2, 0, 6);
+                return;
+            }
+            for (var mip = 3; mip < destinationMap.StorageViews.Count; mip++)
+            {
+                Level(mip, 0, 6);
+            }
+            DispatchIrradiance(commandEncoder, destinationMap, irradianceMap);
+
+            void Level(int mip, uint face, uint faces)
+            {
+                if (commandEncoder != null && sourceMap.TextureView != null && mip < destinationMap.StorageViews.Count && destinationMap.StorageViews[mip] != 0)
+                {
+                    DispatchMip(commandEncoder, sourceMap, destinationMap, (TextureView*)destinationMap.StorageViews[mip], mip, face, faces);
+                }
+            }
+        }
+
         /// <summary>Convolves the prefiltered cube into irradiance; reading the sharp cube instead put clouds on every curve.</summary>
         public void DispatchIrradiance(
             CommandEncoder* commandEncoder,
@@ -108,15 +148,15 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
         private void Run(
             CommandEncoder* commandEncoder, TextureView* sourceView, TextureView* destinationView,
-            uint sourceResolution, float roughness, uint sampleCount, uint mode, uint size)
+            uint sourceResolution, float roughness, uint sampleCount, uint mode, uint size, uint face = 0, uint faces = 6)
         {
             WebGpuBuffer* parameterBuffer = null;
             BindGroup* bindGroup = null;
             try
             {
-                parameterBuffer = CreateParameterBuffer(sourceResolution, roughness, sampleCount, mode);
+                parameterBuffer = CreateParameterBuffer(sourceResolution, roughness, sampleCount, mode, face);
                 bindGroup = CreateBindGroup(sourceView, destinationView, parameterBuffer);
-                Run(commandEncoder, bindGroup, size);
+                Run(commandEncoder, bindGroup, size, faces);
             }
             finally
             {
@@ -131,13 +171,13 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
         }
 
-        private void Run(CommandEncoder* commandEncoder, BindGroup* bindGroup, uint size)
+        private void Run(CommandEncoder* commandEncoder, BindGroup* bindGroup, uint size, uint faces)
         {
             var computePassDescriptor = new ComputePassDescriptor();
             var computePass = Api.CommandEncoderBeginComputePass(commandEncoder, &computePassDescriptor);
             Api.ComputePassEncoderSetPipeline(computePass, _pipeline);
             Api.ComputePassEncoderSetBindGroup(computePass, 0, bindGroup, 0, null);
-            var dispatchSize = new ManaComputeDispatchSize((size + 7u) / 8u, (size + 7u) / 8u, 6u);
+            var dispatchSize = new ManaComputeDispatchSize((size + 7u) / 8u, (size + 7u) / 8u, faces);
             Api.ComputePassEncoderDispatchWorkgroups(computePass, dispatchSize.X, dispatchSize.Y, dispatchSize.Z);
             Api.ComputePassEncoderEnd(computePass);
             Api.ComputePassEncoderRelease(computePass);
@@ -176,24 +216,27 @@ namespace ManaGraphics.Code.Graphics.Renderers
             ManaWebGpuTextureResource sourceMap,
             ManaWebGpuTextureResource destinationMap,
             TextureView* destinationView,
-            int mip)
+            int mip,
+            uint face = 0,
+            uint faces = 6)
         {
             var mipSize = Math.Max(1u, destinationMap.Width >> mip);
             var roughness = destinationMap.StorageViews.Count <= 1
                 ? 0.0f
                 : mip / (float)(destinationMap.StorageViews.Count - 1);
             var sampleCount = GetPrefilterSampleCount(mip, roughness);
-            Run(commandEncoder, sourceMap.TextureView, destinationView, sourceMap.Width, roughness, sampleCount, PrefilterMode, mipSize);
+            Run(commandEncoder, sourceMap.TextureView, destinationView, sourceMap.Width, roughness, sampleCount, PrefilterMode, mipSize, face, faces);
         }
 
-        private WebGpuBuffer* CreateParameterBuffer(uint sourceResolution, float roughness, uint sampleCount, uint mode)
+        private WebGpuBuffer* CreateParameterBuffer(uint sourceResolution, float roughness, uint sampleCount, uint mode, uint face)
         {
             var parameters = new ManaWebGpuEnvironmentPrefilterUniform
             {
                 Roughness = roughness,
                 SourceResolution = Math.Max(1.0f, sourceResolution),
                 SampleCount = sampleCount,
-                Mode = mode
+                Mode = mode,
+                FirstFace = face
             };
 
             var bufferDescriptor = new BufferDescriptor
@@ -444,6 +487,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
             public float SourceResolution;
             public uint SampleCount;
             public uint Mode;
+            public uint FirstFace;
+            // A uniform block is a multiple of 16 bytes.
+            private readonly uint _padding0;
+            private readonly uint _padding1;
+            private readonly uint _padding2;
         }
     }
 }

@@ -38,6 +38,9 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         /// <summary>Frames since the sky was drawn, so a moving day is redrawn now and then, not every frame.</summary>
         public int FramesSinceSkyDrawn { get; set; }
+
+        /// <summary>The next part of the drawn sky's filtering still to do, or -1 when it is all done.</summary>
+        public int SkyFilterPart { get; set; } = -1;
         public IManaGpuTexture? EnvironmentMap => EnvironmentMapResource;
         public IManaGpuTexture? IrradianceMap => IrradianceMapResource;
         public IManaGpuTexture? PrefilteredReflectionMap => PrefilteredReflectionMapResource;
@@ -142,6 +145,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             Upload(Api, Queue, EnvironmentMapResource.Texture, photo);
             HasPhoto = true;
             DrawnSky = null;
+            SkyFilterPart = -1;
         }
 
         private static void Upload(WebGPU api, Queue* queue, Texture* texture, PreparedTexture data)

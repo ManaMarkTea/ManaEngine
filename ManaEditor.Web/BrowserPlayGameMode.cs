@@ -51,7 +51,7 @@ namespace ManaEditor.Web
             }
         }
 
-        public bool PrefersLandscape => _gameModes.UiDesignSize != null;
+        public bool PrefersLandscape => _gameModes.UiDesignSize is { } design && design.X > design.Y;
 
         public void SetTouchAim(Vector2 aim)
         {
