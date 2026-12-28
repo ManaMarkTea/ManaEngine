@@ -55,6 +55,11 @@ const ShadowedAmbient : f32 = 0.45;
 const StandOutEdge : f32 = 0.34;
 const StandOutTop : f32 = 0.09;
 const StandOutAll : f32 = 0.016;
+// Something being built (MeshRendererComponent.BuiltTo): how thick the white-hot edge is, metres; how fast the layers under it
+// cool, per metre; and the layers' lines, radians per metre.
+const BuiltEdge : f32 = 0.03;
+const BuiltCooling : f32 = 9.0;
+const BuiltLayers : f32 = 160.0;
 
 // A swaying mesh's bend at a vertex (ManaRenderMeshInstance.Sway): leaning downwind with the breeze and its gusts, rocking
 // round that lean and a little across it, each tree on its own phase from where it stands. weight is 0 at the foot, 1 at the top.
@@ -531,6 +536,21 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
 #else
     if (opacity_mode == 2u && alpha < object.material_factors.w) {
         discard;
+    }
+    // Built up to a height (MeshRendererComponent.BuiltTo): nothing above it, the newest layers still hot, and the hollow
+    // inside, seen over the cut, lit by them.
+    if (object.fade_from.y < -0.5) {
+        let below = object.fade_from.x - input.world_position.y;
+        if (below < 0.0) {
+            discard;
+        }
+        let inside = dot(interpolated_n, frame.camera_position.xyz - input.world_position) < 0.0;
+        let layer = 0.75 + 0.25 * cos(input.world_position.y * BuiltLayers);
+        let heat = exp(-below * BuiltCooling);
+        if (inside) {
+            color = object.outline_color.rgb * (0.08 + 0.6 * heat) * layer;
+        }
+        color = mix(color, color * layer, heat) + object.outline_color.rgb * (heat * 0.5 + 4.0 * (1.0 - smoothstep(0.0, BuiltEdge, below)));
     }
     // A fade (MeshRendererComponent.Fade): a 4x4 Bayer pattern drops that share of the pixels, so it dissolves in.
     // One that only clears the view keeps the foot, breaking up over the last few tens of centimetres below its height.

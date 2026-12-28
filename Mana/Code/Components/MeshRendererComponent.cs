@@ -40,6 +40,11 @@ namespace Mana
         /// <summary>Lifts its edges and upper faces so it shows against its surroundings, dark paint in deep shade too: 0 none, 1 plain to see.</summary>
         public float StandOut { get; set; }
 
+        /// <summary>Drawn only up to this height in the world, its cut edge glowing in <see cref="BuiltGlow"/>: something being printed or raised. Null draws it all.</summary>
+        public float? BuiltTo { get; set; }
+
+        public Vector3 BuiltGlow { get; set; } = new(1.0f, 0.45f, 0.08f);
+
         /// <summary>The share of its pixels drawn, by an ordered dither (0 none, 1 all): to dissolve something in or out of view rather than pop it.</summary>
         public float Fade { get; set; } = 1.0f;
 

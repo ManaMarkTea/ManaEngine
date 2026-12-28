@@ -442,6 +442,8 @@ namespace Mana.Code.Nodes
                         SelectionWireframe = renderer.EditorWireframe && meshData.Indexes.Length / 3 <= MeshRendererComponent.MaxSelectionWireframeTriangles,
                         TwoSidedLighting = renderer.TwoSidedLighting,
                         StandOut = renderer.StandOut,
+                        BuiltTo = renderer.BuiltTo,
+                        BuiltGlow = renderer.BuiltGlow,
                         Fade = renderer.Fade,
                         CastsShadows = renderer.CastsShadows,
                         TerrainLayers = renderer.TerrainLayers,

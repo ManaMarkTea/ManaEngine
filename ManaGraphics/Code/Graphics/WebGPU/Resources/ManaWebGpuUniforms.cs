@@ -203,6 +203,7 @@ namespace ManaGraphics.Code.Graphics.Resources
         public Vector4 Parallax;
         public Vector4 RelativeModelOrigin;
         /// <summary>X: the world height the fade starts at, when Y is 1 (<see cref="ManaRenderMeshInstance.ClearsViewAbove"/>); else it is all over.
+        /// Y at -1: drawn only up to the height in X (<see cref="ManaRenderMeshInstance.BuiltTo"/>).
         /// Z: <see cref="ManaRenderMeshInstance.StandOut"/>.</summary>
         public Vector4 FadeFrom;
 
@@ -219,6 +220,15 @@ namespace ManaGraphics.Code.Graphics.Resources
             if (meshInstance.PrecisePosition != null || camera.PrecisePosition != null)
             {
                 relativeOrigin = new Vector4(meshInstance.PositionRelativeTo(camera), 1.0f);
+            }
+
+            // -1 in fade_from.y: built up to the height in x, glowing in the outline's colour, which has no other use then.
+            var built = 0.0f;
+            var outline = meshInstance.OutlineColor;
+            if (meshInstance.BuiltTo != null)
+            {
+                built = -1.0f;
+                outline = new Vector4(meshInstance.BuiltGlow, 1.0f);
             }
 
             return new ManaWebGpuObjectUniform
@@ -244,7 +254,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 Parallax = new Vector4(float.IsFinite(meshInstance.InsetDepth) ? Math.Max(0, meshInstance.InsetDepth) : 0,
                     meshInstance.TwoSidedLighting ? 1.0f : 0.0f, 1.0f - Math.Clamp(meshInstance.Fade, 0.0f, 1.0f),
                     Math.Clamp(meshInstance.Sway, 0.0f, 8.0f)),
-                FadeFrom = new Vector4(0.0f, 0.0f, Math.Clamp(meshInstance.StandOut, 0.0f, 4.0f), 0.0f),
+                FadeFrom = new Vector4(meshInstance.BuiltTo ?? 0.0f, built, Math.Clamp(meshInstance.StandOut, 0.0f, 4.0f), 0.0f),
                 OpacityMode = (float)meshInstance.OpacityMode,
                 NormalStrength = Math.Clamp(meshInstance.NormalStrength, 0.0f, 1.0f),
                 MaterialEmission = new Vector4(
@@ -252,7 +262,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                     meshInstance.Emission.Y,
                     meshInstance.Emission.Z,
                     meshInstance.EmissionStrength),
-                OutlineColor = meshInstance.OutlineColor,
+                OutlineColor = outline,
                 OutlineParameters = new Vector4(
                     Math.Clamp(meshInstance.OutlineWidth, 1.0f, 4.0f),
                     meshInstance.OutlineEnabled ? 1.0f : 0.0f,

@@ -412,7 +412,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         // finds what is in front before it lights anything, however the meshes are ordered.
         private static bool IsSolid(ManaRenderMeshInstance instance) =>
             (instance.ShaderName is null or "ManaPbrShader") && !instance.IsTransparent && !instance.AlwaysOnTop
-            && instance.OpacityMode == ManaOpacityMode.Opaque && instance.Fade >= 1.0f;
+            && instance.OpacityMode == ManaOpacityMode.Opaque && instance.Fade >= 1.0f && instance.BuiltTo == null;
 
         private RenderPipeline* PipelineFor(ManaRenderMeshInstance instance) =>
             GetOrCreatePipeline(

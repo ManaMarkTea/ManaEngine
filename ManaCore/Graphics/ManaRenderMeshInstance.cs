@@ -93,6 +93,14 @@ namespace ManaCore.Graphics
         /// </summary>
         public float StandOut { get; init; }
 
+        /// <summary>
+        /// Drawn only up to this height in the world, with a glowing edge in <see cref="BuiltGlow"/> and its hollow inside showing:
+        /// something being printed or raised from the ground. Null draws all of it. Shadows ignore it.
+        /// </summary>
+        public float? BuiltTo { get; init; }
+
+        public Vector3 BuiltGlow { get; init; } = new(1.0f, 0.45f, 0.08f);
+
         /// <summary>The share of its pixels drawn, picked by an ordered dither: below 1 it dissolves in or out of view (scenery at the draw distance). Shadows ignore it.</summary>
         public float Fade { get; init; } = 1.0f;
 
