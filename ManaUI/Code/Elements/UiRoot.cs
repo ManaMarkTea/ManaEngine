@@ -215,6 +215,8 @@ namespace ManaUI
             _visualDirty = true;
         }
 
+        private int _atlasGeneration;
+
         internal void NotifyVisualInvalidated()
         {
             _visualDirty = true;
@@ -252,6 +254,14 @@ namespace ManaUI
         public void UpdateLayout(Vector2 availableSize)
         {
             availableSize = new Vector2(MathF.Max(0.0f, availableSize.X), MathF.Max(0.0f, availableSize.Y));
+
+            // Every root sharing the glyphs draws anew when any of them made room.
+            Atlas.MakeRoom();
+            if (_atlasGeneration != Atlas.Generation)
+            {
+                _atlasGeneration = Atlas.Generation;
+                InvalidateAll();
+            }
 
             if (!LayoutHelper.AreClose(_size, availableSize))
             {

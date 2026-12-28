@@ -27,9 +27,39 @@ public static class GlyphChecks
         (0x00D7, "window and tab close buttons")
     };
 
+    /// <summary>A clock that has only shown 0:00 when the atlas fills up used to show nothing but its zeros from then on.</summary>
+    private static void FullAtlas(ManaFontManager shared, Action<string, bool, string> check)
+    {
+        using var fonts = new ManaFontManager(new ManaGlyphAtlas(128, 128));
+        foreach (var directory in shared.SearchDirectories)
+        {
+            fonts.AddSearchDirectory(directory);
+        }
+        var clock = fonts.Get("Roboto", 30);
+        clock.GetGlyph('0');
+        for (var letter = 'A'; letter <= 'Z'; letter++)
+        {
+            fonts.Get("Roboto", 40).GetGlyph(letter);
+        }
+        check("a full atlas has no room for the other digits", fonts.Atlas.IsFull && !clock.GetGlyph('5').HasPixels && clock.GetGlyph('0').HasPixels, "");
+        var before = fonts.Atlas.Generation;
+        var root = new UiRoot(fonts);
+        root.UpdateLayout(new Vector2(800, 600));
+        check("the next frame makes room, and they are drawn", !fonts.Atlas.IsFull && fonts.Atlas.Width == 256 && fonts.Atlas.Generation > before
+            && "0123456789".All(digit => clock.GetGlyph(digit).HasPixels), $"{fonts.Atlas.Width}x{fonts.Atlas.Height}");
+        check("an atlas with room is left alone", !fonts.Atlas.MakeRoom(), "");
+        var largest = new ManaGlyphAtlas(ManaGlyphAtlas.MaxSize, ManaGlyphAtlas.MaxSize);
+        while (largest.TryPack(1000, 1000, out _, out _))
+        {
+        }
+        check("the largest is emptied instead, though not every frame", largest.MakeRoom() && largest.Width == ManaGlyphAtlas.MaxSize
+            && largest.TryPack(1000, 1000, out _, out _), "");
+    }
+
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
         void Check(string what, bool ok, string detail = "") => check(what, ok, detail);
+        FullAtlas(fonts, Check);
 
         var theme = UiTheme.Dark();
         var font = fonts.Get(theme.FontFamily, theme.FontSize);

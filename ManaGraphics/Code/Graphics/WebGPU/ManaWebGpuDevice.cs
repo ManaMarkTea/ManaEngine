@@ -51,6 +51,10 @@ namespace ManaGraphics.Code.Graphics
         /// <summary>MANA_UNCAPPED=1: no frame limiter and no vsync, so a benchmark measures the frame rather than the display.</summary>
         public static bool Uncapped { get; } = Environment.GetEnvironmentVariable("MANA_UNCAPPED") == "1";
 
+        /// <summary>Frames are drawn even while the window has no image to give (covered, or the screen locked), so that a scripted run
+        /// goes on and takes its pictures. Otherwise such frames are skipped.</summary>
+        public static bool DrawUnseen { get; } = Environment.GetCommandLineArgs().Any(argument => argument.StartsWith("--command-file", StringComparison.Ordinal));
+
         /// <summary>Texture-to-buffer copies need each row padded to a multiple of 256 bytes.</summary>
         public static uint AlignCopyRow(uint rowBytes) => (rowBytes + 255u) / 256u * 256u;
 

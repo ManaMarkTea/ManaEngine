@@ -145,7 +145,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `move_camera` | `position`, `target`, `frames`, `background`, `fov` | Puts the editor camera somewhere, facing a point; with `frames`, glides there eased (`background` lets the script go on meanwhile); `fov` sets the vertical field of view in degrees (55 by default) |
 | `view` | `name`, `rect` (x, y, width, height: shares of the window from its top left), `position`, `target`, `fov`, `visible` | An extra camera (`ManaView`) at `position` facing `target`, drawn into `rect` over the main picture; `visible: false` takes it away (`name: "*"` all). Fixture: `Tools/Automation/Checks/extra-views.json` |
 | `select_node` | `name` | Selects a node by name (brings up its Inspector and gizmo), or a scene by name (its level settings and game modes) |
-| `screenshot` | `path`, `clean` | Writes the next frame to a PNG (WebGPU only); `clean` leaves out every panel and the HUD -- the scene across the whole window |
+| `screenshot` | `path`, `clean` | Writes the next frame to a PNG (WebGPU only); `clean` leaves out every panel and the HUD -- the scene across the whole window. Works with the window covered or the screen locked: a `--command-file` run then draws off-screen, at up to 60 frames a second |
 | `wind` | `position` (speed m/s, direction degrees, gustiness) | Sets the world wind (`ManaWind`): 0 is a glassy pond, 2.5 the default breeze, 4 a fresh one, 12+ chop |
 | `gizmos` | `visible` | Editor helpers (axes, markers) on or off -- off for pictures |
 | `post_fx` | `visible` | The viewport's Post FX switch: screen effects (a RetroFilter...) while editing; toggles without `visible` |

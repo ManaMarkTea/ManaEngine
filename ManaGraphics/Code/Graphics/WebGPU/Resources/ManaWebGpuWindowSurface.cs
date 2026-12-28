@@ -16,6 +16,10 @@ namespace ManaGraphics.Code.Graphics.Resources
 #endif
         private ManaWebGpuDepthTarget? _depth;
         private ManaWebGpuDepthTarget? _handleDepth;
+        /// <summary>What a frame nobody can see is drawn to (<see cref="ManaWebGpuDevice.DrawUnseen"/>).</summary>
+        private Texture* _unseen;
+        private bool _drawingUnseen;
+        private long _lastUnseen;
 
         public ManaWebGpuWindowSurface(ManaWebGpuDevice gpu, Surface* surface)
             : base(gpu)
@@ -101,6 +105,7 @@ namespace ManaGraphics.Code.Graphics.Resources
 #endif
             Api.SurfaceConfigure(_surface, &configuration);
             Size = size;
+            ReleaseUnseen();
             ReleaseDepth();
             // One at a time: if the second cannot be made the first is still released with the rest.
             _depth = new ManaWebGpuDepthTarget(Gpu, (uint)size.X, (uint)size.Y, "depth");
@@ -162,6 +167,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             var surfaceTexture = _firstImage.Texture != null ? _firstImage : Acquire();
             _firstImage = default;
             texture = surfaceTexture.Texture;
+            _drawingUnseen = false;
             if ((surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessOptimal && surfaceTexture.Status != SurfaceGetCurrentTextureStatus.SuccessSuboptimal) || texture == null)
             {
                 if (texture != null)
@@ -169,8 +175,10 @@ namespace ManaGraphics.Code.Graphics.Resources
                     Api.TextureRelease(texture);
                     texture = null;
                 }
-
-                return false;
+                if (!ManaWebGpuDevice.DrawUnseen || (int)surfaceTexture.Status != (int)NativeSurfaceGetCurrentTextureStatus.Occluded || !TakeUnseen(out texture))
+                {
+                    return false;
+                }
             }
 
             var viewDescriptor = new TextureViewDescriptor
@@ -192,8 +200,54 @@ namespace ManaGraphics.Code.Graphics.Resources
             return true;
         }
 
+        private bool TakeUnseen(out Texture* texture)
+        {
+            if (_unseen == null)
+            {
+                var descriptor = new TextureDescriptor
+                {
+                    Usage = TextureUsage.RenderAttachment | TextureUsage.CopySrc,
+                    Dimension = TextureDimension.Dimension2D,
+                    Size = new Extent3D { Width = (uint)Size.X, Height = (uint)Size.Y, DepthOrArrayLayers = 1 },
+                    Format = Gpu.SurfaceFormat,
+                    MipLevelCount = 1,
+                    SampleCount = 1
+                };
+                _unseen = Api.DeviceCreateTexture(Device, &descriptor);
+            }
+            texture = _unseen;
+            if (texture == null)
+            {
+                return false;
+            }
+            // The caller releases what it is given; this one is kept for the next frame.
+            Api.TextureAddRef(texture);
+            _drawingUnseen = true;
+            return true;
+        }
+
+        private void ReleaseUnseen()
+        {
+            if (_unseen != null)
+            {
+                Api.TextureRelease(_unseen);
+                _unseen = null;
+            }
+        }
+
         public void Present()
         {
+            if (_drawingUnseen)
+            {
+                // No monitor to wait for: sixty a second, as if there were one.
+                var left = 1000.0 / 60.0 - System.Diagnostics.Stopwatch.GetElapsedTime(_lastUnseen).TotalMilliseconds;
+                if (left > 1.0 && !ManaWebGpuDevice.Uncapped)
+                {
+                    Thread.Sleep((int)left);
+                }
+                _lastUnseen = System.Diagnostics.Stopwatch.GetTimestamp();
+                return;
+            }
 #if !MANA_BROWSER
             Api.SurfacePresent(_surface);
 #endif
@@ -217,6 +271,7 @@ namespace ManaGraphics.Code.Graphics.Resources
                 IsConfigured = false;
             }
 
+            ReleaseUnseen();
             ReleaseDepth();
         }
     }

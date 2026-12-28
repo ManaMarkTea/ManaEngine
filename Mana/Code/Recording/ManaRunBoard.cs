@@ -117,6 +117,18 @@ namespace Mana.Code.Recording
             return Send(run);
         }
 
+        /// <summary>For scripts and tests: another player's run, shown only while this board is open and never kept or sent.</summary>
+        public void Pretend(ManaRun run)
+        {
+            run = (run with { Board = Board }).Identified();
+            lock (_sync)
+            {
+                _known[run.Id] = run.Summary();
+                _loaded[run.Id] = run;
+            }
+            Rank();
+        }
+
         private async Task Send(ManaRun run)
         {
             if (_server == null)

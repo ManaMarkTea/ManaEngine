@@ -12,6 +12,12 @@ namespace ManaUI
     public sealed class ManaGlyphAtlas
     {
         private const int Padding = 1;
+        /// <summary>The most either side grows to, pixels.</summary>
+        public const int MaxSize = 4096;
+        /// <summary>At its largest and full again, it is cleared no more often than this, milliseconds.</summary>
+        private const long ClearEvery = 2000;
+
+        private long _cleared = -ClearEvery;
 
         private int _shelfX;
         private int _shelfY;
@@ -43,9 +49,12 @@ namespace ManaUI
             MarkDirty(0, 0, 4, 4);
         }
 
-        public int Width { get; }
-        public int Height { get; }
-        public byte[] Pixels { get; }
+        public int Width { get; private set; }
+        public int Height { get; private set; }
+        public byte[] Pixels { get; private set; }
+
+        /// <summary>Something found no room since the last reset: it is drawn as nothing until <see cref="MakeRoom"/>.</summary>
+        public bool IsFull { get; private set; }
 
         public bool IsDirty { get; private set; }
 
@@ -60,7 +69,7 @@ namespace ManaUI
 
         /// <summary>
         /// Reserves a padded slot. Returns false when the atlas is full -- callers should treat that as
-        /// "draw nothing" rather than throwing, so a runaway glyph set degrades instead of crashing.
+        /// "draw nothing" rather than throwing; the next frame makes room (<see cref="MakeRoom"/>).
         /// </summary>
         public bool TryPack(int width, int height, out int x, out int y)
         {
@@ -90,6 +99,7 @@ namespace ManaUI
 
             if (_shelfY + paddedHeight > Height)
             {
+                IsFull = true;
                 return false;
             }
 
@@ -135,6 +145,31 @@ namespace ManaUI
         }
 
         /// <summary>
+        /// Between frames, when something found no room: twice the size, or at its largest emptied, since glyphs are never
+        /// freed one by one. Either way whatever is on screen is drawn into it again. True when it was changed.
+        /// </summary>
+        public bool MakeRoom()
+        {
+            if (!IsFull)
+            {
+                return false;
+            }
+            if (Width < MaxSize || Height < MaxSize)
+            {
+                Width = Math.Min(MaxSize, Width * 2);
+                Height = Math.Min(MaxSize, Height * 2);
+                Pixels = new byte[Width * Height];
+            }
+            else if (Environment.TickCount64 - _cleared < ClearEvery)
+            {
+                return false;
+            }
+            _cleared = Environment.TickCount64;
+            Reset();
+            return true;
+        }
+
+        /// <summary>
         /// Empties the atlas. Every cached glyph is invalidated via <see cref="Generation"/>; fonts re-raster
         /// on demand. Used when the UI scale changes and the old sizes will never be asked for again.
         /// </summary>
@@ -152,6 +187,7 @@ namespace ManaUI
             _shelfX = 4;
             _shelfY = 0;
             _shelfHeight = 4;
+            IsFull = false;
             Generation++;
             MarkDirty(0, 0, Width, Height);
         }

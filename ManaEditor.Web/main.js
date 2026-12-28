@@ -301,8 +301,17 @@ function installPauseMenu(game, graphics) {
         setOpen(false);
     });
     document.getElementById('manaQuit').addEventListener('click', () => {
-        location.search = searchWith(null);
+        leaveGame();
     });
+}
+
+// A site with a front page of its own names it on the page (data-front-page); without one the games are chosen here.
+function leaveGame() {
+    if (document.body.dataset.frontPage) {
+        location.href = new URL(document.body.dataset.frontPage, location.href).href;
+    } else {
+        location.search = searchWith(null);
+    }
 }
 
 const startup = new URLSearchParams(location.search);
@@ -315,7 +324,13 @@ if (editorMode) {
     document.getElementById('manaBuildInfo').style.display = 'none';
 }
 
-if (!editorMode && !chosenLevel) {
+if (document.body.dataset.frontPage) {
+    document.getElementById('manaQuit').textContent = 'All games';
+}
+
+if (!editorMode && !chosenLevel && document.body.dataset.frontPage) {
+    location.replace(new URL(document.body.dataset.frontPage, location.href).href);
+} else if (!editorMode && !chosenLevel) {
     await showLevelSelector();
 } else try {
     const restoreFetch = installDownloadProgress();

@@ -156,6 +156,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
         {
             if (_glyphTexture == null || _glyphAtlasWidth != atlas.Width || _glyphAtlasHeight != atlas.Height)
             {
+                if (_glyphTexture != null)
+                {
+                    ManaConsole.WriteDiagnostic($"[UI] The glyph atlas was full: now {atlas.Width}x{atlas.Height}.");
+                }
                 ReleaseGlyphTexture();
                 CreateGlyphTexture(atlas.Width, atlas.Height);
                 CreateBindGroup();
