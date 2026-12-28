@@ -11,6 +11,9 @@ namespace Mana.Code.Animation
     {
         // How far the animation says the character travels in one full cycle.
         public float StrideLength => StepLength * 2.0f;
+
+        /// <summary>Where in the cycle, 0 to 1, the first foot is furthest forward: the legs at their widest.</summary>
+        public float WidestPhase { get; init; }
     }
 
     // Works out how fast a character has to travel for an in-place locomotion clip not to look like
@@ -21,15 +24,12 @@ namespace Mana.Code.Animation
     // it (their root position keys are a purely vertical bob: zero X/Z range, zero net displacement),
     // which is the normal state of affairs for in-place clips, so this falls back to stride analysis.
     //
-    // Method: track a foot bone through one cycle in the actor's own space and take its front-to-back
-    // travel as the step length. A planted foot is stationary in the world, so the ground has to pass
-    // under the character by exactly one step length per step, i.e. two per cycle.
-    //
-    // Caveat worth knowing before trusting the number to three decimal places: this assumes the foot
-    // is planted across its whole backward sweep. Stylised rigs often are not -- the Kenney legs are a
-    // single bone pivoting at the hip with no ankle, and the foot is anywhere near the ground for only
-    // about a quarter of the cycle. On rigs like that, treat the result as a calibrated starting point
-    // to nudge by eye rather than ground truth.
+    // Method: track a foot bone through one cycle in the actor's own space. Its front-to-back travel is
+    // the step length; the speed is how fast it sweeps back while it is down near the ground, since a
+    // planted foot is stationary in the world. The average over the whole sweep is not the same thing:
+    // the Kenney legs are a single bone pivoting at the hip, near the ground for only about a quarter of
+    // the cycle and moving at their fastest there, so an average played them half as fast again as the
+    // ground they were on.
     public static class ManaStrideAnalyzer
     {
         private const int DefaultSampleCount = 120;
@@ -64,6 +64,10 @@ namespace Mana.Code.Animation
             }
 
             var totalStepLength = 0.0f;
+            var totalContactSpeed = 0.0f;
+            var contactFeet = 0;
+            var widestPhase = 0.0f;
+            var track = new Vector3[sampleCount];
             var measuredFeet = 0;
 
             foreach (var footNode in footNodes)
@@ -83,8 +87,22 @@ namespace Mana.Code.Animation
                     var footPosition = Vector3.Transform(sole, nodeToActor);
 
                     // +Z is the model's forward axis (see ManaPawnNode.FacingOffsetDegrees).
+                    track[sample] = footPosition;
                     minForward = MathF.Min(minForward, footPosition.Z);
-                    maxForward = MathF.Max(maxForward, footPosition.Z);
+                    if (footPosition.Z > maxForward)
+                    {
+                        maxForward = footPosition.Z;
+                        if (measuredFeet == 0)
+                        {
+                            widestPhase = sample / (float)sampleCount;
+                        }
+                    }
+                }
+
+                if (ContactSpeed(track, (float)clip.DurationSeconds / sampleCount) is { } contactSpeed)
+                {
+                    totalContactSpeed += contactSpeed;
+                    contactFeet++;
                 }
 
                 var stepLength = maxForward - minForward;
@@ -103,8 +121,57 @@ namespace Mana.Code.Animation
             var averageStepLength = totalStepLength / measuredFeet;
             var cycleSeconds = (float)clip.DurationSeconds;
             var referenceSpeed = averageStepLength * 2.0f / cycleSeconds;
+            if (contactFeet > 0)
+            {
+                referenceSpeed = totalContactSpeed / contactFeet;
+            }
 
-            return new ManaStrideMeasurement(clip.Name, averageStepLength, cycleSeconds, referenceSpeed, measuredFeet);
+            return new ManaStrideMeasurement(clip.Name, averageStepLength, cycleSeconds, referenceSpeed, measuredFeet)
+            {
+                WidestPhase = widestPhase
+            };
+        }
+
+        // How near its lowest a foot counts as down, as a share of how high it lifts.
+        private const float ContactLift = 0.15f;
+
+        // The mean speed a foot sweeps back at while it is down, or null when it never does.
+        private static float? ContactSpeed(Vector3[] track, float sampleSeconds)
+        {
+            var lowest = track.Min(at => at.Y);
+            var highest = track.Max(at => at.Y);
+            var down = lowest + (highest - lowest) * ContactLift;
+            var distance = 0.0f;
+            var steps = 0;
+            for (var i = 0; i < track.Length; i++)
+            {
+                var next = track[(i + 1) % track.Length];
+                var back = track[i].Z - next.Z;
+                if (track[i].Y <= down && next.Y <= down && back > 0.0f)
+                {
+                    distance += back;
+                    steps++;
+                }
+            }
+            if (steps == 0)
+            {
+                return null;
+            }
+            return distance / (steps * sampleSeconds);
+        }
+
+        /// <summary>Each foot's node with the point on it that touches the floor, in the node's own space.</summary>
+        public static List<(ManaSceneNode Node, Vector3 Sole)> FindSoles(ManaSkeletalActorNode actor)
+        {
+            var soles = new List<(ManaSceneNode, Vector3)>();
+            foreach (var foot in ResolveFootNodes(actor, null))
+            {
+                if (TryFindSoleInNodeSpace(actor, foot, out var sole))
+                {
+                    soles.Add((foot, sole));
+                }
+            }
+            return soles;
         }
 
         // Composes a bone's transform up to (but not including) the actor, substituting the clip's

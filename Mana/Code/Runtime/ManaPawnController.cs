@@ -362,7 +362,9 @@ namespace Mana.Code
                 return;
             }
 
-            if (!KeyboardDriveEnabled || keyboardCaptured || keyboard == null)
+            // Keys a script holds count as the player's own, whether or not there is a keyboard or a window in front.
+            var held = pawn.HeldMove;
+            if (!KeyboardDriveEnabled || ((keyboardCaptured || keyboard == null) && held == null))
             {
                 pawn.DriveDirection = Vector3.Zero;
                 pawn.DriveTurnInput = 0.0f;
@@ -379,35 +381,37 @@ namespace Mana.Code
             // WoW's bindings: W/S (or up/down) walk, A/D strafe with no modifier needed, and the left and
             // right arrows turn -- which here means turning the whole rig, camera and character together,
             // exactly as a right-drag does but at a fixed rate.
-            float forwardInput = 0.0f;
-            if (keyboard.IsKeyPressed(Key.W) || keyboard.IsKeyPressed(Key.Up))
+            bool KeyDown(Key key) => keyboard != null && !keyboardCaptured && keyboard.IsKeyPressed(key);
+
+            float forwardInput = held?.Y ?? 0.0f;
+            if (KeyDown(Key.W) || KeyDown(Key.Up))
             {
                 forwardInput += 1.0f;
             }
 
-            if (keyboard.IsKeyPressed(Key.S) || keyboard.IsKeyPressed(Key.Down))
+            if (KeyDown(Key.S) || KeyDown(Key.Down))
             {
                 forwardInput -= 1.0f;
             }
 
-            float strafeInput = 0.0f;
-            if (keyboard.IsKeyPressed(Key.D))
+            float strafeInput = held?.X ?? 0.0f;
+            if (KeyDown(Key.D))
             {
                 strafeInput += 1.0f;
             }
 
-            if (keyboard.IsKeyPressed(Key.A))
+            if (KeyDown(Key.A))
             {
                 strafeInput -= 1.0f;
             }
 
             float turnInput = 0.0f;
-            if (keyboard.IsKeyPressed(Key.Right))
+            if (KeyDown(Key.Right))
             {
                 turnInput += 1.0f;
             }
 
-            if (keyboard.IsKeyPressed(Key.Left))
+            if (KeyDown(Key.Left))
             {
                 turnInput -= 1.0f;
             }
@@ -475,11 +479,11 @@ namespace Mana.Code
                 springArm.FollowTargetYaw = CameraMode == ManaCameraMode.Follow && !characterIsLed;
             }
 
-            pawn.WantsToRun = keyboard.IsKeyPressed(Key.ShiftLeft) || keyboard.IsKeyPressed(Key.ShiftRight) || padRun;
+            pawn.WantsToRun = KeyDown(Key.ShiftLeft) || KeyDown(Key.ShiftRight) || padRun || (held != null && pawn.HeldRun);
 
             // Edge-triggered on both sides: the press is what gets buffered, and the release is what
             // cuts the jump short for a variable-height hop.
-            var jumpKeyDown = keyboard.IsKeyPressed(Key.Space) || padJump;
+            var jumpKeyDown = KeyDown(Key.Space) || padJump || (held != null && pawn.HeldJump);
             if (jumpKeyDown && !jumpKeyWasDown)
             {
                 pawn.PressJump();

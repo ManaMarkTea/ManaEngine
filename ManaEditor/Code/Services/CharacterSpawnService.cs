@@ -17,7 +17,7 @@ namespace ManaEditor.Code.Services
     //
     // Discovery is by shape rather than by a hardcoded filename, so dropping another pack into Assets
     // picks it up with no code change, as long as it ships GLBs in a "GLB format" folder.
-    public class CharacterSpawnService
+    public class CharacterSpawnService : IManaCharacterCast
     {
         private List<CharacterAsset>? _cachedCatalog;
         private int _nextCharacterIndex;
@@ -47,6 +47,8 @@ namespace ManaEditor.Code.Services
         public void RefreshCatalog()
         {
             _cachedCatalog = null;
+            _characters = null;
+            _kit = null;
         }
 
         private static List<CharacterAsset> BuildCatalog()
@@ -180,6 +182,49 @@ namespace ManaEditor.Code.Services
             return -1;
         }
 
+        private List<ManaCharacterId>? _characters;
+
+        public IReadOnlyList<ManaCharacterId> Characters => _characters ??= Catalog.Select(IdOf).ToList();
+
+        private CharacterKit? _kit;
+
+        private CharacterKit Kit => _kit ??= CharacterKit.Read();
+
+        public IReadOnlyList<ManaCharacterSource> Sources => Kit.Usable(Characters);
+
+        private static ManaCharacterId IdOf(CharacterAsset asset) => new(asset.PackName, asset.DisplayName);
+
+        public ManaSkeletalActorNode? Load(ManaCharacterId character, ManaWorld world, ManaScene into)
+        {
+            if (character.Pack == ManaCharacterMix.Pack)
+            {
+                try
+                {
+                    return Kit.Build(character, this, world, into);
+                }
+                catch (Exception exception)
+                {
+                    LastError = $"Failed to mix character: {exception.Message}";
+                    ManaCore.Diagnostics.ManaLog.WriteDiagnostic(LastError);
+                    return null;
+                }
+            }
+            var index = IndexOf(character.Pack, character.Name);
+            if (index < 0)
+            {
+                return null;
+            }
+            try
+            {
+                return CreateVisual(Catalog[index], world, into, Vector3.One);
+            }
+            catch (Exception exception)
+            {
+                LastError = $"Failed to load character: {exception.Message}";
+                return null;
+            }
+        }
+
         private static ManaSkeletalActorNode? CreateVisual(CharacterAsset asset, ManaWorld world, ManaScene scene, Vector3 scale)
         {
             // Resolve sidecars from the trusted character selected by the level. Never load a path from a peer.
@@ -240,7 +285,18 @@ namespace ManaEditor.Code.Services
                 pawn.Components.Add(new Mana.Code.Components.ManaPawnAudioComponent(pawn));
                 pawn.Name = asset.DisplayName;
                 pawn.SourcePackName = asset.PackName;
-                pawn.CreateVisual = scene => CreateVisual(asset, world, scene, pawn.Scale);
+                pawn.Cast = this;
+                pawn.Character = IdOf(asset);
+                pawn.MarkRig();
+                pawn.CreateVisual = scene =>
+                {
+                    var visual = Load(pawn.Character, world, scene);
+                    if (visual != null)
+                    {
+                        visual.Scale = pawn.Scale;
+                    }
+                    return visual;
+                };
 
                 // Kept at the model's own size, so a character in Play is the same size as the same model
                 // placed at 1x in the editor. Kenney's run from 0.7 units tall (mini) to 2.7 (blocky), so the

@@ -233,7 +233,7 @@ namespace Mana.Code.GameModes
             {
                 layer.Children.Add(ManaUiPlayMenus.ControlsBar(host.Root.Theme, () => ControlsBarHeight));
             }
-            layer.Children.Add(hud);
+            layer.Children.Add(ManaStatusBar.Under(hud, host.Root.Theme));
 #if !MANA_BROWSER
             if (OperatingSystem.IsWindows())
             {

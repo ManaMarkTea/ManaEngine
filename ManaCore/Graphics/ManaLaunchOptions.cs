@@ -38,6 +38,9 @@ namespace ManaCore.Graphics
         /// </summary>
         public static (int Width, int Height)? WindowSize { get; private set; }
 
+        /// <summary>Running a <c>--command-file</c>: its pictures must come out the size they were asked for on any screen.</summary>
+        public static bool Scripted { get; private set; }
+
         /// <summary>Set by <c>--title &lt;name&gt;</c>: the play window's title, for a game shipped on its own (Rally.exe).</summary>
         public static string? WindowTitle { get; private set; }
 
@@ -251,6 +254,7 @@ namespace ManaCore.Graphics
                 }
             }
 
+            Scripted = !string.IsNullOrWhiteSpace(commandFilePath);
             return new ManaLaunchOptions
             {
                 GraphicsBackend = graphicsBackend,

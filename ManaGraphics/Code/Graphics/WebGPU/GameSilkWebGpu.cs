@@ -82,6 +82,7 @@ namespace ManaGraphics.Code.Graphics
             options.API = new GraphicsAPI(ContextAPI.None, new APIVersion(0, 0));
             options.Title = _title;
             options.Size = _windowSize;
+            Place(ref options);
             options.WindowState = WindowState.Normal;
             options.FramesPerSecond = 90;
             options.UpdatesPerSecond = 90;
@@ -103,7 +104,7 @@ namespace ManaGraphics.Code.Graphics
                     var rate = LimiterRate(_window.Monitor?.VideoMode.RefreshRate);
                     _window.FramesPerSecond = rate;
                     _window.UpdatesPerSecond = rate;
-                    ManaConsole.WriteDiagnostic($"Frame limiter: {rate} fps.");
+                    ManaConsole.WriteDiagnostic($"Frame limiter: {rate} fps. Window {_window.Size.X}x{_window.Size.Y} opened at {_window.Position.X},{_window.Position.Y}.");
                 };
             }
             _window.Load += Load;
@@ -114,6 +115,39 @@ namespace ManaGraphics.Code.Graphics
             _window.Run();
 #endif
         }
+
+#if !MANA_BROWSER
+        // In the middle of the main screen, clear of its menu bar and dock. Asked for before the window is made, so it
+        // never shows anywhere else first.
+        private static unsafe void Place(ref WindowOptions options)
+        {
+            try
+            {
+                var bounds = Silk.NET.Windowing.Monitor.GetMainMonitor(null).Bounds;
+                var screen = (bounds.Origin.X, bounds.Origin.Y, bounds.Size.X, bounds.Size.Y);
+                var glfw = Silk.NET.GLFW.Glfw.GetApi();
+                var main = glfw.GetPrimaryMonitor();
+                if (main != null)
+                {
+                    glfw.GetMonitorWorkarea(main, out var x, out var y, out var width, out var height);
+                    if (width > 0 && height > 0)
+                    {
+                        screen = (x, y, width, height);
+                    }
+                }
+                // A size somebody asked for, or a script's pictures depend on, is kept.
+                var shrink = ManaLaunchOptions.WindowSize == null && !ManaLaunchOptions.Scripted;
+                var placed = ManaWindowStart.Fit((options.Size.X, options.Size.Y), screen, shrink);
+                options.Position = new Vector2D<int>(placed.X, placed.Y);
+                options.Size = new Vector2D<int>(placed.Width, placed.Height);
+                ManaConsole.WriteDiagnostic($"Window {placed.Width}x{placed.Height} at {placed.X},{placed.Y} on a screen with {screen.Item3}x{screen.Item4} free at {screen.Item1},{screen.Item2}.");
+            }
+            catch (Exception exception)
+            {
+                ManaConsole.WriteDiagnostic($"The window opens where the system puts it: {exception.Message}");
+            }
+        }
+#endif
 
         /// <summary>The frame limiter's rate for a display refreshing <paramref name="refresh"/> times a second (unknown: 120).</summary>
         internal static int LimiterRate(int? refresh)
@@ -276,7 +310,8 @@ namespace ManaGraphics.Code.Graphics
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[Render] Frame failed: {ex}");
+                // In the log file as well: an app opened from the desktop has no console, and this ends it.
+                ManaConsole.WriteDiagnostic($"[Render] Frame failed: {ex}");
                 throw;
             }
             finally

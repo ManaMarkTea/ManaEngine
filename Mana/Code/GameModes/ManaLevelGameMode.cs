@@ -494,6 +494,19 @@ namespace Mana.Code.GameModes
             }
             SyncCanvases();
             SyncNetGraph();
+            ReadStatusBarKey();
+        }
+
+        private bool _statusKeyWasDown;
+
+        private void ReadStatusBarKey()
+        {
+            var down = _session?.Context.Input?.Keyboards.Any(keyboard => keyboard.IsKeyPressed(UI.ManaUi.ManaStatusBar.ToggleKey)) == true;
+            if (down && !_statusKeyWasDown)
+            {
+                UI.ManaUi.ManaStatusBar.Visible = !UI.ManaUi.ManaStatusBar.Visible;
+            }
+            _statusKeyWasDown = down;
         }
 
         private void SyncNetGraph()

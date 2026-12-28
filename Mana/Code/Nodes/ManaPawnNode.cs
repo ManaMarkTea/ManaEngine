@@ -13,6 +13,7 @@ namespace Mana.Code.Nodes
     public class ManaPawnNode : ManaSkeletalActorNode
     {
         private const float DirectionEpsilon = 1e-6f;
+        private const float TurnSettleRadians = 0.005f;
 
         private Vector3? destination;
         private string? activeLocomotionClip;
@@ -21,6 +22,20 @@ namespace Mana.Code.Nodes
         // Ground speed each locomotion clip was authored for, in world units per second at this
         // pawn's current scale. Populated by CalibrateLocomotionClips.
         private readonly Dictionary<string, float> clipReferenceSpeeds = new(StringComparer.Ordinal);
+        private float runWidestPhase = 0.25f;
+
+        // The walk and run share one step, 0 to 1 through the cycle, so going from one to the other never restarts it.
+        private enum Gait
+        {
+            None,
+            Ground,
+            Air
+        }
+
+        private Gait gait;
+        private float stridePhase;
+        private float stridingSpeed;
+        private double idleSeconds;
 
         public ManaPawnNode(ManaContext context, Matrix4x4 localTransform) : base(context, localTransform)
         {
@@ -58,7 +73,10 @@ namespace Mana.Code.Nodes
 
         public float WalkSpeed { get; set; } = DefaultWalkSpeed;
         public float RunSpeed { get; set; } = DefaultRunSpeed;
-        public float TurnDegreesPerSecond { get; set; } = 540.0f;
+        public float TurnDegreesPerSecond { get; set; } = 900.0f;
+
+        /// <summary>A turn slows over its last stretch, this many degrees, so it settles on the heading rather than stopping dead.</summary>
+        public float TurnEaseDegrees { get; set; } = 50.0f;
 
         // How close counts as arrived. Too small and the pawn jitters around the destination for a
         // frame or two at high speed; this is comfortably larger than one frame of travel.
@@ -92,6 +110,14 @@ namespace Mana.Code.Nodes
         // itself; facing is a separate decision, see DesiredFacingDirection.
         public Vector3 DriveDirection { get; set; }
         public bool WantsToRun { get; set; }
+
+        /// <summary>
+        /// Movement keys held for this pawn by a script (X right, Y forward), as if on the keyboard: the controller adds
+        /// them to the real ones. Null when nothing is held.
+        /// </summary>
+        public Vector2? HeldMove { get; set; }
+        public bool HeldRun { get; set; }
+        public bool HeldJump { get; set; }
 
         // Where the pawn should be looking, independent of where it is walking -- so it can strafe
         // sideways, backpedal, or turn on the spot without moving. Null leaves facing alone, which is
@@ -137,6 +163,89 @@ namespace Mana.Code.Nodes
         // spawn catalogue, which is how "swap to the next character" knows where it currently is.
         public string? SourcePackName { get; set; }
 
+        /// <summary>The characters this pawn can turn into, from the host that spawned it.</summary>
+        public IManaCharacterCast? Cast { get; set; }
+
+        /// <summary>Which of the <see cref="Cast"/> it is now.</summary>
+        public ManaCharacterId Character { get; set; }
+
+        /// <summary>
+        /// Turns into another of the <see cref="Cast"/> where it stands, at the same height, speed and jump. False when
+        /// there is no such character. What a game hung on a limb of the old model goes with it.
+        /// </summary>
+        public bool ChangeCharacter(ManaCharacterId character)
+        {
+            if (Cast == null || !Cast.Has(character))
+            {
+                return false;
+            }
+            if (character == Character)
+            {
+                return true;
+            }
+            var holding = new ManaScene(Context) { Name = "Character change" };
+            if (Cast.Load(character, Context.World, holding) is not { } model)
+            {
+                return false;
+            }
+            lock (Context.World.SceneLock)
+            {
+                TakeRig(model);
+                Character = character;
+                Name = character.Name;
+                SourcePackName = character.Pack;
+                if (standingHeight > 0.0f)
+                {
+                    TryNormalizeHeight(standingHeight);
+                }
+                CalibrateLocomotionClips();
+                gait = Gait.None;
+                activeLocomotionClip = null;
+                ownsPlaybackSpeed = false;
+                Animation.PlaybackSpeed = 1.0f;
+                base.UpdateTransform();
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Another player's character as a visual of its own, as tall as this pawn; this pawn's own model when
+        /// <paramref name="character"/> is not one of the <see cref="Cast"/>.
+        /// </summary>
+        public ManaSkeletalActorNode? CreateVisualOf(ManaCharacterId character, ManaScene scene)
+        {
+            if (Cast == null || character == Character || !Cast.Has(character)
+                || Cast.Load(character, Context.World, scene) is not { } model)
+            {
+                return CreateVisual?.Invoke(scene);
+            }
+            if (standingHeight > 0.0f && model.TryGetLocalBounds(out var min, out var max) && max.Y > min.Y)
+            {
+                model.Scale = new Vector3(standingHeight / (max.Y - min.Y));
+            }
+            return model;
+        }
+
+        private float standingHeight;
+
+        /// <summary>
+        /// A character that nobody plays, on its own feet: one of <paramref name="cast"/>, <paramref name="height"/> tall,
+        /// walking, running and jumping as the player would at that height. Null when it is not in the cast.
+        /// </summary>
+        public static ManaPawnNode? Create(ManaContext context, IManaCharacterCast cast, ManaCharacterId character, float height, Vector3 position)
+        {
+            var pawn = new ManaPawnNode(context, Matrix4x4.Identity) { Cast = cast, standingHeight = height };
+            if (!pawn.ChangeCharacter(character))
+            {
+                return null;
+            }
+            pawn.ScaleLocomotionToHeight();
+            pawn.Position = position;
+            pawn.EnablePhysics();
+            pawn.RespawnPoint = position;
+            return pawn;
+        }
+
         /// <summary>Creates an independent visual rig in a caller-owned scene, without input or physics.</summary>
         public Func<ManaScene, ManaSkeletalActorNode?>? CreateVisual { get; set; }
 
@@ -160,6 +269,7 @@ namespace Mana.Code.Nodes
         public IReadOnlyList<ManaStrideMeasurement> CalibrateLocomotionClips(IReadOnlyList<string>? footBoneNames = null)
         {
             clipReferenceSpeeds.Clear();
+            runWidestPhase = 0.25f;
             var measurements = new List<ManaStrideMeasurement>();
 
             // Uniform scale is assumed throughout the pawn (TryNormalizeHeight only ever sets that),
@@ -198,6 +308,10 @@ namespace Mana.Code.Nodes
                 // Every distance in the returned measurement is converted, not just the speed --
                 // mixing rig-local lengths with world-space speeds in one record is a trap.
                 clipReferenceSpeeds[clipName] = measurement.ReferenceSpeed * worldScale;
+                if (clipName == RunClipName)
+                {
+                    runWidestPhase = measurement.WidestPhase;
+                }
                 measurements.Add(measurement with
                 {
                     StepLength = measurement.StepLength * worldScale,
@@ -353,7 +467,8 @@ namespace Mana.Code.Nodes
         /// </summary>
         public void ScaleLocomotionToHeight()
         {
-            var ratio = ResolveWorldHeight() / ReferenceHeight;
+            standingHeight = ResolveWorldHeight();
+            var ratio = standingHeight / ReferenceHeight;
             WalkSpeed = DefaultWalkSpeed * ratio;
             RunSpeed = DefaultRunSpeed * ratio;
             JumpHeight = DefaultJumpHeight * ratio;
@@ -416,8 +531,11 @@ namespace Mana.Code.Nodes
                 StepLocomotion(deltaSeconds);
             }
 
-            SyncLocomotionClip();
-            SyncAnimationPlaybackRate();
+            if (!StepGait(deltaSeconds))
+            {
+                SyncLocomotionClip();
+                SyncAnimationPlaybackRate();
+            }
 
             // Base handles the skeletal chain: pose bones, propagate world transforms, skin.
             base.UpdateTransform();
@@ -549,7 +667,7 @@ namespace Mana.Code.Nodes
         /// a smaller or larger character (whose speeds are scaled to its height) still takes as long to get
         /// going -- the feel is the same at any size.
         /// </summary>
-        public float AccelerationSeconds { get; set; } = 0.28f;
+        public float AccelerationSeconds { get; set; } = 0.2f;
 
         /// <summary>Seconds from full speed to a stop when the drive is released. Shorter than the run-up: stopping should feel crisp.</summary>
         public float DecelerationSeconds { get; set; } = 0.16f;
@@ -682,6 +800,10 @@ namespace Mana.Code.Nodes
         // Resting on the floor still leaves a sliver of gap to the probe; only more than this is closed.
         private const float GroundSnapSlop = 0.03f;
 
+        // How quickly the way the pawn goes bends to a new heading, per second, and the turn from which it brakes instead.
+        private const float SteerRate = 16.0f;
+        private const float ReverseDegrees = 120.0f;
+
         private void StepPhysicsLocomotion(float deltaSeconds)
         {
             var body = Body!;
@@ -705,7 +827,11 @@ namespace Mana.Code.Nodes
 
             jumpLockoutTimer = MathF.Max(jumpLockoutTimer - deltaSeconds, 0.0f);
 
-            var grounded = body.IsGrounded && jumpLockoutTimer <= 0.0f;
+            // The probe reaches a quarter unit below the feet, to hold a walking pawn to ground that falls away. One that
+            // is falling lands when it gets there: standing as soon as the floor came in reach yanked it down the rest.
+            var gap = body.GroundDistance - RestingGap(body);
+            var fallThisFrame = MathF.Max(-body.Velocity.Y, 0.0f) * deltaSeconds;
+            var grounded = body.IsGrounded && jumpLockoutTimer <= 0.0f && (wasGrounded || gap <= GroundSnapSlop + fallThisFrame);
             isGrounded = grounded;
 
             if (grounded)
@@ -744,7 +870,7 @@ namespace Mana.Code.Nodes
                 heading = LockToPlane(body, heading, ref velocity);
             }
 
-            var targetSpeed = (WantsToRun ? RunSpeed : WalkSpeed) * SpeedScale;
+            var targetSpeed = (WantsToRun ? RunSpeed : WalkSpeed) * SpeedScale * DriveStrength();
             var horizontal = new Vector3(velocity.X, 0.0f, velocity.Z);
 
             if (heading.HasValue)
@@ -752,16 +878,22 @@ namespace Mana.Code.Nodes
                 // Arrival damping only matters on the ground; in the air the pawn is committed.
                 if (distanceToDestination.HasValue && grounded)
                 {
-                    targetSpeed = MathF.Min(targetSpeed, distanceToDestination.Value / deltaSeconds);
+                    // Slowing in time to stop there, rather than running past and coming back.
+                    var stoppingSpeed = MathF.Sqrt(1.6f * GroundDeceleration() * distanceToDestination.Value);
+                    targetSpeed = MathF.Min(targetSpeed, MathF.Min(stoppingSpeed, distanceToDestination.Value / deltaSeconds));
                 }
 
-                var desired = heading.Value * targetSpeed;
-
-                // Toward the target rather than straight to it, at the rate that would take AccelerationSeconds
-                // to reach full speed. Working on the velocity vector means a sharp turn brakes and re-accelerates
-                // on its own instead of snapping to the new heading at full speed.
-                var control = grounded ? 1.0f : Math.Clamp(AirControl, 0.0f, 1.0f);
-                horizontal = MoveTowards(horizontal, desired, GroundAcceleration(targetSpeed) * control * deltaSeconds);
+                if (grounded)
+                {
+                    horizontal = SteerOnGround(horizontal, heading.Value, targetSpeed, deltaSeconds);
+                }
+                else
+                {
+                    // Toward the target rather than straight to it, at the rate that would take AccelerationSeconds
+                    // to reach full speed.
+                    var control = Math.Clamp(AirControl, 0.0f, 1.0f);
+                    horizontal = MoveTowards(horizontal, heading.Value * targetSpeed, GroundAcceleration(targetSpeed) * control * deltaSeconds);
+                }
             }
             else if (grounded)
             {
@@ -809,19 +941,19 @@ namespace Mana.Code.Nodes
                     // The support velocity is only the gravity counter; whatever speed is left from running
                     // is still being braked away and must not be discarded with it.
                     velocity.X += horizontal.X;
+                    velocity.Y += RiseAlong(body.GroundNormal, horizontal);
                     velocity.Z += horizontal.Z;
                 }
-                else if (velocity.Y < 0.0f)
+                else
                 {
-                    velocity.Y = 0.0f;
+                    velocity.Y = RiseAlong(body.GroundNormal, horizontal);
                 }
 
-                // Standing starts when the floor comes in reach of the ground probe, a quarter unit below the
-                // feet, and standing stops the fall. So the gap left is closed now, in one step: otherwise the
-                // pawn crept down it a frame of gravity at a time, sinking into place after every landing.
-                if (body.GroundDistance > GroundSnapSlop && body.GroundDistance < float.MaxValue)
+                // The gap left is closed now, in one step: otherwise the pawn crept down it a frame of gravity at a
+                // time, sinking into place after every landing.
+                if (gap > GroundSnapSlop && body.GroundDistance < float.MaxValue)
                 {
-                    velocity.Y = MathF.Min(velocity.Y, -(body.GroundDistance - GroundSnapSlop * 0.5f) / deltaSeconds);
+                    velocity.Y = MathF.Min(velocity.Y, -(gap - GroundSnapSlop * 0.5f) / deltaSeconds);
                 }
             }
             else
@@ -837,6 +969,58 @@ namespace Mana.Code.Nodes
             var solvedHorizontal = new Vector3(velocityBeforeInput.X, 0.0f, velocityBeforeInput.Z);
             CurrentSpeed = solvedHorizontal.Length();
             Position = body.FootPosition;
+        }
+
+        // On the ground a change of direction bends the way the pawn is already going, keeping its speed: easing the
+        // velocity straight across to the new heading instead cuts the corner, slowing down and sliding sideways while
+        // the character already faces the new way. Turning right round is a stop and a fresh start.
+        private Vector3 SteerOnGround(Vector3 horizontal, Vector3 heading, float targetSpeed, float deltaSeconds)
+        {
+            var rate = GroundAcceleration(targetSpeed);
+            var speed = horizontal.Length();
+            if (speed > MovingSpeedThreshold)
+            {
+                var angle = WrapRadians(MathF.Atan2(heading.X, heading.Z) - MathF.Atan2(horizontal.X, horizontal.Z));
+                if (MathF.Abs(angle) < ReverseDegrees.ToRadians())
+                {
+                    var yaw = MathF.Atan2(heading.X, heading.Z) - angle * MathF.Exp(-SteerRate * deltaSeconds);
+                    horizontal = new Vector3(MathF.Sin(yaw), 0.0f, MathF.Cos(yaw)) * speed;
+                    if (speed > targetSpeed)
+                    {
+                        rate = MathF.Max(rate, GroundDeceleration());
+                    }
+                }
+                else
+                {
+                    rate = MathF.Max(rate, GroundDeceleration());
+                }
+            }
+
+            return MoveTowards(horizontal, heading * targetSpeed, rate * deltaSeconds);
+        }
+
+        // The climb that keeps a horizontal velocity on the ground's own slope, so the pawn neither drives into a rise
+        // and is pushed out of it nor hops down a descent.
+        private static float RiseAlong(Vector3 groundNormal, Vector3 horizontal)
+        {
+            return -(groundNormal.X * horizontal.X + groundNormal.Z * horizontal.Z) / MathF.Max(groundNormal.Y, 0.5f);
+        }
+
+        // How far the capsule's lowest point rests above a slope: its round end touches uphill of the middle.
+        private static float RestingGap(ManaCharacterBody body)
+        {
+            return body.Radius * (1.0f / MathF.Max(body.GroundNormal.Y, 0.5f) - 1.0f);
+        }
+
+        // How hard the player asks to move: a stick part way over walks slower. Keys, and a walk order, are all the way.
+        private float DriveStrength()
+        {
+            var strength = new Vector2(DriveDirection.X, DriveDirection.Z).Length();
+            if (strength * strength <= DirectionEpsilon)
+            {
+                return 1.0f;
+            }
+            return MathF.Min(strength, 1.0f);
         }
 
         private float GroundAcceleration(float targetSpeed)
@@ -957,6 +1141,11 @@ namespace Mana.Code.Nodes
             var difference = WrapRadians(GetFacingYawFor(heading) - currentYaw);
             var maxTurn = TurnDegreesPerSecond.ToRadians() * deltaSeconds;
             var appliedTurn = Math.Clamp(difference, -maxTurn, maxTurn);
+            if (TurnEaseDegrees > 0.0f && MathF.Abs(difference) > TurnSettleRadians)
+            {
+                var share = 1.0f - MathF.Exp(-TurnDegreesPerSecond / TurnEaseDegrees * deltaSeconds);
+                appliedTurn = Math.Clamp(difference * share, -maxTurn, maxTurn);
+            }
 
             Rotation = new Vector3(Rotation.X, WrapRadians(currentYaw + appliedTurn), Rotation.Z);
         }
@@ -971,7 +1160,8 @@ namespace Mana.Code.Nodes
                 return;
             }
 
-            var turn = -Math.Clamp(DriveTurnInput, -1.0f, 1.0f) * TurnDegreesPerSecond.ToRadians() * deltaSeconds;
+            // A held key is an aim, so slower than turning to walk somewhere.
+            var turn = -Math.Clamp(DriveTurnInput, -1.0f, 1.0f) * TurnDegreesPerSecond.ToRadians() * 0.6f * deltaSeconds;
             Rotation = new Vector3(Rotation.X, WrapRadians(Rotation.Y + turn), Rotation.Z);
         }
 
@@ -1018,6 +1208,131 @@ namespace Mana.Code.Nodes
 
         /// <summary>Whether <see cref="AnimationOverride"/> loops; a crash plays once.</summary>
         public bool AnimationOverrideLoops { get; set; } = true;
+
+        // ---- Tuning: the gait ----
+        /// <summary>How quickly the legs follow a change of speed, seconds: a stop eases them home rather than freezing them.</summary>
+        private const float GaitEaseSeconds = 0.06f;
+        /// <summary>How much of the run's widest stride a rig with no jump clip holds in the air, going up and coming down.</summary>
+        private const float LeapUp = 0.7f;
+        private const float LeapDown = 0.45f;
+
+        /// <summary>
+        /// Poses the character for how it is really moving: standing, walking and running blended by speed on one shared
+        /// step, so it sets off, speeds up and stops without a clip starting over, and slow steps are short ones. False
+        /// when something else picks the clip (an override, a rig without these clips or with its own jump).
+        /// </summary>
+        private bool StepGait(float deltaSeconds)
+        {
+            var idle = Animation.FindClip(IdleClipName);
+            var walk = Animation.FindClip(WalkClipName);
+            var airborne = Body != null && !IsGrounded;
+            if (AnimationOverride != null || !MatchAnimationToSpeed || idle == null || walk == null
+                || walk.DurationSeconds <= 0.0 || WalkSpeed <= 0.0f
+                || (airborne && (Animation.HasClip(JumpClipName) || Animation.HasClip(FallClipName))))
+            {
+                if (gait != Gait.None)
+                {
+                    // Whatever plays next is a change of clip, even the one last shown.
+                    gait = Gait.None;
+                    activeLocomotionClip = null;
+                }
+                return false;
+            }
+
+            var run = Animation.FindClip(RunClipName) ?? walk;
+            var next = Gait.Ground;
+            if (airborne)
+            {
+                next = Gait.Air;
+            }
+            if (next != gait)
+            {
+                Animation.BeginCrossFade();
+                gait = next;
+                Animation.Looping = true;
+            }
+
+            idleSeconds += deltaSeconds;
+            if (idle.DurationSeconds > 0.0)
+            {
+                idleSeconds %= idle.DurationSeconds;
+            }
+
+            if (airborne)
+            {
+                // The legs caught at full stretch, less so on the way down; the run picks the step up from there on landing.
+                stridePhase = runWidestPhase;
+                stridingSpeed = CurrentSpeed;
+                var rising = Math.Clamp(0.5f + 0.5f * Body!.Velocity.Y / MathF.Max(GetJumpVelocity(), 0.01f), 0.0f, 1.0f);
+                var leap = LeapDown + (LeapUp - LeapDown) * rising;
+                Show(idle, idleSeconds, run, stridePhase * run.DurationSeconds, leap, 1.0f, 0.0f);
+                return true;
+            }
+
+            stridingSpeed += (CurrentSpeed - stridingSpeed) * (1.0f - MathF.Exp(-deltaSeconds / GaitEaseSeconds));
+            if (stridingSpeed < MovingSpeedThreshold && !IsMoving)
+            {
+                stridingSpeed = 0.0f;
+                stridePhase = 0.0f;
+            }
+
+            // The share of a full stride, and how far from the walk to the run. Short steps at a slow pace keep the legs
+            // stepping rather than wading; the square root splits the change between the step's length and its rate.
+            var stride = MathF.Sqrt(Math.Clamp(stridingSpeed / WalkSpeed, 0.0f, 1.0f));
+            var running = 0.0f;
+            if (RunSpeed > WalkSpeed)
+            {
+                running = Math.Clamp((stridingSpeed - WalkSpeed) / (RunSpeed - WalkSpeed), 0.0f, 1.0f);
+            }
+
+            // The ground a foot covers in one cycle while it is down, at this blend.
+            var walkCycle = ClipSpeed(WalkClipName, WalkSpeed) * (float)walk.DurationSeconds;
+            var runCycle = ClipSpeed(RunClipName, RunSpeed) * (float)run.DurationSeconds;
+            var cycle = (walkCycle + (runCycle - walkCycle) * running) * stride;
+            var cadence = 0.0f;
+            if (cycle > 1e-4f)
+            {
+                cadence = MathF.Min(stridingSpeed / cycle, MaxPlaybackSpeed / (float)walk.DurationSeconds);
+            }
+            stridePhase += cadence * deltaSeconds;
+            stridePhase -= MathF.Floor(stridePhase);
+
+            var walkTime = stridePhase * walk.DurationSeconds;
+            if (running > 0.0f)
+            {
+                Show(walk, walkTime, run, stridePhase * run.DurationSeconds, running,
+                    cadence * (float)walk.DurationSeconds, cadence * (float)run.DurationSeconds);
+            }
+            else
+            {
+                Show(idle, idleSeconds, walk, walkTime, stride, 1.0f, cadence * (float)walk.DurationSeconds);
+            }
+            return true;
+        }
+
+        // The clip with the larger share is the active one, with its rate: what an inspector or a remote copy is told.
+        private void Show(ManaAnimationClip first, double firstTime, ManaAnimationClip second, double secondTime, float weight,
+            float firstRate, float secondRate)
+        {
+            if (weight > 0.5f)
+            {
+                (first, firstTime, firstRate, second, secondTime) = (second, secondTime, secondRate, first, firstTime);
+                weight = 1.0f - weight;
+            }
+            Animation.Mix(first, firstTime, second, secondTime, weight);
+            Animation.PlaybackSpeed = firstRate;
+            ownsPlaybackSpeed = true;
+            activeLocomotionClip = first.Name;
+        }
+
+        private float ClipSpeed(string clipName, float unmeasured)
+        {
+            if (clipReferenceSpeeds.TryGetValue(clipName, out var measured) && measured > 0.0f)
+            {
+                return measured;
+            }
+            return unmeasured;
+        }
 
         private void SyncLocomotionClip()
         {

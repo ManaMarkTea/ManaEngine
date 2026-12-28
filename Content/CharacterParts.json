@@ -1,0 +1,178 @@
+{
+  "about": "Characters whose head, torso, arms and legs can be mixed (CharacterKit). A game adds its own in its Content/CharacterParts.json.",
+  "sources": [
+    {
+      "key": "hermit",
+      "name": "Hermit",
+      "model": "kenney_blocky-characters_20|character-a",
+      "skin": "tan",
+      "tags": [
+        "rugged"
+      ]
+    },
+    {
+      "key": "lumberjack",
+      "name": "Red Shirt",
+      "model": "kenney_blocky-characters_20|character-b",
+      "skin": "dark",
+      "tags": [
+        "casual"
+      ]
+    },
+    {
+      "key": "camper",
+      "name": "Camper",
+      "model": "kenney_blocky-characters_20|character-c",
+      "skin": "tan",
+      "tags": [
+        "casual",
+        "outdoors"
+      ]
+    },
+    {
+      "key": "dummy",
+      "name": "Crash Dummy",
+      "model": "kenney_blocky-characters_20|character-d",
+      "skin": "yellow",
+      "tags": [
+        "racing",
+        "robot"
+      ]
+    },
+    {
+      "key": "adventurer",
+      "name": "Adventurer",
+      "model": "kenney_blocky-characters_20|character-e",
+      "skin": "tan",
+      "tags": [
+        "casual",
+        "outdoors"
+      ]
+    },
+    {
+      "key": "student",
+      "name": "Student",
+      "model": "kenney_blocky-characters_20|character-f",
+      "skin": "dark",
+      "tags": [
+        "casual"
+      ]
+    },
+    {
+      "key": "robot-red",
+      "name": "Red Robot",
+      "model": "kenney_blocky-characters_20|character-g",
+      "skin": "metal",
+      "tags": [
+        "robot",
+        "scifi"
+      ]
+    },
+    {
+      "key": "robot-violet",
+      "name": "Violet Robot",
+      "model": "kenney_blocky-characters_20|character-h",
+      "skin": "metal",
+      "tags": [
+        "robot",
+        "scifi"
+      ]
+    },
+    {
+      "key": "doctor",
+      "name": "Doctor",
+      "model": "kenney_blocky-characters_20|character-i",
+      "skin": "tan",
+      "tags": [
+        "work"
+      ]
+    },
+    {
+      "key": "officer",
+      "name": "Officer",
+      "model": "kenney_blocky-characters_20|character-j",
+      "skin": "tan",
+      "tags": [
+        "work",
+        "uniform"
+      ]
+    },
+    {
+      "key": "cowboy",
+      "name": "Cowboy",
+      "model": "kenney_blocky-characters_20|character-k",
+      "skin": "tan",
+      "tags": [
+        "rugged",
+        "outdoors"
+      ]
+    },
+    {
+      "key": "zombie",
+      "name": "Zombie",
+      "model": "kenney_blocky-characters_20|character-l",
+      "skin": "green",
+      "tags": [
+        "monster"
+      ]
+    },
+    {
+      "key": "ranger",
+      "name": "Ranger",
+      "model": "kenney_blocky-characters_20|character-m",
+      "skin": "brown",
+      "tags": [
+        "outdoors",
+        "uniform"
+      ]
+    },
+    {
+      "key": "geisha",
+      "name": "Kimono",
+      "model": "kenney_blocky-characters_20|character-n",
+      "skin": "white",
+      "tags": [
+        "formal",
+        "warrior"
+      ]
+    },
+    {
+      "key": "caveman",
+      "name": "Swamp Man",
+      "model": "kenney_blocky-characters_20|character-o",
+      "skin": "teal",
+      "tags": [
+        "monster",
+        "rugged"
+      ]
+    },
+    {
+      "key": "pirate",
+      "name": "Pirate",
+      "model": "kenney_blocky-characters_20|character-p",
+      "skin": "tan",
+      "tags": [
+        "rugged",
+        "warrior"
+      ]
+    },
+    {
+      "key": "agent",
+      "name": "Agent",
+      "model": "kenney_blocky-characters_20|character-q",
+      "skin": "dark",
+      "tags": [
+        "formal"
+      ]
+    },
+    {
+      "key": "ninja",
+      "name": "Ninja",
+      "model": "kenney_blocky-characters_20|character-r",
+      "skin": "tan",
+      "tags": [
+        "warrior"
+      ]
+    }
+  ]
+}

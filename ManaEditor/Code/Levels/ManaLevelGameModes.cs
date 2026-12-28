@@ -52,6 +52,14 @@ namespace ManaEditor.Code.Levels
                 ModeType = typeof(Gameplay.Course.PlatformerCoop),
                 Create = () => new Gameplay.Course.PlatformerCoop()
             },
+            new Definition
+            {
+                Type = Mana.Code.GameModes.Characters.CharacterFieldMode.ModeType,
+                DisplayName = "Character Test Field",
+                Description = "Lines up every character there is to walk, run, jump and play its clips, and measures each. Q and E change the player's own.",
+                ModeType = typeof(Mana.Code.GameModes.Characters.CharacterFieldMode),
+                Create = () => new Mana.Code.GameModes.Characters.CharacterFieldMode()
+            },
             // The sample game (Samples/TargetPractice); a game of your own registers the same way.
             new Definition
             {

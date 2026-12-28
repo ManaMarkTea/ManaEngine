@@ -44,6 +44,7 @@ namespace Mana.Code.Automation
         private double _waitUntil;
         private bool _profileHolds;
         private Task? _pendingScreenshot;
+        private ManaPawnTrace? _pawnTrace;
 
         // record .. stop_record: every frame saved as <folder>/00000.jpg.. at a fixed step, for ffmpeg to join.
         private string? _recordFolder;
@@ -113,6 +114,7 @@ namespace Mana.Code.Automation
 
         public void Tick()
         {
+            _pawnTrace?.Capture();
             if (PaceSeconds is { } pace)
             {
                 _paceAhead += _paceClock.Elapsed.TotalSeconds;
@@ -404,6 +406,47 @@ namespace Mana.Code.Automation
                 if (command.Position is { Length: 3 } spot && Context.World.GameState.Player is { } walker)
                 {
                     walker.WalkTo(new Vector3(spot[0], spot[1], spot[2]));
+                }
+            });
+
+            Register("drive_player", command =>
+            {
+                // Movement keys held as a player would: [right, forward], name "run" or "jump"; no position lets go.
+                if (Context.World.GameState.Player is { } driven)
+                {
+                    driven.HeldMove = null;
+                    if (command.Position is { Length: >= 2 } keys)
+                    {
+                        driven.HeldMove = new Vector2(keys[0], keys[1]);
+                    }
+                    driven.HeldRun = command.Name?.Contains("run", StringComparison.OrdinalIgnoreCase) == true;
+                    driven.HeldJump = command.Name?.Contains("jump", StringComparison.OrdinalIgnoreCase) == true;
+                }
+            });
+
+            Register("change_character", command =>
+            {
+                // The player as another character, "pack|name" (kenney_mini-forest_1.0|character-archer).
+                var wanted = ManaCharacterId.Parse(command.Name);
+                if (Context.World.GameState.Player is { } changed)
+                {
+                    var done = changed.ChangeCharacter(wanted);
+                    ManaLog.WriteDiagnostic($"Command file: character {changed.Character}, changed {done}");
+                }
+            });
+
+            Register("trace_player", command =>
+            {
+                // Starts writing the character down every frame; with no path, stops and saves the CSV.
+                if (_pawnTrace is { } running)
+                {
+                    running.Save();
+                    ManaLog.WriteDiagnostic($"Command file: player traced to {running.Path}");
+                    _pawnTrace = null;
+                }
+                if (command.Path is { } path && Context.World.GameState.Player is { } traced)
+                {
+                    _pawnTrace = new ManaPawnTrace(traced, path);
                 }
             });
 

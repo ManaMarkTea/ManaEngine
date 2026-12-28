@@ -1,4 +1,5 @@
 using Mana.Code.UI.ManaUi;
+using ManaGraphics.Code.Graphics;
 using ManaUI;
 
 namespace ManaTests;
@@ -11,6 +12,17 @@ public static class WindowPlacementChecks
 {
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
+        var laptop = (0, 38, 1512, 850);
+        var fitted = ManaWindowStart.Fit((1800, 1080), laptop, shrink: true);
+        check("the main window opens whole on a small screen", fitted.X >= 0 && fitted.X + fitted.Width <= 1512
+            && fitted.Y - ManaWindowStart.TitleBar >= 38 && fitted.Y + fitted.Height <= 38 + 850, $"{fitted}");
+        check("in the middle, in its own shape", Math.Abs(fitted.X * 2 + fitted.Width - 1512) <= 1
+            && Math.Abs(fitted.Width / (double)fitted.Height - 1800.0 / 1080.0) < 0.01, $"{fitted}");
+        var kept = ManaWindowStart.Fit((1800, 1080), laptop, shrink: false);
+        check("a size asked for is kept, its title bar still on screen", (kept.Width, kept.Height) == (1800, 1080) && kept.Y - ManaWindowStart.TitleBar >= 38 && kept.X == 0, $"{kept}");
+        var roomy = ManaWindowStart.Fit((1800, 1080), (0, 0, 2560, 1400), shrink: true);
+        check("a big screen keeps the full size, centred", roomy == (380, 176, 1800, 1080), $"{roomy}");
+
         // Two 1920x1080 monitors side by side, the second to the right.
         var monitors = new List<(int X, int Y, int Width, int Height)> { (0, 0, 1920, 1080), (1920, 0, 1920, 1080) };
         var size = (480, 640);

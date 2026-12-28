@@ -136,7 +136,7 @@ namespace ManaEditor.Web
             layer.Children.Add(new AirportTrafficOverlay(() => Context.World.MainCamera));
             layer.Children.Add(new FlightSelectionOverlay(host.Root.Theme, () => Context.World.MainCamera));
             layer.Children.Add(PlanetReadoutManaView.Build(host.Root.Theme, () => Context.World.MainCamera));
-            host.Root.Content = layer;
+            host.Root.Content = ManaStatusBar.Under(layer, host.Root.Theme);
         }
 
         // The page's level selector is the same page without ?level=.

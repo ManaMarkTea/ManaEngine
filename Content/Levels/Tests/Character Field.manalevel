@@ -1,0 +1,1876 @@
+{
+  "format": "mana-level",
+  "version": 2,
+  "name": "Character Field",
+  "camera": {
+    "position": [
+      64,
+      6,
+      50
+    ],
+    "rotation": [
+      -0.3,
+      3.14159,
+      0
+    ]
+  },
+  "gameModes": [
+    {
+      "id": "759d318b28374b8085e9b5323b294c47",
+      "type": "CharacterField",
+      "properties": {
+        "lineUpNode": "Line-up",
+        "spacing": 1.3,
+        "laneLength": 16,
+        "characterHeight": 1,
+        "drill": "Laps"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": "1daf2716e3704970879597a2a20734f3",
+      "name": "Player Start",
+      "kind": "PlayerStart",
+      "position": [
+        64,
+        0.05,
+        57
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "character": {
+        "pack": "kenney_mini-characters",
+        "name": "character-male-a",
+        "height": 1.0
+      }
+    },
+    {
+      "id": "c7adc49233e24332ba010de04e69d659",
+      "name": "Floor",
+      "kind": "Shape",
+      "position": [
+        64,
+        -0.1,
+        70
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "shape": "Cube",
+      "color": [
+        0.55,
+        0.66,
+        0.52,
+        1
+      ],
+      "size": [
+        90,
+        0.2,
+        60
+      ],
+      "collision": {
+        "useVisualBounds": true
+      }
+    },
+    {
+      "id": "29152fcc87fc494c90f67e41de9709de",
+      "name": "Line-up",
+      "kind": "Group",
+      "position": [
+        42.5,
+        0.05,
+        64
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "children": []
+    },
+    {
+      "id": "49b65b8282bf42c69c06d4c6d8b624c9",
+      "name": "Distance lines, 2 m apart",
+      "kind": "Group",
+      "position": [
+        64,
+        0,
+        64
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "children": [
+        {
+          "id": "1b0171d7702e4243b2167b54e194a5bd",
+          "name": "0 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "c6b6c3c7c9954869872755e66b239c2e",
+          "name": "2 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "8134e5badfe647d88c6481e0b1af8f92",
+          "name": "4 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            4
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "6ef5509413184c2eac49718e1cc88185",
+          "name": "6 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            6
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "81d45a3e7bec47abab3c6fccb7abd9d8",
+          "name": "8 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            8
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "6f31ee14bc5745cb8e842a72c2cef11c",
+          "name": "10 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            10
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "85f8c60bd18240898873cf40051f4875",
+          "name": "12 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            12
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "a640ab444947407992ccdaa57c8613d7",
+          "name": "14 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            14
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        },
+        {
+          "id": "6069f50ecd0746acb0bd77e298b4eb33",
+          "name": "16 m",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.005,
+            16
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            46,
+            0.01,
+            0.08
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8ffbd0c8ecc74a0dab3f13e363dff0c4",
+      "name": "Slopes",
+      "kind": "Group",
+      "position": [
+        64,
+        0,
+        40
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "children": [
+        {
+          "id": "63145dfc9aab46a7a481209db9234db0",
+          "name": "Slope 10 degrees",
+          "kind": "Shape",
+          "position": [
+            -18,
+            0.42246375769957023,
+            2.971788076803317
+          ],
+          "rotation": [
+            -0.17453292519943295,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.3,
+            0.47,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            6.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "df8907e25fcb4c4a91cfcd61bc329678",
+          "name": "Slope 10 landing",
+          "kind": "Shape",
+          "position": [
+            -18,
+            0.9418890660015821,
+            6.908846518073248
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            2.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "6acf44c4f21e49fd8365d5c71dfffff2",
+          "name": "Slope 20 degrees",
+          "kind": "Shape",
+          "position": [
+            -15,
+            0.9320911678984154,
+            2.853279876690292
+          ],
+          "rotation": [
+            -0.3490658503988659,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.3,
+            0.47,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            6.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "40a8d563d77944718ec7423313b5ba49",
+          "name": "Slope 20 landing",
+          "kind": "Shape",
+          "position": [
+            -15,
+            1.9521208599540123,
+            6.638155724715451
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            2.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "0a66ff828ba44b68ae1c79d60cbf9c8d",
+          "name": "Slope 30 degrees",
+          "kind": "Shape",
+          "position": [
+            -12,
+            1.413397459621556,
+            2.648076211353316
+          ],
+          "rotation": [
+            -0.5235987755982988,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.3,
+            0.47,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            6.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "0d4e5532a70a4668928c2dcee63c951a",
+          "name": "Slope 30 landing",
+          "kind": "Shape",
+          "position": [
+            -12,
+            2.8999999999999995,
+            6.196152422706632
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            2.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "f74855e324de42f89e5b88bf628e5ceb",
+          "name": "Slope 40 degrees",
+          "kind": "Shape",
+          "position": [
+            -9,
+            1.85175838474772,
+            2.362412090325588
+          ],
+          "rotation": [
+            -0.6981317007977318,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.3,
+            0.47,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            6.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "15d36bf7bcb242f1ad60a4143b5d6658",
+          "name": "Slope 40 landing",
+          "kind": "Shape",
+          "position": [
+            -9,
+            3.7567256581192354,
+            5.596266658713868
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            2.0
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "01b59eb718a3477b8995b9c3eb62f224",
+      "name": "Steps",
+      "kind": "Group",
+      "position": [
+        59,
+        0,
+        42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "children": [
+        {
+          "id": "5f9d9f8a90f14b64aca225e5b7246884",
+          "name": "Step 0.1 m, 1",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.05,
+            0.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.1,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "61d3c5aaf82241bba674880bb7c3598e",
+          "name": "Step 0.1 m, 2",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.1,
+            0.6
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "f34b7dfa37af49409bc21bed618e0b15",
+          "name": "Step 0.1 m, 3",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.15000000000000002,
+            1.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.30000000000000004,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "1b250333a75e412bac66805563c9b895",
+          "name": "Step 0.1 m, 4",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.2,
+            1.7999999999999998
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.4,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "4f38c7a7752f42d3ad3058c0b0fd0985",
+          "name": "Step 0.1 m, 5",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.25,
+            2.4
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.5,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "b904a15168d84cee85d5e885fa4d4f32",
+          "name": "Step 0.1 m, 6",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.30000000000000004,
+            3.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.6000000000000001,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "d80fe4f49cec47f3814bdf70b2a94ac8",
+          "name": "Step 0.2 m, 1",
+          "kind": "Shape",
+          "position": [
+            3,
+            0.1,
+            0.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.2,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "52592774d4d44443b7c5c67bcba35fc7",
+          "name": "Step 0.2 m, 2",
+          "kind": "Shape",
+          "position": [
+            3,
+            0.2,
+            0.6
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.4,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "273927128f104c26aecb25d47e48a580",
+          "name": "Step 0.2 m, 3",
+          "kind": "Shape",
+          "position": [
+            3,
+            0.30000000000000004,
+            1.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.6000000000000001,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "58ceb124432346e48e30392f44c5dae6",
+          "name": "Step 0.2 m, 4",
+          "kind": "Shape",
+          "position": [
+            3,
+            0.4,
+            1.7999999999999998
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.8,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "84ad5c4396174f83914469e8307ce46f",
+          "name": "Step 0.2 m, 5",
+          "kind": "Shape",
+          "position": [
+            3,
+            0.5,
+            2.4
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            1.0,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "b7fec67455954d0e83b64e294cebe3e2",
+          "name": "Step 0.2 m, 6",
+          "kind": "Shape",
+          "position": [
+            3,
+            0.6000000000000001,
+            3.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            1.2000000000000002,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "c8fc5979412641a19d9e1b9a71cb194f",
+          "name": "Step 0.3 m, 1",
+          "kind": "Shape",
+          "position": [
+            6,
+            0.15,
+            0.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.3,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "d70be2c8e780419c95ad5ad92187007e",
+          "name": "Step 0.3 m, 2",
+          "kind": "Shape",
+          "position": [
+            6,
+            0.3,
+            0.6
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.6,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "c6d947cc5b884370b4e674035abb8f3d",
+          "name": "Step 0.3 m, 3",
+          "kind": "Shape",
+          "position": [
+            6,
+            0.44999999999999996,
+            1.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            0.8999999999999999,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "e324c5c1934141519fd5cc3f9204b66e",
+          "name": "Step 0.3 m, 4",
+          "kind": "Shape",
+          "position": [
+            6,
+            0.6,
+            1.7999999999999998
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            1.2,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "c096b3dd402145338c9301d0c17b38de",
+          "name": "Step 0.3 m, 5",
+          "kind": "Shape",
+          "position": [
+            6,
+            0.75,
+            2.4
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            1.5,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "3c61f60b67ef4c8fbc775745d2a4c270",
+          "name": "Step 0.3 m, 6",
+          "kind": "Shape",
+          "position": [
+            6,
+            0.8999999999999999,
+            3.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.55,
+            0.4,
+            0.62,
+            1
+          ],
+          "size": [
+            2.4,
+            1.7999999999999998,
+            0.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "90d12f1ef7f546418e1ef42ddff0dd73",
+      "name": "Jump blocks",
+      "kind": "Group",
+      "position": [
+        70,
+        0,
+        44
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "children": [
+        {
+          "id": "0d0db5a5bfa0478f8c79dfe4394762e1",
+          "name": "Block 0.5 m",
+          "kind": "Shape",
+          "position": [
+            0.0,
+            0.25,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            1.6,
+            0.5,
+            1.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "df60dc9dbf074236ba35f44e695decc2",
+          "name": "Block 0.75 m",
+          "kind": "Shape",
+          "position": [
+            2.2,
+            0.375,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            1.6,
+            0.75,
+            1.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "fb30ee5c3c02465486b55a073ba7a0be",
+          "name": "Block 1.0 m",
+          "kind": "Shape",
+          "position": [
+            4.4,
+            0.5,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            1.6,
+            1.0,
+            1.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "9c7ad3a657674559ba0432d80e8f48b1",
+          "name": "Block 1.25 m",
+          "kind": "Shape",
+          "position": [
+            6.6000000000000005,
+            0.625,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            1.6,
+            1.25,
+            1.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "b5f57cdcef694a9287fc42e6ffc24d58",
+          "name": "Block 1.5 m",
+          "kind": "Shape",
+          "position": [
+            8.8,
+            0.75,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            1.6,
+            1.5,
+            1.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "bdf051d5ffe44845b1801e66ea39f2c6",
+          "name": "Block 2.0 m",
+          "kind": "Shape",
+          "position": [
+            11.0,
+            1.0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.93,
+            0.55,
+            0.24,
+            1
+          ],
+          "size": [
+            1.6,
+            2.0,
+            1.6
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "61d9cf9972c54ca69526bbb12cf97113",
+      "name": "Gaps",
+      "kind": "Group",
+      "position": [
+        91,
+        0,
+        42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "children": [
+        {
+          "id": "2821d05698ca49b383a7b6759fc01c6b",
+          "name": "Gap 1 m, near side",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.4,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2,
+            0.8,
+            2
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "b75822b1a12b49c08005b71a6a8d59f2",
+          "name": "Gap 2 m, near side",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.4,
+            3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2,
+            0.8,
+            2
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "ea0e8a8cde9941188353edbd8b7a65dc",
+          "name": "Gap 3 m, near side",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.4,
+            7
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2,
+            0.8,
+            2
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "57aca614283f469e9328e048dbff2376",
+          "name": "Gap 4 m, near side",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.4,
+            12
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2,
+            0.8,
+            2
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "35c6098447c340abbe428c4f0a3d7a1a",
+          "name": "Gap 5 m, near side",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.4,
+            18
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2,
+            0.8,
+            2
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "49dd24c1b97b471fb3472b2fdbf7c48b",
+          "name": "Gaps' far end",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.4,
+            25
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2,
+            0.8,
+            2
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        },
+        {
+          "id": "f60f7c25ea354ce2b01e9fdc844c4855",
+          "name": "Gaps' first step",
+          "kind": "Shape",
+          "position": [
+            0,
+            0.2,
+            -1.4
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "shape": "Cube",
+          "color": [
+            0.82,
+            0.8,
+            0.72,
+            1
+          ],
+          "size": [
+            2,
+            0.4,
+            0.8
+          ],
+          "collision": {
+            "useVisualBounds": true
+          }
+        }
+      ]
+    }
+  ]
+}

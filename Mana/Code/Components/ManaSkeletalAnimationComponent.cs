@@ -19,6 +19,12 @@ namespace Mana
         private ManaAnimationClip? activeClip;
         private float blendRemainingSeconds;
 
+        // A second clip laid over the active one (see Mix), its place in time and its share of the pose.
+        private readonly Dictionary<string, ManaAnimationChannel> mixChannels = new(StringComparer.Ordinal);
+        private ManaAnimationClip? mixClip;
+        private double mixTimeSeconds;
+        private float mixWeight;
+
         public IReadOnlyList<ManaAnimationClip> Clips => clips;
         public ManaAnimationClip? ActiveClip => activeClip;
         public double TimeSeconds { get; set; }
@@ -42,6 +48,21 @@ namespace Mana
         public void AddClips(IEnumerable<ManaAnimationClip> newClips)
         {
             clips.AddRange(newClips);
+        }
+
+        /// <summary>Starts over with another rig's clips, once its nodes are under the owner.</summary>
+        internal void ChangeRig(IEnumerable<ManaAnimationClip> newClips)
+        {
+            clips.Clear();
+            clips.AddRange(newClips);
+            activeClip = null;
+            activeChannels.Clear();
+            mixClip = null;
+            mixChannels.Clear();
+            blendRemainingSeconds = 0.0f;
+            TimeSeconds = 0.0;
+            Looping = true;
+            RefreshBindPose();
         }
 
         // Re-walks the subtree to rebuild the node lookup and rest pose. Needed because the component
@@ -73,9 +94,52 @@ namespace Mana
             return true;
         }
 
+        public ManaAnimationClip? FindClip(string clipName)
+        {
+            return clips.FirstOrDefault(clip => string.Equals(clip.Name, clipName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Poses the rig between two clips, each at a time the caller keeps: <paramref name="weight"/> of the second over
+        /// the first. Called every frame by whoever drives it (a walk that grows into a run), so nothing restarts and
+        /// nothing cross-fades unless <see cref="BeginCrossFade"/> is asked for. <see cref="Play(string, bool)"/> ends it.
+        /// </summary>
+        public void Mix(ManaAnimationClip first, double firstTime, ManaAnimationClip second, double secondTime, float weight)
+        {
+            if (!ReferenceEquals(first, activeClip))
+            {
+                activeClip = first;
+                FillChannels(activeChannels, first);
+            }
+            if (!ReferenceEquals(second, mixClip))
+            {
+                mixClip = second;
+                FillChannels(mixChannels, second);
+            }
+            TimeSeconds = firstTime;
+            mixTimeSeconds = secondTime;
+            mixWeight = Math.Clamp(weight, 0.0f, 1.0f);
+            IsPlaying = true;
+        }
+
+        /// <summary>Eases from the pose the rig is in now to whatever it is given next, over <see cref="BlendDurationSeconds"/>.</summary>
+        public void BeginCrossFade() => CaptureBlendSource();
+
+        private static void FillChannels(Dictionary<string, ManaAnimationChannel> channels, ManaAnimationClip? clip)
+        {
+            channels.Clear();
+            if (clip != null)
+            {
+                foreach (var channel in clip.Channels)
+                {
+                    channels[channel.NodeName] = channel;
+                }
+            }
+        }
+
         public void Play(ManaAnimationClip? clip, bool restart = true)
         {
-            if (ReferenceEquals(clip, activeClip) && !restart)
+            if (ReferenceEquals(clip, activeClip) && mixClip == null && !restart)
             {
                 IsPlaying = true;
                 return;
@@ -86,14 +150,9 @@ namespace Mana
             CaptureBlendSource();
 
             activeClip = clip;
-            activeChannels.Clear();
-            if (clip != null)
-            {
-                foreach (var channel in clip.Channels)
-                {
-                    activeChannels[channel.NodeName] = channel;
-                }
-            }
+            mixClip = null;
+            mixChannels.Clear();
+            FillChannels(activeChannels, clip);
 
             if (restart)
             {
@@ -151,13 +210,14 @@ namespace Mana
                 return;
             }
 
-            if (IsPlaying)
+            // A mix is given its times each frame.
+            if (IsPlaying && mixClip == null)
             {
                 TimeSeconds += deltaTime.TotalSeconds * PlaybackSpeed;
             }
 
             var duration = activeClip.DurationSeconds;
-            if (duration > 0.0)
+            if (duration > 0.0 && mixClip == null)
             {
                 if (Looping)
                 {
@@ -206,14 +266,10 @@ namespace Mana
                 }
 
                 var bindPose = entry.Value;
-                var target = bindPose;
-
-                if (activeChannels.TryGetValue(entry.Key, out var channel))
+                var target = Sample(activeChannels, entry.Key, timeInTicks, bindPose);
+                if (mixClip != null && mixWeight > 0.0f)
                 {
-                    target = new BonePose(
-                        channel.SamplePosition(timeInTicks, bindPose.Position),
-                        channel.SampleRotation(timeInTicks, bindPose.Rotation),
-                        channel.SampleScale(timeInTicks, bindPose.Scale));
+                    target = BlendPoses(target, Sample(mixChannels, entry.Key, (float)(mixTimeSeconds * mixClip.TicksPerSecond), bindPose), mixWeight);
                 }
 
                 var pose = blendAlpha >= 1.0f || !blendFromPoses.TryGetValue(entry.Key, out var from)
@@ -225,6 +281,18 @@ namespace Mana
                     Matrix4x4.CreateFromQuaternion(pose.Rotation) *
                     Matrix4x4.CreateTranslation(pose.Position);
             }
+        }
+
+        private static BonePose Sample(Dictionary<string, ManaAnimationChannel> channels, string nodeName, float timeInTicks, BonePose bindPose)
+        {
+            if (!channels.TryGetValue(nodeName, out var channel))
+            {
+                return bindPose;
+            }
+            return new BonePose(
+                channel.SamplePosition(timeInTicks, bindPose.Position),
+                channel.SampleRotation(timeInTicks, bindPose.Rotation),
+                channel.SampleScale(timeInTicks, bindPose.Scale));
         }
 
         private static BonePose BlendPoses(BonePose from, BonePose to, float alpha)

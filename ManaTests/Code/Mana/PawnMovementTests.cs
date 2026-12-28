@@ -32,7 +32,71 @@ public static class PawnMovementChecks
         var pawn = new ManaPawnNode(new ManaContext(null!, null!, new ManaWorld()), Matrix4x4.Identity);
         Check("the run-up is quick but not instant", pawn.AccelerationSeconds is > 0.05f and < 0.5f, $"{pawn.AccelerationSeconds}s");
         Check("and stopping is crisper than starting", pawn.DecelerationSeconds < pawn.AccelerationSeconds);
+        Turning(check);
+        Readout(check);
         Check("the everyday pace is faster than it was", ManaPawnNode.DefaultWalkSpeed >= 6.5f && ManaPawnNode.DefaultRunSpeed > ManaPawnNode.DefaultWalkSpeed,
             $"{ManaPawnNode.DefaultWalkSpeed} / {ManaPawnNode.DefaultRunSpeed}");
+    }
+
+    // On a real floor: a corner is taken at speed, about-turn brakes, and letting go stops soon.
+    private static void Turning(Action<string, bool, string> check)
+    {
+        var world = new ManaWorld();
+        var context = new ManaContext(null!, null!, world) { DeferGpuUploads = true };
+        world.Context = context;
+        var physics = new ManaPhysics(context);
+        context.Physics = physics;
+        var floor = new ManaSceneNode(context, Matrix4x4.Identity);
+        floor.UpdateTransform();
+        physics.AddBoxBody(floor, new Vector3(1000.0f, 1.0f, 1000.0f), new Vector3(0.0f, -0.5f, 0.0f));
+        var pawn = new ManaPawnNode(context, Matrix4x4.Identity) { SkinningEnabled = false, Position = new Vector3(0.0f, 0.1f, 0.0f) };
+        pawn.EnablePhysics(radius: 0.36f, height: 2.0f);
+
+        var slowest = float.MaxValue;
+        void Go(Vector3 way, int frames)
+        {
+            slowest = float.MaxValue;
+            pawn.DriveDirection = way;
+            for (var frame = 0; frame < frames; frame++)
+            {
+                ManaTime.GlobalTime.DeltaTime = TimeSpan.FromSeconds(1.0 / 60.0);
+                pawn.UpdateTransform();
+                physics.Update();
+                slowest = MathF.Min(slowest, pawn.CurrentSpeed);
+            }
+        }
+
+        Go(Vector3.UnitX, 60);
+        check("a walk reaches its speed", MathF.Abs(pawn.CurrentSpeed - pawn.WalkSpeed) < pawn.WalkSpeed * 0.05f, $"{pawn.CurrentSpeed:0.00} of {pawn.WalkSpeed:0.00}");
+        var before = pawn.Position;
+        Go(Vector3.UnitZ, 30);
+        check("a corner keeps its speed", slowest > pawn.WalkSpeed * 0.8f, $"down to {slowest:0.00} of {pawn.WalkSpeed:0.00}");
+        var gone = pawn.Position - before;
+        check("and goes the new way at once", gone.Z > MathF.Abs(gone.X) * 2.0f, $"{gone}");
+        Go(-Vector3.UnitZ, 30);
+        check("turning right round brakes first", slowest < pawn.WalkSpeed * 0.5f, $"{slowest:0.00}");
+        Go(Vector3.Zero, 20);
+        check("letting go stops in a third of a second", pawn.CurrentSpeed < 0.1f, $"{pawn.CurrentSpeed:0.00}");
+    }
+
+    private static void Readout(Action<string, bool, string> check)
+    {
+        var frames = new Mana.Code.UI.ManaUi.ManaFrameReadout(2.0, 0.25);
+        for (var i = 0; i < 60; i++)
+        {
+            frames.Add(1.0 / 60.0);
+        }
+        check("the status bar reads the frame rate", Math.Abs(frames.FramesPerSecond - 60.0) < 0.5 && Math.Abs(frames.Milliseconds - 16.67) < 0.1, $"{frames.FramesPerSecond:0.0} {frames.Milliseconds:0.00}");
+        frames.Add(0.08);
+        for (var i = 0; i < 60; i++)
+        {
+            frames.Add(1.0 / 60.0);
+        }
+        check("and a stutter the average hides", Math.Abs(frames.SlowestMilliseconds - 80.0) < 0.1, $"{frames.SlowestMilliseconds:0.0}");
+        for (var i = 0; i < 90; i++)
+        {
+            frames.Add(1.0 / 60.0);
+        }
+        check("which goes again after two seconds", frames.SlowestMilliseconds < 17.0, $"{frames.SlowestMilliseconds:0.0}");
     }
 }

@@ -25,6 +25,35 @@ namespace Mana.Code.Nodes
             Components.Add(Animation);
         }
 
+        // The model's own nodes, told apart from whatever a game hangs on the actor (a cape, a name tag).
+        private List<ManaSceneNode>? rig;
+
+        /// <summary>Says that everything under the actor now is its model, which <see cref="TakeRig"/> replaces.</summary>
+        public void MarkRig() => rig = Children.ToList();
+
+        /// <summary>
+        /// Becomes another model in place: <paramref name="from"/>'s nodes, skin and clips move here and the old ones go,
+        /// so whatever holds this actor goes on holding it. Needs <see cref="MarkRig"/> once first.
+        /// </summary>
+        public void TakeRig(ManaSkeletalActorNode from)
+        {
+            foreach (var node in rig ?? [])
+            {
+                RemoveChild(node);
+            }
+            var taken = from.Children.ToList();
+            foreach (var node in taken)
+            {
+                from.RemoveChild(node);
+                AddChild(node);
+            }
+            rig = taken;
+            Skeleton = from.Skeleton;
+            skinnedMeshes.Clear();
+            skinnedMeshes.AddRange(from.skinnedMeshes);
+            Animation.ChangeRig(from.Animation.Clips);
+        }
+
         public void RegisterSkinnedMesh(ManaSkinnedMeshComponent skinnedMesh)
         {
             skinnedMeshes.Add(skinnedMesh);

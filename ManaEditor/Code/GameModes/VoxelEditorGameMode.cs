@@ -1,4 +1,5 @@
 using BepuPhysics.Collidables;
+using Mana.Code.UI.ManaUi;
 using ManaUI;
 using System.Linq;
 using Mana.Code.Components;
@@ -215,7 +216,7 @@ namespace Mana.Code.GameModes
                 playLayer.Children.Add(ManaUiPlayMenus.VrControl(() => !IsLoading));
             }
 #endif
-            host.Root.Content = new ManaUiPlayOverlay(workspace, playLayer, () => IsPlaying,
+            host.Root.Content = new ManaUiPlayOverlay(workspace, ManaStatusBar.Under(playLayer, host.Root.Theme), () => IsPlaying,
                 ManaUiPlayOverlay.EjectedBanner(host.Root.Theme, () => IsEjected, ToggleEject, () => _playMode?.Stop()));
         }
 

@@ -117,6 +117,32 @@ public static class CharacterScaleChecks
                 $"walk {hero.WalkSpeed:0.##}, jump {hero.JumpHeight:0.##}");
         }
 
+        // Changed in place: the same pawn, as tall and as fast, with the other's clips and none of its old parts.
+        var cast = service.Characters;
+        var changing = service.Spawn(service.Catalog[0], world, Vector3.Zero, null, usePhysics: false, targetHeight: 1.0f)!;
+        var pace = changing.WalkSpeed;
+        var badge = new ManaSceneNode(context, Matrix4x4.Identity) { Name = "Badge" };
+        changing.AddChild(badge);
+        foreach (var other in cast.GroupBy(character => character.Pack).Select(pack => pack.Last()))
+        {
+            var changed = changing.ChangeCharacter(other);
+            changing.TryGetBindPoseHeight(out var otherHeight);
+            Check($"a player becomes {other.Label} at the same height and pace", changed && changing.Character == other
+                && Near(otherHeight * changing.Scale.Y, 1.0f) && changing.WalkSpeed == pace && changing.Animation.HasClip(changing.WalkClipName),
+                $"{changed}, {otherHeight * changing.Scale.Y:0.###} tall, {changing.WalkSpeed}");
+        }
+        var fresh = service.Load(cast[^1], world, new ManaScene(context))!;
+        var parts = changing.Children.Count;
+        changing.ChangeCharacter(cast[0]);
+        changing.ChangeCharacter(cast[^1]);
+        Check("nothing of the old one stays, and what the game hung on the player does",
+            changing.Children.Count == parts && parts == fresh.Children.Count + 1 && changing.Children.Contains(badge), $"{changing.Children.Count}, {fresh.Children.Count}");
+        Check("a character this game does not have changes nothing", !changing.ChangeCharacter(new ManaCharacterId("../other", "x")) && changing.Character == cast[^1]);
+        Check("a character is kept and read back as text", ManaCharacterId.Parse(cast[0].ToString()) == cast[0] && ManaCharacterId.Parse("nonsense") == default
+            && new ManaCharacterId("kenney_mini-forest_1.0", "character-archer") is { Label: "Archer", PackLabel: "Mini Forest" });
+
+        Mixing(service, world, context, Check);
+
         // Play with a start that names no character still gets the start's height: a metre unless it says.
         var start = new ManaPlayerStartNode(context, Vector3.Zero);
         Check("a new player start asks for a one-metre character", Near(start.CharacterHeight, ManaPlayerStartNode.DefaultCharacterHeight));
@@ -131,5 +157,38 @@ public static class CharacterScaleChecks
         start.CharacterHeight = 0.0f;
         var ownSize = service.SpawnFor(start, world, Vector3.Zero, null, usePhysics: false);
         Check("and a height of 0 keeps the model's own size", ownSize != null && Near(ownSize.Scale.Y, 1.0f), $"{ownSize?.Scale}");
+    }
+
+    // A head from one, arms from another: the pieces hang on one skeleton, which walks as before.
+    private static void Mixing(CharacterSpawnService service, ManaWorld world, ManaContext context, Action<string, bool, string> check)
+    {
+        IManaCharacterCast cast = service;
+        check("the engine's blocky characters can be mixed", cast.Sources.Count >= 18, $"{cast.Sources.Count}");
+        var mixed = ManaCharacterMix.Of(["pirate", "robot-red", "zombie", "ninja"]);
+        check("a mix of pieces there are is a character; one with a piece there is not, is not", cast.Has(mixed)
+            && !cast.Has(ManaCharacterMix.With(mixed, ManaCharacterSlot.Arms, "nobody")) && !cast.Has(new ManaCharacterId("mix", "pirate")), "");
+
+        var player = service.Spawn(service.Catalog[0], world, Vector3.Zero, null, usePhysics: false, targetHeight: 1.0f)!;
+        var changed = player.ChangeCharacter(mixed);
+        player.TryGetBindPoseHeight(out var height);
+        check("a player becomes the mix, as tall as before", changed && player.Character == mixed && MathF.Abs(height * player.Scale.Y - 1.0f) < 0.02f,
+            $"{changed} {service.LastError} {height * player.Scale.Y:0.###}");
+        int Meshes(string limb)
+        {
+            var bone = Mana.Code.Models.ManaPrefabs.Find(player, limb);
+            return (bone?.GetComponents<MeshRendererComponent>().Count() ?? 0)
+                + (bone?.Children.Where(child => child.Name == limb + " piece").Sum(child => child.GetComponents<MeshRendererComponent>().Count()) ?? 0);
+        }
+        var limbs = new[] { "head", "torso", "arm-left", "arm-right", "leg-left", "leg-right" };
+        check("every limb wears one piece", limbs.All(limb => Meshes(limb) == 1), string.Join(" ", limbs.Select(Meshes)));
+        check("and it walks", player.Animation.HasClip(player.WalkClipName) && player.Animation.Play(player.WalkClipName), "");
+
+        var random = new Random(7);
+        var pirates = Enumerable.Range(0, 40).Select(_ => ManaCharacterMix.Parts(ManaCharacterMix.Random(cast.Sources, "robot", random))!).ToList();
+        ManaCharacterSource Of(string key) => cast.Sources.First(source => source.Key == key);
+        check("a shuffle in a style uses only that style", pirates.All(keys => keys.All(key => Of(key).Tags.Contains("robot"))), "");
+        var any = Enumerable.Range(0, 40).Select(_ => ManaCharacterMix.Random(cast.Sources, null, random)).ToList();
+        check("a shuffle gives different characters, their hands matching their faces", any.Distinct().Count() > 30
+            && any.All(id => Of(ManaCharacterMix.Parts(id)![0]).Skin == Of(ManaCharacterMix.Parts(id)![2]).Skin), "");
     }
 }
