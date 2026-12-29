@@ -66,7 +66,7 @@ namespace Mana.Code.Models
         {
             root.UpdateTransform();
             var source = root;
-            if (root.Children.Count == 1 && !Renderers(root).Any() && root.GetComponent<ManaPlantComponent>() == null)
+            if (root.Children.Count == 1 && !Renderers(root).Any() && root.GetComponent<ManaPlantComponent>() == null && root.GetComponent<ManaBuildingComponent>() == null)
             {
                 source = root.Children[0];
             }
@@ -177,15 +177,17 @@ namespace Mana.Code.Models
                 });
             }
             var plant = node.GetComponent<ManaPlantComponent>();
+            var building = node.GetComponent<ManaBuildingComponent>();
             foreach (var child in node.Children)
             {
-                // A plant's copy grows its own mesh.
-                if (plant?.Made(child) != true)
+                // A plant's copy grows its own mesh, and a building's puts up its own.
+                if (plant?.Made(child) != true && building?.Made(child) != true)
                 {
                     copy.AddChild(Copy(context, child));
                 }
             }
             plant?.CopyTo(copy);
+            building?.CopyTo(copy);
             return copy;
         }
 

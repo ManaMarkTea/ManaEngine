@@ -43,6 +43,19 @@ namespace ManaCore.Graphics
         /// <summary>Sample the maps without blending texels -- pixel art stays crisp instead of blurring.</summary>
         public bool NearestFiltering { get; init; }
 
+        /// <summary>
+        /// Picture coordinates as a merged or generated mesh should keep them: none at all where every one is zero, which
+        /// draws the same and is eight bytes a vertex less to hold.
+        /// </summary>
+        public static Vector2[] Used(Vector2[] coordinates)
+        {
+            if (System.Runtime.InteropServices.MemoryMarshal.Cast<Vector2, float>(coordinates.AsSpan()).IndexOfAnyExcept(0.0f) < 0)
+            {
+                return [];
+            }
+            return coordinates;
+        }
+
         /// <summary>The same mesh with other vertex colours.</summary>
         public ManaMeshCpuData WithColors(Vector4[] colors) => new()
         {

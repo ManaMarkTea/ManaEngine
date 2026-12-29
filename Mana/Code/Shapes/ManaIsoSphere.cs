@@ -19,6 +19,13 @@ namespace Mana.Code.Shapes
         {
             base.GenerateData();
 
+            var shape = (Radius, Math.Clamp(RecursionLevel, 0, 5), DefaultVertexColor);
+            if (Made.TryGetValue(shape, out var made) && made.TryGetTarget(out var known))
+            {
+                SetCpuData(known);
+                return;
+            }
+
             Vector3[] vertices = new Vector3[0];
             List<Vector3> vertList = new List<Vector3>();
             Dictionary<long, int> middlePointIndexCache = new Dictionary<long, int>();
@@ -133,7 +140,11 @@ namespace Mana.Code.Shapes
             };
 
             SetCpuData(meshData);
+            Made[shape] = new WeakReference<ManaMeshCpuData>(meshData);
         }
+
+        // Balls made alike share one copy of their geometry, as ManaSphere's do.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(float Radius, int Level, Vector4 Color), WeakReference<ManaMeshCpuData>> Made = new();
 
         // return index of point in the middle of p1 and p2
         private static int getMiddlePoint(int p1, int p2, ref List<Vector3> vertices, ref Dictionary<long, int> cache, float radius)

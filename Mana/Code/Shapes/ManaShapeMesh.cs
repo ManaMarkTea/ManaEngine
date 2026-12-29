@@ -1,3 +1,6 @@
+using System.Buffers;
+using ManaCore.Graphics;
+
 namespace Mana.Code.Shapes
 {
     /// <summary>
@@ -44,7 +47,7 @@ namespace Mana.Code.Shapes
         protected override void GenerateData()
         {
             base.GenerateData();
-            var builder = new ManaShapeMeshBuilder(DynamicGeometryContainer);
+            using var builder = new ManaShapeMeshBuilder();
             _build(builder);
             IsEmpty = builder.IsEmpty;
             // An empty mesh still needs bounds and a triangle to be a valid one; this one is out of sight.
@@ -54,19 +57,143 @@ namespace Mana.Code.Shapes
             }
             MinSize = builder.Min;
             MaxSize = builder.Max;
-            // CPU data only: the WebGPU backend uploads from it. The build graph (an object per vertex) is dropped: a
-            // rally stage's forest kept ~900 MB of it alive, and an iPhone ran out of memory loading it.
-            PublishGeneratedGeometry();
+            // Straight to flat arrays, never through DynamicGeometryContainer: its object per vertex made a rally stage
+            // allocate gigabytes while loading, and a browser tab ran out of memory.
+            SetCpuData(builder.Data());
         }
     }
 
-    public sealed class ManaShapeMeshBuilder
+    /// <summary>
+    /// Takes the shapes of a <see cref="ManaShapeMesh"/>. Corners alike in place, normal and colour are kept once, so a flat
+    /// quad has four and smooth ground has one per crossing instead of six.
+    /// </summary>
+    public sealed class ManaShapeMeshBuilder : IDisposable
     {
-        private readonly ManaDynamicGeometryContainer _geometry;
+        // ---- Tuning ----
+        /// <summary>Two halves of a quad are one flat face when the cosine between their normals is over this.</summary>
+        private const float Flat = 0.999999f;
+        private const int FirstVertices = 256;
 
-        internal ManaShapeMeshBuilder(ManaDynamicGeometryContainer geometry)
+        private readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector4 Color);
+
+        // Borrowed, and handed back by Dispose: meshes are built by the hundred.
+        private Vertex[] _vertices = ArrayPool<Vertex>.Shared.Rent(FirstVertices);
+        private uint[] _indices = ArrayPool<uint>.Shared.Rent(FirstVertices);
+        // Finds a corner by its hash: the vertex's number plus one, 0 where empty; twice as long as there are vertices.
+        private int[] _table = NewTable(FirstVertices * 2);
+        private int _tableSize = FirstVertices * 2;
+        private int _vertexCount;
+        private int _indexCount;
+
+        internal ManaShapeMeshBuilder()
         {
-            _geometry = geometry;
+        }
+
+        public void Dispose()
+        {
+            ArrayPool<Vertex>.Shared.Return(_vertices);
+            ArrayPool<uint>.Shared.Return(_indices);
+            ArrayPool<int>.Shared.Return(_table);
+            _vertices = [];
+            _indices = [];
+            _table = [];
+        }
+
+        /// <summary>The mesh so far, without picture coordinates: shapes have none.</summary>
+        internal ManaMeshCpuData Data()
+        {
+            var positions = new Vector3[_vertexCount];
+            var normals = new Vector3[_vertexCount];
+            var colors = new Vector4[_vertexCount];
+            for (var i = 0; i < _vertexCount; i++)
+            {
+                ref readonly var vertex = ref _vertices[i];
+                positions[i] = vertex.Position;
+                normals[i] = vertex.Normal;
+                colors[i] = vertex.Color;
+            }
+            return new ManaMeshCpuData
+            {
+                Positions = positions, Normals = normals, Colors = colors, Indexes = _indices.AsSpan(0, _indexCount).ToArray(),
+                TextureCoordinates0 = [], TextureCoordinates1 = []
+            };
+        }
+
+        private static int[] NewTable(int size)
+        {
+            var table = ArrayPool<int>.Shared.Rent(size);
+            Array.Clear(table, 0, size);
+            return table;
+        }
+
+        private void Add(in Vertex corner)
+        {
+            if (_indexCount == _indices.Length)
+            {
+                Grow(ref _indices, _indexCount);
+            }
+            var slot = Slot(corner);
+            var found = _table[slot] - 1;
+            if (found < 0)
+            {
+                if (_vertexCount == _vertices.Length)
+                {
+                    Grow(ref _vertices, _vertexCount);
+                }
+                found = _vertexCount++;
+                _vertices[found] = corner;
+                _table[slot] = _vertexCount;
+                if (_vertexCount * 2 > _tableSize)
+                {
+                    ArrayPool<int>.Shared.Return(_table);
+                    _tableSize *= 2;
+                    _table = NewTable(_tableSize);
+                    for (var i = 0; i < _vertexCount; i++)
+                    {
+                        _table[Slot(_vertices[i])] = i + 1;
+                    }
+                }
+            }
+            _indices[_indexCount++] = (uint)found;
+        }
+
+        /// <summary>Where the corner is in the table, or the empty place it belongs.</summary>
+        private int Slot(in Vertex corner)
+        {
+            var hash = 14695981039346656037UL;
+            // Adding zero turns -0 into 0: they are equal, so they must hash alike.
+            Mix(corner.Position.X);
+            Mix(corner.Position.Y);
+            Mix(corner.Position.Z);
+            Mix(corner.Normal.X);
+            Mix(corner.Normal.Y);
+            Mix(corner.Normal.Z);
+            Mix(corner.Color.X);
+            Mix(corner.Color.Y);
+            Mix(corner.Color.Z);
+            Mix(corner.Color.W);
+            var slot = (int)((hash ^ (hash >> 32)) & (uint)(_tableSize - 1));
+            while (_table[slot] != 0 && !Same(_vertices[_table[slot] - 1], corner))
+            {
+                slot = (slot + 1) & (_tableSize - 1);
+            }
+            return slot;
+
+            void Mix(float value)
+            {
+                hash = (hash ^ BitConverter.SingleToUInt32Bits(value + 0.0f)) * 0x9E3779B97F4A7C15UL;
+                hash ^= hash >> 29;
+            }
+        }
+
+        private static bool Same(in Vertex a, in Vertex b) => a.Position == b.Position && a.Normal == b.Normal && a.Color == b.Color;
+
+        private static void Grow<T>(ref T[] array, int used)
+        {
+            var bigger = ArrayPool<T>.Shared.Rent(used * 2);
+            Array.Copy(array, bigger, used);
+            ArrayPool<T>.Shared.Return(array);
+            array = bigger;
         }
 
         public Vector3 Min { get; private set; } = new(float.MaxValue);
@@ -95,21 +222,15 @@ namespace Mana.Code.Shapes
         /// <summary>A triangle in the supplied winding order with unit normals at its three corners.</summary>
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector4 color, Vector3 normalA, Vector3 normalB, Vector3 normalC)
         {
-            var va = _geometry.AddVertex(Vertex(a, normalA, color));
-            var vb = _geometry.AddVertex(Vertex(b, normalB, color));
-            var vc = _geometry.AddVertex(Vertex(c, normalC, color));
-            _geometry.CreateFacesFromTriangle(va, vb, vc);
-            Min = Vector3.Min(Min, Vector3.Min(a, Vector3.Min(b, c)));
-            Max = Vector3.Max(Max, Vector3.Max(a, Vector3.Max(b, c)));
+            Triangle(a, b, c, color, color, color, normalA, normalB, normalC);
         }
 
         /// <summary>A triangle with a colour at each corner, blended across it (soft edges between bands of ground).</summary>
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector4 colorA, Vector4 colorB, Vector4 colorC, Vector3 normalA, Vector3 normalB, Vector3 normalC)
         {
-            var va = _geometry.AddVertex(Vertex(a, normalA, colorA));
-            var vb = _geometry.AddVertex(Vertex(b, normalB, colorB));
-            var vc = _geometry.AddVertex(Vertex(c, normalC, colorC));
-            _geometry.CreateFacesFromTriangle(va, vb, vc);
+            Add(new Vertex(a, normalA, colorA));
+            Add(new Vertex(b, normalB, colorB));
+            Add(new Vertex(c, normalC, colorC));
             Min = Vector3.Min(Min, Vector3.Min(a, Vector3.Min(b, c)));
             Max = Vector3.Max(Max, Vector3.Max(a, Vector3.Max(b, c)));
         }
@@ -139,6 +260,24 @@ namespace Mana.Code.Shapes
 
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector4 color, Vector3 outward)
         {
+            var first = Vector3.Cross(b - a, c - a);
+            var second = Vector3.Cross(c - a, d - a);
+            // A flat quad is one face: its halves' normals differ by rounding alone, and one normal lets them share corners.
+            if (first.LengthSquared() >= 1e-14f && second.LengthSquared() >= 1e-14f)
+            {
+                var normal = Vector3.Normalize(first);
+                if (Vector3.Dot(normal, Vector3.Normalize(second)) > Flat)
+                {
+                    if (Vector3.Dot(normal, outward) < 0)
+                    {
+                        (b, d) = (d, b);
+                        normal = -normal;
+                    }
+                    Triangle(a, b, c, color, normal, normal, normal);
+                    Triangle(a, c, d, color, normal, normal, normal);
+                    return;
+                }
+            }
             Triangle(a, b, c, color, outward);
             Triangle(a, c, d, color, outward);
         }
@@ -280,14 +419,5 @@ namespace Mana.Code.Shapes
         }
 
         private static Vector4 Shade(float amount) => new(amount, amount, amount, 1.0f);
-
-        private static ManaGeometryVertex Vertex(Vector3 position, Vector3 normal, Vector4 color) => new()
-        {
-            Position = position,
-            Normal = normal,
-            Color = color,
-            TexCoord0 = Vector2.Zero,
-            TexCoord1 = Vector2.Zero
-        };
     }
 }

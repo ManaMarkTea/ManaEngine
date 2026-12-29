@@ -109,6 +109,7 @@ public static class TestRunner
         ("Mana", "scatter", ScatterChecks.Run),
         ("Mana", "recording, runs and saves", RecordingChecks.Run),
         ("Mana", "plants", PlantChecks.Run),
+        ("Mana", "buildings", BuildingChecks.Run),
         ("Mana", "crowd", CrowdChecks.Run),
         ("Mana", "roads", RoadChecks.Run),
         ("Mana", "texture library", TextureLibraryChecks.Run),

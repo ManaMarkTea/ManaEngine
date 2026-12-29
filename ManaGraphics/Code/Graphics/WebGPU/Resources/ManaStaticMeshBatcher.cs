@@ -186,7 +186,7 @@ public sealed class ManaStaticMeshBatcher
         var merged = new ManaMeshCpuData
         {
             Positions = positions, Normals = normals, Colors = colors, Indexes = indexes,
-            TextureCoordinates0 = uv0, TextureCoordinates1 = uv1,
+            TextureCoordinates0 = ManaMeshCpuData.Used(uv0), TextureCoordinates1 = ManaMeshCpuData.Used(uv1),
             AlbedoTexturePath = template.AlbedoTexturePath,
             NormalTexturePath = template.NormalTexturePath,
             EmissionTexturePath = template.EmissionTexturePath,

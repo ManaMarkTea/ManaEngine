@@ -1,0 +1,484 @@
+{
+  "format": "mana-level",
+  "version": 2,
+  "name": "Buildings",
+  "camera": {
+    "position": [232, 34, 352],
+    "rotation": [-0.2, 0, 0]
+  },
+  "nodes": [
+    {
+      "id": "e7ce5ab285895277b46c32996570e014",
+      "name": "Ground",
+      "kind": "Shape",
+      "position": [232, -0.5, 232],
+      "rotation": [0, 0, 0],
+      "scale": [400, 1, 260],
+      "shape": "Cube",
+      "size": [1, 1, 1],
+      "color": [0.42, 0.43, 0.45, 1]
+    },
+    {
+      "id": "704baf5fb6925f32afb82635ff172a73",
+      "name": "Hotels",
+      "kind": "Group",
+      "position": [232, 0, 232],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "children": [
+        {
+          "id": "5d41aa901a315f0886349bb961ff75c3",
+          "name": "Hotel 1",
+          "kind": "Group",
+          "position": [-84.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "5cc04599dccd5cc6bc98dc3d68c93e20",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "277b83b121505ec4a3a1719e01eb3fda",
+          "name": "Hotel 2",
+          "kind": "Group",
+          "position": [-60.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "3514c3d29b8f599699ea9a123e86e255",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "e2d63aec48265517a2076d37a6a580f3",
+          "name": "Hotel 3",
+          "kind": "Group",
+          "position": [-36.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "a00fa5f3c2615646b9dd82385b981dd8",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "9992413d57155bcaa9551e13d6840dc9",
+          "name": "Hotel 4",
+          "kind": "Group",
+          "position": [-12.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "7a5fbed38b5852abbdfcf604ef8abbb8",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "42673342433951e892b6be36d98b253b",
+          "name": "Hotel 5",
+          "kind": "Group",
+          "position": [12.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "2dc2d1e8554c5c63a45918936e2a24f7",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 5
+              }
+            }
+          ]
+        },
+        {
+          "id": "a368bd2ec8055a4f91e9d5a79c1a361b",
+          "name": "Hotel 6",
+          "kind": "Group",
+          "position": [36.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "22a0c63d02cd5c44bb9be66fcb7430dc",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 6
+              }
+            }
+          ]
+        },
+        {
+          "id": "8efb0d13a88255fda1700063339e7cd5",
+          "name": "Hotel 7",
+          "kind": "Group",
+          "position": [60.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "d56fb3bca1a8556d844c7ba249185c87",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 7
+              }
+            }
+          ]
+        },
+        {
+          "id": "5b7d3369272f53ed96112238dc611d1b",
+          "name": "Hotel 8",
+          "kind": "Group",
+          "position": [84.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "65746fc7c5be5e8db7372f63458579b9",
+              "type": "Building",
+              "properties": {
+                "style": "Hotel",
+                "seed": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "7c6751756d455e44b71ab5dabf3dcb10",
+      "name": "Towers",
+      "kind": "Group",
+      "position": [232, 0, 177],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "children": [
+        {
+          "id": "c965de0d9fc250efa598aa2841f7a378",
+          "name": "Tower 1",
+          "kind": "Group",
+          "position": [-119.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "4efd6e693fd755459d72ae787c165c33",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "bdef282d86f75de5bd4292ed073d7eca",
+          "name": "Tower 2",
+          "kind": "Group",
+          "position": [-85.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "fbcdfacccae35b80b8bfec1e9fc995e9",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "0ef837acf1b45cca9a4dd2c2bd176c00",
+          "name": "Tower 3",
+          "kind": "Group",
+          "position": [-51.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "1abc3afa98ea522da3cfa39d152c5d40",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "9461d2ab79c352828beafc73e9443b73",
+          "name": "Tower 4",
+          "kind": "Group",
+          "position": [-17.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "bc8f208bfbd054a2b64e3b718edcee87",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "8f17128b80be53799be433a449f90dc1",
+          "name": "Tower 5",
+          "kind": "Group",
+          "position": [17.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "551441b8c12a59cda1b4ebebd714a9ec",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 5
+              }
+            }
+          ]
+        },
+        {
+          "id": "278562f5951753498f43c014ca9e716b",
+          "name": "Tower 6",
+          "kind": "Group",
+          "position": [51.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "1104fffa51c7531fbfa3d3c70d112eaf",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 6
+              }
+            }
+          ]
+        },
+        {
+          "id": "533936802eae5782bafb700b1f2abad5",
+          "name": "Tower 7",
+          "kind": "Group",
+          "position": [85.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "30c4435ab9ea5122bb43021277ef1ca9",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 7
+              }
+            }
+          ]
+        },
+        {
+          "id": "ce8825d23bb85987a8d01c5a060ba53e",
+          "name": "Tower 8",
+          "kind": "Group",
+          "position": [119.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "4b8372a68efb59679f26e147c7b34b42",
+              "type": "Building",
+              "properties": {
+                "style": "Tower",
+                "seed": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5696d42cd2b2508da5e005a4d59a6e4c",
+      "name": "Houses",
+      "kind": "Group",
+      "position": [232, 0, 277],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "children": [
+        {
+          "id": "ce0a7750812553fc9f2ce562f1198941",
+          "name": "House 1",
+          "kind": "Group",
+          "position": [-56.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "e69e177e5952529ebf4d37beabb4b26d",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "03f5ee1a09225375b9d672429ad3da00",
+          "name": "House 2",
+          "kind": "Group",
+          "position": [-40.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "f1f297ecdb4b5cbe8c7fee2569d3a415",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "dba2f39da1b352dd98e98f22e162a3c9",
+          "name": "House 3",
+          "kind": "Group",
+          "position": [-24.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "de3cc8f9e30958ce863b851fcbd81aff",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "2d46664ebcae5ccd9697739f9607569e",
+          "name": "House 4",
+          "kind": "Group",
+          "position": [-8.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "624f9ab3cd2e593eb8415221ad3f6399",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "7765fe038b9556448a07a6fe98866b3f",
+          "name": "House 5",
+          "kind": "Group",
+          "position": [8.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "02d830d1e09d5dceb7643eb4ba219276",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 5
+              }
+            }
+          ]
+        },
+        {
+          "id": "7f9c8180511652ee972037d28994e530",
+          "name": "House 6",
+          "kind": "Group",
+          "position": [24.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "d55c4097ab5f53ffbaffdaedd080a66f",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 6
+              }
+            }
+          ]
+        },
+        {
+          "id": "d44a66b12bbc57038819c9456755b1d1",
+          "name": "House 7",
+          "kind": "Group",
+          "position": [40.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "c791d19a57d25678b73b2047446d5ece",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 7
+              }
+            }
+          ]
+        },
+        {
+          "id": "4faa26a995de5b88a7a4e5ce1c573ef0",
+          "name": "House 8",
+          "kind": "Group",
+          "position": [56.0, 0, 0],
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1],
+          "scripts": [
+            {
+              "id": "38b5f8b2b28f54e89e911055ba4c1805",
+              "type": "Building",
+              "properties": {
+                "style": "House",
+                "seed": 8
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -87,8 +87,8 @@ namespace Mana.Code
                 Positions = positions,
                 Normals = normals,
                 Colors = colors,
-                TextureCoordinates0 = texCoords0,
-                TextureCoordinates1 = texCoords1,
+                TextureCoordinates0 = ManaMeshCpuData.Used(texCoords0),
+                TextureCoordinates1 = ManaMeshCpuData.Used(texCoords1),
                 Indexes = indexes,
                 Unshared = unshared
             };

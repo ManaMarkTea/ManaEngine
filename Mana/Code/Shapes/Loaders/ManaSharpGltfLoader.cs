@@ -339,8 +339,8 @@ namespace Mana.Code.Shapes.Loaders
                 Positions = positions.ToArray(),
                 Normals = normals.ToArray(),
                 Colors = colors.ToArray(),
-                TextureCoordinates0 = uv0.ToArray(),
-                TextureCoordinates1 = uv1.ToArray(),
+                TextureCoordinates0 = ManaMeshCpuData.Used(uv0.ToArray()),
+                TextureCoordinates1 = ManaMeshCpuData.Used(uv1.ToArray()),
                 AlbedoTexturePath = null,
                 AlbedoTextureBytes = bakeMaterialColors ? null : GetChannelTextureBytes(firstMaterial),
                 AlbedoFactor = bakeMaterialColors ? Vector4.One : firstMaterial?.Albedo.Value

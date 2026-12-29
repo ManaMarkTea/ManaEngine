@@ -1,4 +1,7 @@
-﻿namespace Mana.Code.Shapes
+﻿using System.Collections.Concurrent;
+using ManaCore.Graphics;
+
+namespace Mana.Code.Shapes
 {
     public class ManaSphere : ManaProceduralMesh
     {
@@ -8,6 +11,12 @@
 
         public Vector2 TextureScale = new Vector2(4, 2);
         public Vector2 TextureOffset = new Vector2(0.0f, -0.5f);
+
+        private readonly record struct Shape(float Radius, int Latitude, int Longitude, Vector2 TextureScale, Vector2 TextureOffset);
+
+        // Spheres made alike share one copy of their geometry, for as long as one of them is about. A level's markers are
+        // spheres by the hundred, 250 KB each, and held more memory than its scenery.
+        private static readonly ConcurrentDictionary<Shape, WeakReference<ManaMeshCpuData>> Made = new();
 
         public ManaSphere(ManaContext context, Vector4 color, float radius) : base(context)
         {
@@ -20,6 +29,13 @@
         protected override void GenerateData()
         {
             base.GenerateData();
+
+            var shape = new Shape(Radius, LatitudeSegments, LongitudeSegments, TextureScale, TextureOffset);
+            if (Made.TryGetValue(shape, out var made) && made.TryGetTarget(out var known))
+            {
+                SetCpuData(known);
+                return;
+            }
 
             int numLatitudeLines = LatitudeSegments;
             int numLongitudeLines = LongitudeSegments;
@@ -95,7 +111,7 @@
 
             container.AddFaces(triList);
 
-            PublishGeneratedGeometry();
+            Made[shape] = new WeakReference<ManaMeshCpuData>(PublishGeneratedGeometry());
         }
 
     }

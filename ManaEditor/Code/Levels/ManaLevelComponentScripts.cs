@@ -184,6 +184,12 @@ namespace ManaEditor.Code.Levels
                 },
                 new()
                 {
+                    Type = Mana.Code.Components.ManaBuildingComponent.ScriptType,
+                    ComponentType = typeof(Mana.Code.Components.ManaBuildingComponent),
+                    Create = node => new Mana.Code.Components.ManaBuildingComponent(node)
+                },
+                new()
+                {
                     Type = Mana.Code.Components.ManaRoadComponent.ScriptType,
                     ComponentType = typeof(Mana.Code.Components.ManaRoadComponent),
                     Create = node => new Mana.Code.Components.ManaRoadComponent(node)
@@ -366,6 +372,7 @@ namespace ManaEditor.Code.Levels
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaLightSourceComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaGlowComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaPlantComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaBuildingComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaRoadComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaRoadPointComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(Mana.Code.Components.ManaRoadJunctionComponent))]

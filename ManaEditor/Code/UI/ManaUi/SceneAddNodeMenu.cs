@@ -106,6 +106,18 @@ namespace ManaEditor.Code.UI.ManaUi
             }
             items.Add(plant);
 
+            var building = new MenuItem("Building").WithTooltip("A hotel, tower or house put up from a seed. Change the seed for another of its style.");
+            foreach (var style in Enum.GetValues<Mana.Code.Buildings.ManaBuildingStyle>())
+            {
+                building.Items.Add(new MenuItem(style.ToString(), () =>
+                {
+                    var node = new ManaSceneNode(scene().Context, Matrix4x4.CreateTranslation(position)) { Name = style.ToString(), LevelSource = ManaLevelSource.Group };
+                    node.Components.Add(new ManaBuildingComponent(node) { Style = style });
+                    Add(selection, history, scene(), parent, node);
+                }));
+            }
+            items.Add(building);
+
             items.Add(new MenuItem("Grid Map", () =>
             {
                 var gridMap = new ManaGridMapNode(scene().Context) { Position = position };

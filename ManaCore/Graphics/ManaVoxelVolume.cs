@@ -53,6 +53,18 @@ namespace ManaCore.Graphics
 
         public void ClearDirty() => _dirty.Clear();
 
+        /// <summary>
+        /// Lets every sample go, once the surface is meshed and nothing will be shaped again: 16 KB a chunk. The grid stays,
+        /// so <see cref="ChunkAt"/> and <see cref="ChunkBounds"/> still answer.
+        /// </summary>
+        public void ReleaseSamples()
+        {
+            _chunks.Clear();
+            _chunks.TrimExcess();
+            _dirty.Clear();
+            _dirty.TrimExcess();
+        }
+
         /// <summary>The chunk holding a world point.</summary>
         public (int X, int Y, int Z) ChunkAt(Vector3 point)
         {

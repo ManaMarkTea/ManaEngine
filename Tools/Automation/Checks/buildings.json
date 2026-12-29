@@ -1,0 +1,17 @@
+[
+  {"type": "open_level", "path": "Content/Levels/Tests/Buildings.manalevel"},
+  {"type": "wait", "frames": 120},
+  {"type": "dirty_report", "path": "@@OUT@@.dirty"},
+  {"type": "gizmos", "visible": false},
+  {"type": "move_camera", "position": [222, 34, 350], "target": [232, 14, 222]},
+  {"type": "wait", "frames": 20},
+  {"type": "screenshot", "path": "@@OUT@@", "clean": true},
+  {"type": "move_camera", "position": [198, 8, 266], "target": [198, 9, 232]},
+  {"type": "wait", "frames": 20},
+  {"type": "screenshot", "path": "@@OUT@@.hotels.png", "clean": true},
+  {"type": "move_camera", "position": [210, 7, 298], "target": [218, 3, 277]},
+  {"type": "wait", "frames": 20},
+  {"type": "screenshot", "path": "@@OUT@@.houses.png", "clean": true},
+  {"type": "wait", "frames": 3},
+  {"type": "quit"}
+]

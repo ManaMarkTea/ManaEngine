@@ -165,8 +165,8 @@ namespace Mana.Code.Vegetation
                     Normals = [.. _normals],
                     Colors = [.. _tints],
                     Indexes = [.. _indexes],
-                    TextureCoordinates0 = new Vector2[_positions.Count],
-                    TextureCoordinates1 = new Vector2[_positions.Count]
+                    TextureCoordinates0 = [],
+                    TextureCoordinates1 = []
                 };
             }
 

@@ -188,6 +188,8 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `profile_report` | `path`, `frames` (600) or `seconds`, `background` (record while the script goes on), `name` (an earlier run's `.json`) | Times that many frames on the CPU and the GPU and writes a page (`.md`) and its numbers (`.json`): what holds the frame up, each GPU pass with its draws and triangles, CPU scopes, the heaviest objects, the slowest frames; with `name`, what each took before. World Perf's **Record a report** is the same. `Tools/Profiling/profile.py` runs a build and takes them at given times. Use a release build with `MANA_UNCAPPED=1`, and compare runs on the same machine only. New GPU passes call `Gpu.PassTimer.Time` before they begin |
 | `log_meshes` | `count` (groups, 30) | Logs what the frame draws grouped by name with numbers taken out, largest first, with vertices -- which kind of thing a high mesh count is made of |
 | `log_memory` | `name` | Logs live managed memory after a full collection, the GC heap and committed bytes -- compare a level against another, or before and after a change |
+| `memory_report` | `value` | Logs the fields holding the most managed memory (40, or `value` of them), each with its megabytes and objects (`ManaMemoryCensus`); takes a few seconds |
+| `mesh_memory_report` | `value` | Logs which nodes' meshes hold the most (30), alike names counted together: look here first when a level is heavy |
 | `gpu_report` | `path` (optional) | Live GPU object counts by kind from wgpu-native's registry (buffers, textures, views, bind groups, pipelines, command buffers), and what moved since the last call; desktop/mobile only. Run it twice with a still scene between: a climbing count is a leak. Blind to wrapper handles such as pass encoders. `Tools/Automation/Checks/gpu-leak.json` |
 | `audio_test` / `audio_status` | | Plays a diagnostic tone and logs device availability/volume; reports source, playing-loop and loading-error counts. Pass `-Sound` to the automation runner to hear playback. Startup logs the selected desktop output device. |
 | `terrain` | `name`, `position`, `target` ([radius, strength, layer]), `count` | `sculpt`/`off` turns sculpting on the selected (or first) terrain on and off; a brush name (`raise`, `lower`, `smooth`, `flatten`, `noise`, `paint`) dabs it `count` times at a world `position` (flatten levels to its y), one undo step. Fixture: `Tools/Automation/Checks/terrain.json` |
@@ -535,6 +537,12 @@ are baked from; the live editor draws new ones with the GPU instead.
 - **Plants:** a `Plant` script (`ManaPlantComponent`) grows a low-poly tree or bush from its settings (`ManaPlantMesher`)
   with a coarse build past `farDistance`; a prefab of one can be scattered or planted by a game, each copy one of its
   `variants`.
+- **Buildings:** a `Building` script (`ManaBuildingComponent`) puts up a hotel, tower or house from a style and a seed
+  (`ManaBuildingMesher`): two draws however many windows, alike ones sharing their meshes. It has no collider of its own.
+  Reference: `Content/Levels/Tests/Buildings.manalevel`, check `buildings.json`.
+- **Shape meshes stay small:** `ManaShapeMeshBuilder` writes flat arrays and keeps alike corners once, so do not count on
+  three positions a triangle; read through `Indexes`. Blank picture coordinates are left out (`ManaMeshCpuData.Used`), so
+  check their length. Spheres made alike share one mesh: never write into a mesh's arrays.
 - **`discard` and speed:** the PBR shader's `MANA_SOLID` build has no `discard`, so Apple's GPUs can skip hidden pixels.
   Opaque meshes that do not fade or cut out use it; anything new that needs `discard` must stay out of it (`IsSolid`).
 - **Voxel terrain:** `ManaVoxelVolume` (`ManaCore/Graphics/`) is density in sparse 16-cell chunks (positive is solid),

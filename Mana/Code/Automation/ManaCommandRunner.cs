@@ -27,8 +27,11 @@ namespace Mana.Code.Automation
     /// One command is "in flight" at a time; <see cref="Tick"/> is called once per rendered, past-loading frame.
     /// </para>
     /// </summary>
-    public sealed class ManaCommandRunner
+    public sealed partial class ManaCommandRunner
     {
+        [System.Text.RegularExpressions.GeneratedRegex(@"-?\d+")]
+        private static partial System.Text.RegularExpressions.Regex Numbers();
+
         private readonly Dictionary<string, ManaCommandHandler> _handlers = new(StringComparer.OrdinalIgnoreCase);
         private readonly System.Diagnostics.Stopwatch _profileClock = new();
         private readonly List<ManaCommand> _commands;
@@ -318,6 +321,34 @@ namespace Mana.Code.Automation
                 var live = GC.GetTotalMemory(true);
                 var info = GC.GetGCMemoryInfo();
                 ManaLog.WriteDiagnostic($"Command file: memory {command.Name} live {live / 1048576} MB, heap {info.HeapSizeBytes / 1048576} MB, committed {info.TotalCommittedBytes / 1048576} MB, allocated {GC.GetTotalAllocatedBytes() / 1048576} MB");
+            });
+
+            // The fields holding the most managed memory, value of them (40), each with its megabytes and objects.
+            Register("memory_report", command =>
+            {
+                foreach (var holder in ManaMemoryCensus.Take(Context).Take((int)(command.Value ?? 40)))
+                {
+                    ManaLog.WriteDiagnostic($"Command file: held {holder.Bytes / 1048576.0:0.0} MB in {holder.Objects} by {holder.Field}");
+                }
+            });
+
+            // Which nodes' meshes hold the most, value of them (30): nodes named alike but for numbers counted together,
+            // each mesh once however many nodes draw it.
+            Register("mesh_memory_report", command =>
+            {
+                var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+                var owners = Context.World.Scenes.SelectMany(scene => scene.Children).SelectMany(Walk)
+                    .SelectMany(node => node.Components.OfType<global::Mana.MeshRendererComponent>().Select(renderer => (Name: Numbers().Replace(node.Name, "#"), Data: renderer.Mesh?.CpuData)))
+                    .Where(entry => entry.Data != null && seen.Add(entry.Data))
+                    .GroupBy(entry => entry.Name)
+                    .Select(group => (Name: group.Key, Meshes: group.Count(), Vertices: group.Sum(entry => (long)entry.Data!.Positions.Length), Indexes: group.Sum(entry => (long)entry.Data!.Indexes.Length),
+                        Bytes: group.Sum(entry => entry.Data!.Positions.Length * 12L + entry.Data.Normals.Length * 12L + entry.Data.Colors.Length * 16L + entry.Data.Indexes.Length * 4L
+                            + (entry.Data.TextureCoordinates0.Length + entry.Data.TextureCoordinates1.Length) * 8L)))
+                    .OrderByDescending(owner => owner.Bytes);
+                foreach (var owner in owners.Take((int)(command.Value ?? 30)))
+                {
+                    ManaLog.WriteDiagnostic($"Command file: meshes {owner.Bytes / 1048576.0:0.0} MB in {owner.Meshes} of '{owner.Name}', {owner.Vertices} vertices, {owner.Indexes / 3} triangles");
+                }
             });
 
             Register("set_theme", command =>
