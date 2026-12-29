@@ -43,7 +43,7 @@ namespace Mana.Code.Components
         [Range(0, 6), Category("Look")]
         public float Glow { get; set; } = 0.9f;
 
-        /// <summary>RGB hex colours in place of the seed's, separated by spaces: the walls, the trim, then the neon or the roof.</summary>
+        /// <summary>RGB hex colours in place of the seed's, separated by spaces: the walls, the trim, the neon or the roof, the lit windows, the dark ones.</summary>
         [Category("Look")]
         public string Colors { get; set; } = "";
 

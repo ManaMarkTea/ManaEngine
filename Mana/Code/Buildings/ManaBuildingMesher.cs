@@ -27,7 +27,7 @@ namespace Mana.Code.Buildings
         /// <summary>The share of its windows that are lit.</summary>
         public float Lit { get; init; } = 0.6f;
 
-        /// <summary>RGB hex colours in place of the seed's: the walls, then the trim, then the neon or the roof.</summary>
+        /// <summary>RGB hex colours in place of the seed's: the walls, the trim, the neon or the roof, the lit windows, the dark ones.</summary>
         public string Colors { get; init; } = "";
     }
 
@@ -49,6 +49,8 @@ namespace Mana.Code.Buildings
         private const float Proud = 0.05f;
         /// <summary>How far the walls go into the ground, for a site that is not level.</summary>
         private const float Footing = 1.0f;
+        /// <summary>How much brighter neon is painted than a lit window, which shines with the same material.</summary>
+        private const float NeonShine = 1.7f;
 
         private static readonly Vector3[] HotelWalls = [new(0.99f, 0.80f, 0.83f), new(0.72f, 0.90f, 0.84f), new(0.99f, 0.86f, 0.70f), new(0.80f, 0.78f, 0.95f), new(0.70f, 0.86f, 0.95f), new(0.98f, 0.93f, 0.76f)];
         private static readonly Vector3[] Neon = [new(1.0f, 0.30f, 0.62f), new(0.20f, 0.92f, 0.95f), new(1.0f, 0.62f, 0.20f), new(0.62f, 0.45f, 1.0f)];
@@ -59,7 +61,7 @@ namespace Mana.Code.Buildings
         private static readonly Vector3 Timber = new(0.27f, 0.17f, 0.11f);
         private static readonly Vector3 Stone = new(0.46f, 0.44f, 0.43f);
         private static readonly Vector3 DarkPane = new(0.24f, 0.24f, 0.38f);
-        private static readonly Vector3 LitPane = new(1.0f, 0.85f, 0.60f);
+        private static readonly Vector3 LitPane = new(1.0f, 0.78f, 0.45f);
 
         private static readonly Dictionary<ManaBuildingSettings, ManaBuildingMeshes> Made = [];
 
@@ -101,6 +103,8 @@ namespace Mana.Code.Buildings
             private readonly ManaShapeMeshBuilder _glow;
             private readonly Random _random;
             private readonly Vector3[] _colors;
+            private readonly Vector3 _litPane;
+            private readonly Vector3 _darkPane;
 
             public Site(ManaBuildingSettings settings, ManaShapeMeshBuilder solid, ManaShapeMeshBuilder glow)
             {
@@ -110,6 +114,8 @@ namespace Mana.Code.Buildings
                 // The runtime's own hash differs from run to run.
                 _random = new Random(unchecked(settings.Seed * 7919 + (int)settings.Style * 104729));
                 _colors = ManaRoadComponent.Parse(settings.Colors);
+                _litPane = Color(3, LitPane);
+                _darkPane = Color(4, DarkPane);
             }
 
             /// <summary>Builds it, and answers with the size of its block: its width, height to the eaves and depth.</summary>
@@ -176,21 +182,23 @@ namespace Mana.Code.Buildings
             private void Bar(Side side, float across, float up, float width, float height, float deep, Vector3 color, bool shines = false)
             {
                 var into = _solid;
+                var shade = 1.0f;
                 if (shines)
                 {
                     into = _glow;
+                    shade = NeonShine;
                 }
-                into.Box(side.At(across, up, deep * 0.5f), side.Along, new Vector3(width, height, deep), Paint(color));
+                into.Box(side.At(across, up, deep * 0.5f), side.Along, new Vector3(width, height, deep), Paint(color, shade));
             }
 
             private void Pane(Side side, float across, float up, float width, float height, bool lit, float proud = Proud)
             {
                 var into = _solid;
-                var color = Paint(DarkPane);
+                var color = Paint(_darkPane);
                 if (lit)
                 {
                     into = _glow;
-                    color = Paint(LitPane, Between(0.75f, 1.0f));
+                    color = Paint(_litPane, Between(0.75f, 1.0f));
                 }
                 into.Quad(side.At(across - width * 0.5f, up - height * 0.5f, proud), side.At(across + width * 0.5f, up - height * 0.5f, proud),
                     side.At(across + width * 0.5f, up + height * 0.5f, proud), side.At(across - width * 0.5f, up + height * 0.5f, proud), color, side.Out);
@@ -222,6 +230,7 @@ namespace Mana.Code.Buildings
                 var middle = _random.Next(3);
                 var ribbon = _random.Next(2) == 0;
                 var every = _random.Next(1, 3);
+                var edged = _random.Next(3) > 0;
                 var height = GroundFloor + (floors - 1) * Storey;
                 Block(new Vector3(0.0f, -Footing, 0.0f), width + 0.3f, Footing + 0.5f, depth + 0.3f, walls * 0.8f);
                 Block(Vector3.Zero, width, height, depth, walls);
@@ -264,6 +273,11 @@ namespace Mana.Code.Buildings
                     if (floor % every == 0)
                     {
                         Bar(front, 0.0f, up + 1.16f, width, 0.22f, 0.65f, trim);
+                        if (edged)
+                        {
+                            // A tube along the ledge's lip.
+                            Bar(front, 0.0f, up + 1.16f, width - 0.3f, 0.09f, 0.72f, neon, shines: true);
+                        }
                     }
                 }
 
@@ -286,7 +300,9 @@ namespace Mana.Code.Buildings
                         Bar(front, 0.0f, height + 1.5f, 0.9f, 0.9f, 0.62f, neon, shines: true);
                         break;
                     default:
-                        // A parapet rising in steps to the middle.
+                        // A parapet rising in steps to the middle, and tubes up both corners.
+                        Bar(front, 0.2f - width * 0.5f, GroundFloor + (height - GroundFloor) * 0.5f, 0.16f, height - GroundFloor - 0.4f, 0.2f, neon, shines: true);
+                        Bar(front, width * 0.5f - 0.2f, GroundFloor + (height - GroundFloor) * 0.5f, 0.16f, height - GroundFloor - 0.4f, 0.2f, neon, shines: true);
                         for (var step = 0; step < 3; step++)
                         {
                             _solid.Box(new Vector3(0.0f, height + 0.5f + 0.35f + step * 0.7f, depth * 0.5f - 0.2f), new Vector3(width * (0.62f - step * 0.17f), 0.7f, 0.4f), Paint(Vector3.Lerp(walls, trim, step * 0.5f)));
@@ -309,7 +325,7 @@ namespace Mana.Code.Buildings
                 {
                     var wide = step - 1.0f;
                     Pane(front, across, 1.9f, wide, 2.8f, lit: true);
-                    Bar(front, across, 1.9f, 0.1f, 2.8f, 0.12f, DarkPane * 0.7f);
+                    Bar(front, across, 1.9f, 0.1f, 2.8f, 0.12f, _darkPane * 0.7f);
                     if (index == door)
                     {
                         Bar(front, across, 3.5f, wide + 0.4f, 0.2f, 1.9f, Cream);
@@ -409,7 +425,7 @@ namespace Mana.Code.Buildings
                     // A mast with a light at its tip.
                     Block(new Vector3(0.0f, foot + 0.5f, 0.0f), w * 0.4f, 2.2f, d * 0.4f, trim);
                     Block(new Vector3(0.0f, foot + 2.7f, 0.0f), 0.5f, 8.0f, 0.5f, trim * 0.7f);
-                    _glow.Box(new Vector3(0.0f, foot + 11.1f, 0.0f), Vector3.UnitX, new Vector3(0.8f), Paint(neon));
+                    _glow.Box(new Vector3(0.0f, foot + 11.1f, 0.0f), Vector3.UnitX, new Vector3(0.8f), Paint(neon, NeonShine));
                 }
                 else
                 {

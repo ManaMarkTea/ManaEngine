@@ -538,7 +538,8 @@ are baked from; the live editor draws new ones with the GPU instead.
   with a coarse build past `farDistance`; a prefab of one can be scattered or planted by a game, each copy one of its
   `variants`.
 - **Buildings:** a `Building` script (`ManaBuildingComponent`) puts up a hotel, tower or house from a style and a seed
-  (`ManaBuildingMesher`): two draws however many windows, alike ones sharing their meshes. It has no collider of its own.
+  (`ManaBuildingMesher`): two draws however many windows, alike ones sharing their meshes. `Colors` sets
+  the walls, trim, neon or roof, lit and dark windows. It has no collider of its own.
   Reference: `Content/Levels/Tests/Buildings.manalevel`, check `buildings.json`.
 - **Shape meshes stay small:** `ManaShapeMeshBuilder` writes flat arrays and keeps alike corners once, so do not count on
   three positions a triangle; read through `Indexes`. Blank picture coordinates are left out (`ManaMeshCpuData.Used`), so
