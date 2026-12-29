@@ -182,6 +182,9 @@ namespace ManaEditor.Web
 
         private string? _pendingLevel;
         private Task? _pendingAssets;
+        private long _pendingSince;
+        // Long enough for the page to show its loading screen before the swap holds everything up.
+        private const long LeastFetch = 400;
 
         /// <summary>
         /// Goes on to another level in place, as desktop play does: its files are fetched while this one runs, then this
@@ -203,12 +206,15 @@ namespace ManaEditor.Web
                 return;
             }
             _pendingLevel = path;
+            _pendingSince = Environment.TickCount64;
+            ManaBrowserInterop.ShowLoadingScreenFor(path);
+            _dismissedLoadingScreen = false;
             Console.WriteLine($"[BrowserPlay] Fetching '{path}' to play next.");
         }
 
         private void SwapToPendingLevel()
         {
-            if (_pendingLevel is not { } path || _pendingAssets is not { IsCompleted: true } assets)
+            if (_pendingLevel is not { } path || _pendingAssets is not { IsCompleted: true } assets || Environment.TickCount64 - _pendingSince < LeastFetch)
             {
                 return;
             }
@@ -572,7 +578,7 @@ namespace ManaEditor.Web
         {
             base.Render(deltaTime);
 
-            if (_dismissedLoadingScreen || IsLoading)
+            if (_dismissedLoadingScreen || IsLoading || _pendingLevel != null)
             {
                 return;
             }

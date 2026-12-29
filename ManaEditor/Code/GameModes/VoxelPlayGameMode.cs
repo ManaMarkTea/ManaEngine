@@ -140,6 +140,12 @@ namespace Mana.Code.GameModes
         private bool _paused;
         private string? _pendingLevel;
         private int _pendingFrames;
+        private bool _coversSwap;
+        private bool _posingLoading;
+
+        protected override string? LoadingLevel => _levelPath;
+
+        protected override bool IsBetweenLevels => _posingLoading || _coversSwap && _pendingLevel != null;
 
         /// <summary>How to play, under the character's name at the bottom; a phone describes its touch controls instead.</summary>
         public string ControlsHint { get; set; } = "WASD move, Shift run, Space jump (again in mid-air to double jump), C camera, R restart, Esc quit";
@@ -506,6 +512,13 @@ namespace Mana.Code.GameModes
             // The start screen's two ways round, for scripts: play a level, back to the list.
             _commandRunner.Register("open_level", command => ChooseLevel(Mana.Code.Automation.ManaCommandRunner.RequirePath(command)));
             _commandRunner.Register("levels", _ => ShowLevelSelect());
+            // The loading screen held up for a picture: name a level (else this one's), value how far along.
+            _commandRunner.Register("loading_screen", command =>
+            {
+                _posingLoading = command.Visible ?? true;
+                ShowLoadingScreenFor(command.Name ?? _levelPath);
+                Loading.Report(new ManaLoadingProgress("Loading", (float)(command.Value ?? 0.6)));
+            });
             _commandRunner.Register("ui_click", command => ClickLabel(command.Name));
             FlightSelectionOverlay.RegisterCommand(_commandRunner, Context.World);
         }
@@ -526,6 +539,12 @@ namespace Mana.Code.GameModes
         {
             _pendingLevel = path;
             _pendingFrames = 0;
+            // A game with a loading screen of its own shows it over the swap; the load itself holds the frame.
+            _coversSwap = ShowLoadingScreenFor(path);
+            if (_coversSwap)
+            {
+                Loading.Report(new ManaLoadingProgress($"Loading {Path.GetFileName(path)}", 0.5f));
+            }
             _levelSelectOpen = false;
             _paused = false;
             _hud.Text = $"Loading {Path.GetFileNameWithoutExtension(path)}...";

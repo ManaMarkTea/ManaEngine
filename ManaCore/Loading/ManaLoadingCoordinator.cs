@@ -64,6 +64,7 @@ namespace ManaCore.Loading
         public void Fail(string message)
         {
             _stage = ManaLoadingStage.Failed;
+            Progress.HasFailed = true;
             Progress.Report(new ManaLoadingProgress($"Loading failed: {message}", Progress.Progress));
         }
 

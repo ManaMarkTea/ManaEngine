@@ -25,6 +25,9 @@ namespace ManaCore.Loading
             }
         }
 
+        /// <summary>Loading stopped on an error, which <see cref="Status"/> then tells.</summary>
+        public bool HasFailed { get; internal set; }
+
         public string Status
         {
             get
@@ -60,6 +63,7 @@ namespace ManaCore.Loading
 
         public void Start(string status, float progress = 0.0f)
         {
+            HasFailed = false;
             Update(true, status, progress);
         }
 

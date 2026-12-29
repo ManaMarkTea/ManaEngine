@@ -124,9 +124,30 @@ namespace Mana.Code
             // first is reparenting it onto its own descendant.
             content.RemoveFromParent();
 
-            var screen = ManaLoadingScreenManaView.Build(host.Root.Theme, Loading);
+            _loadingScreen = new Border();
+            ShowLoadingScreenFor(LoadingLevel);
 
-            host.Root.Content = new ManaUiLoadingOverlay(content, screen, () => IsLoading);
+            host.Root.Content = new ManaUiLoadingOverlay(content, _loadingScreen, () => IsLoading || IsBetweenLevels);
+        }
+
+        private Border? _loadingScreen;
+
+        /// <summary>The level the mode opens on, whose game may have a loading screen of its own (<see cref="ManaLoadingScreens"/>).</summary>
+        protected virtual string? LoadingLevel => null;
+
+        /// <summary>True while one level is swapped for another, which shows the loading screen as startup does.</summary>
+        protected virtual bool IsBetweenLevels => false;
+
+        /// <summary>Makes the loading screen the one for this level. True when the level's game brought its own.</summary>
+        protected bool ShowLoadingScreenFor(string? level)
+        {
+            if (_loadingScreen == null || ManaUi == null)
+            {
+                return false;
+            }
+            var own = ManaLoadingScreens.For(level, Loading);
+            _loadingScreen.Content(own ?? ManaLoadingScreenManaView.Build(ManaUi.Root.Theme, Loading));
+            return own != null;
         }
 
         public virtual void Load()

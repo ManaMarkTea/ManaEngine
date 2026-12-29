@@ -34,10 +34,14 @@ namespace Mana.Code.UI.ManaUi
                 return theme.Accent with { W = pulse };
             });
 
-            var status = new TextBlock().FontSize(theme.FontSizeSmall).Foreground(theme.TextMuted).CenterH();
+            var status = new TextBlock().FontSize(theme.FontSizeSmall).Foreground(theme.TextMuted).CenterH().Wrap().Align(TextAlignment.Center);
 
             status.BindTextPolled(() =>
             {
+                if (loading.HasFailed)
+                {
+                    return loading.Status;
+                }
                 var time = ManaTime.GlobalTime.GameTime.TotalSeconds;
                 var dots = new string('.', (int)(Math.Max(time, 0.0) * 2.0) % 4);
                 return loading.Status + dots;
@@ -60,12 +64,14 @@ namespace Mana.Code.UI.ManaUi
                 .Shadow(24.0f)
                 .PaddingOf(28.0f, 24.0f)
                 .Width(CardWidth)
-                .Height(CardHeight)
                 .Content(new StackPanel().Vertical(12.0f).Children(
                     title,
                     status,
                     bar,
                     percent));
+
+            // Taller when an error takes several lines.
+            card.MinHeight = CardHeight;
 
             // Centred by giving the canvas slot the whole window and letting the card's own alignment place
             // it within that -- Arrange centres a fixed-size element inside a larger rect on its own, so

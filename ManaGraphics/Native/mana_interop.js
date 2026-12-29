@@ -80,7 +80,8 @@ let warmupMs = 0;
 
 export function isMobileRendering() { return Boolean(mobileRendering); }
 // A level changed in place: the address follows without a reload, so a reload or a shared link opens the same level.
-export function replaceSearch(search) { history.replaceState(history.state, '', search || location.pathname); }
+// With the path, or it would be taken from the page's <base>: the build's own folder, gone at the next deploy.
+export function replaceSearch(search) { history.replaceState(history.state, '', location.pathname + search); }
 export function gpuAdapter() { return globalThis.ManaGpuAdapter || ''; }
 // The sky shader: 0 simple gradients, 1 those plus the real star catalogue, 2 the full atmosphere. Phones start
 // simple; ?sky=simple|stars|full (or the page's Sky setting) picks one anywhere.
@@ -497,6 +498,11 @@ export function failLoading(message) {
     if (loading) {
         loading.fail(message);
     }
+}
+
+// Another level is coming, in the same page: a page with a loading screen for it shows that again.
+export function travelLoading(level) {
+    manaLoading()?.travel?.(level);
 }
 
 export function hideLoadingOverlay() {

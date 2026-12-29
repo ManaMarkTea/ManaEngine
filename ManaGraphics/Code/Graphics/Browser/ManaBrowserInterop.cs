@@ -137,6 +137,18 @@ namespace ManaGraphics.Code.Graphics.Browser
         [JSImport("hideLoadingOverlay", ModuleName)]
         private static partial void HideLoadingOverlayCore();
 
+        [JSImport("travelLoading", ModuleName)]
+        private static partial void TravelLoadingCore(string level);
+
+        /// <summary>
+        /// Another level is coming in the same page. A page whose game has a loading screen of its own shows it until
+        /// <see cref="HideLoadingScreen"/>; any other shows nothing.
+        /// </summary>
+        public static void ShowLoadingScreenFor(string level)
+        {
+            Invoke(() => TravelLoadingCore(level));
+        }
+
         /// <summary>
         /// Updates the loading screen. <paramref name="fraction"/> is 0..1 across the engine's own
         /// load; the screen maps it into whatever is left of the bar after the download.

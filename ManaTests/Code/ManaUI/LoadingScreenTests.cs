@@ -107,6 +107,24 @@ public static class LoadingScreenChecks
                 && MathF.Abs(cardAfterResize.Bounds.Center.Y - 250.0f) < 1.0f,
             $"{cardAfterResize?.Bounds.Center}");
 
+        // ---------------------------------------------------------------- a load that failed
+        loading.Report(new ManaLoadingProgress("Loading failed: The input does not contain any JSON tokens. Expected the input to start with a "
+            + "valid JSON token, when isFinalBlock is true. Path: $ | LineNumber: 1 | BytePositionInLine: 0.", 0.95f));
+        root.UpdateLayout(new Vector2(1200, 800));
+        root.Render();
+        var failure = FindAll<TextBlock>(root.Content!).First(t => t.Text.StartsWith("Loading failed", StringComparison.Ordinal));
+        var around = FindAll<Border>(root.Content!).First(b => b.Bounds.Width < 1000.0f);
+        Check("a long error wraps inside the card",
+            failure.Bounds.X >= around.Bounds.X && failure.Bounds.Right <= around.Bounds.Right && failure.Bounds.Height > 30.0f
+                && failure.Bounds.Bottom <= around.Bounds.Bottom,
+            $"text {failure.Bounds} in {around.Bounds}");
+
+        // ---------------------------------------------------------------- a game's own screen
+        var own = new Border();
+        ManaLoadingScreens.Register((level, _) => level.Contains("Games/LoadingTest/", StringComparison.Ordinal) ? own : null);
+        Check("a game's level gets the game's screen", ReferenceEquals(ManaLoadingScreens.For("C:\\x\\Games\\LoadingTest\\A.manalevel", loading), own));
+        Check("and any other level none", ManaLoadingScreens.For("Content/Levels/A.manalevel", loading) == null && ManaLoadingScreens.For(null, loading) == null);
+
         // ---------------------------------------------------------------- the overlay
         var isLoading = true;
         var underlying = new Border().Fill(UiColor.FromHex("#204060")).Size(200.0f, 120.0f);

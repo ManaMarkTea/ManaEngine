@@ -546,6 +546,7 @@
         var shown = 0;
         var failed = false;
         var hidden = false;
+        var removal = 0;
 
         function megabytes(bytes) {
             return (bytes / (1024 * 1024)).toFixed(1);
@@ -558,10 +559,13 @@
             if (typeof fraction === 'number' && isFinite(fraction)) {
                 shown = Math.max(shown, Math.min(1, Math.max(0, fraction)));
                 fillEl.style.transform = 'scaleX(' + shown + ')';
+                root.style.setProperty('--mana-progress', shown);
                 percentEl.textContent = Math.round(shown * 100) + '%';
             }
             if (status) {
-                statusEl.textContent = status;
+                // A game's page may have words of its own for the steps (words) and come back between levels (travel).
+                var words = globalThis.ManaLoading && globalThis.ManaLoading.words;
+                statusEl.textContent = words ? words(status, shown) : status;
             }
         }
 
@@ -603,7 +607,27 @@
                 root.classList.add('mana-hidden');
                 // After the opacity transition, not with it: removing the node mid-fade snaps it
                 // away. 400ms covers the 320ms transition with room for a slow frame.
-                setTimeout(function () { root.remove(); }, 400);
+                // A page that travels between levels brings it back, so there it is only put away.
+                removal = setTimeout(function () {
+                    if (globalThis.ManaLoading.travel) {
+                        root.style.display = 'none';
+                    } else {
+                        root.remove();
+                    }
+                }, 400);
+            },
+
+            /// Brings the screen back for another level, from the start of the engine's part of the bar.
+            show: function () {
+                if (failed) {
+                    return;
+                }
+                clearTimeout(removal);
+                hidden = false;
+                shown = 0;
+                root.style.display = '';
+                root.classList.remove('mana-hidden');
+                apply(DOWNLOAD_SHARE, 'Fetching the level');
             },
 
             /// Each emoji the browser draws for the UI (mana_interop.js drawEmoji), shown as it is made.
