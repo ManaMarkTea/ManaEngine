@@ -226,7 +226,7 @@ namespace ManaUI
             }
 
             // The bar plus a gap, so content stops short of it rather than flush against it.
-            var thickness = (Root?.Theme.ScrollBarThickness ?? 10.0f) + (Root?.Theme.ScrollBarGap ?? 4.0f);
+            var thickness = (ActiveTheme?.ScrollBarThickness ?? 10.0f) + (ActiveTheme?.ScrollBarGap ?? 4.0f);
 
             var vertical = VerticalScrollBar switch
             {
@@ -309,12 +309,12 @@ namespace ManaUI
         }
 
         internal Vector2 VisibleScrollBarSize => new(
-            ShouldShowBar(VerticalScrollBar, ScrollableSize.Y) ? Root?.Theme.ScrollBarThickness ?? 10.0f : 0.0f,
-            ShouldShowBar(HorizontalScrollBar, ScrollableSize.X) ? Root?.Theme.ScrollBarThickness ?? 10.0f : 0.0f);
+            ShouldShowBar(VerticalScrollBar, ScrollableSize.Y) ? ActiveTheme?.ScrollBarThickness ?? 10.0f : 0.0f,
+            ShouldShowBar(HorizontalScrollBar, ScrollableSize.X) ? ActiveTheme?.ScrollBarThickness ?? 10.0f : 0.0f);
 
         protected override void OnRenderOverlay(ManaUiDrawList drawList)
         {
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             if (theme == null)
             {
                 return;
@@ -453,7 +453,7 @@ namespace ManaUI
         /// </summary>
         protected override void OnPreviewPointerPressed(UiPointerEventArgs e)
         {
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             if (theme == null || e.Button != PointerButton.Left)
             {
                 return;
@@ -472,7 +472,7 @@ namespace ManaUI
         /// </summary>
         public override UiCursor GetCursor(Vector2 point)
         {
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             if (theme != null && (IsOverBar(theme, point, vertical: true) || IsOverBar(theme, point, vertical: false)))
             {
                 return UiCursor.Arrow;
@@ -544,7 +544,7 @@ namespace ManaUI
                 return;
             }
 
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             if (theme == null)
             {
                 return;

@@ -328,6 +328,29 @@ function leaveGame() {
     }
 }
 
+// The runtime ends itself when the tab has no memory left, which left a black page. The address already names the level
+// that was being opened, so the page starts again on it with all of the tab's memory; a second time in a row it says so.
+const RESTART_KEY = 'manaRestartedAt';
+window.addEventListener('error', event => {
+    if (event.error?.name !== 'ExitStatus') {
+        return;
+    }
+    let last = 0;
+    try {
+        last = Number(sessionStorage.getItem(RESTART_KEY)) || 0;
+        sessionStorage.setItem(RESTART_KEY, String(Date.now()));
+    } catch {
+        // No storage to remember it in: do not risk starting again for ever.
+        last = Date.now();
+    }
+    if (Date.now() - last > 120_000) {
+        location.reload();
+        return;
+    }
+    globalThis.ManaLoading.show();
+    globalThis.ManaLoading.fail('The browser ran out of memory. Close other tabs and reload the page, or play the desktop version.');
+});
+
 const startup = new URLSearchParams(location.search);
 const editorMode = (startup.get('mode') ?? document.body.dataset.startMode) === 'editor';
 // An itch.io copy names the game's first level on the page (assemble_pages.py --itch-level): it opens there, not the selector.

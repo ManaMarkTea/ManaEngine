@@ -6,19 +6,15 @@ namespace Mana.Code.Materials
 {
     public class ManaMaterial : ManaObject, ICloneable
     {
-        private static Dictionary<ManaContext, ManaMaterial> DefaultMaterial = new Dictionary<ManaContext, ManaMaterial>();
+        // Weak, so a world that is let go is not kept in memory by its default material.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ManaContext, ManaMaterial> DefaultMaterial = new();
 
         public static ManaMaterial GetDefaultMaterial(ManaContext context)
         {
-            if (!DefaultMaterial.ContainsKey(context))
+            return DefaultMaterial.GetValue(context, made => new ManaMaterial(made)
             {
-                DefaultMaterial.Add(context, new ManaMaterial(context)
-                {
-                    Name = "Default PBR Material"
-                });
-            }
-
-            return DefaultMaterial[context];
+                Name = "Default PBR Material"
+            });
         }
 
         public ManaShader? Shader { get; set; }

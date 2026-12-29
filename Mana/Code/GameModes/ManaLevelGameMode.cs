@@ -113,6 +113,12 @@ namespace Mana.Code.GameModes
         /// </summary>
         public virtual bool Restart() => false;
 
+        /// <summary>
+        /// The game's own look for every control on its screens, and on UI canvases while it runs; null uses the host's.
+        /// Only this game's screens wear it, so the editor around them keeps its own.
+        /// </summary>
+        public virtual UiTheme? HudTheme => null;
+
         /// <summary>This mode's on-screen furniture while playing, or null. Built once per play.</summary>
         public virtual UiElement? BuildHud(UiTheme theme) => null;
 
@@ -368,8 +374,9 @@ namespace Mana.Code.GameModes
                 {
                     mode.BeginPlay(session);
                     _running.Add(mode);
-                    if (_theme != null && mode.BuildHud(_theme) is { } hud)
+                    if (_theme != null && mode.BuildHud(mode.HudTheme ?? _theme) is { } hud)
                     {
+                        hud.ThemeScope = mode.HudTheme;
                         _hudLayer.Children.Add(hud);
                     }
                 }
@@ -456,13 +463,14 @@ namespace Mana.Code.GameModes
                     _canvases.Add(canvas, null);
                     continue;
                 }
-                var layout = canvas.Build(_theme, mode?.HudViewModel);
+                var own = mode?.HudTheme ?? _running.Select(running => running.HudTheme).FirstOrDefault(theme => theme != null);
+                var layout = canvas.Build(own ?? _theme, mode?.HudViewModel);
                 foreach (var problem in layout.Problems)
                 {
                     ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"UI canvas '{canvas.Owner.Name}': {problem}");
                 }
 
-                var host = new Border { Child = layout.Root };
+                var host = new Border { Child = layout.Root, ThemeScope = own };
                 host.BindPolled(b => b.Visibility, () => canvas.Visible switch
                 {
                     true => Visibility.Visible,

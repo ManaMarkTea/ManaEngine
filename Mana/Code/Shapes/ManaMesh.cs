@@ -70,6 +70,7 @@ namespace Mana.Code.Shapes
                     AlbedoFactor = null
                 };
                 SetCpuData(meshData);
+                ReleaseGeometryBuildData();
 
                 return meshData;
             }

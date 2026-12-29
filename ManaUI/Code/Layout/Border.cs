@@ -79,7 +79,7 @@ namespace ManaUI
                 drawList.DrawShadow(Bounds, ShadowColor, ShadowBlur, _cornerRadius);
             }
 
-            if (SkinName != null && _backdropBlur <= 0.0f && Root?.Theme is { } skinTheme && drawList.DrawSkin(skinTheme, SkinName, Bounds, _background))
+            if (SkinName != null && _backdropBlur <= 0.0f && ActiveTheme is { } skinTheme && drawList.DrawSkin(skinTheme, SkinName, Bounds, _background))
             {
                 return;
             }

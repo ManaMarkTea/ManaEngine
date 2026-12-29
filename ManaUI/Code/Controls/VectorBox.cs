@@ -282,7 +282,7 @@ namespace ManaUI
         /// </summary>
         private void ApplyAxisColors()
         {
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             if (theme == null)
             {
                 return;

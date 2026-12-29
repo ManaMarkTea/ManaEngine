@@ -18,6 +18,8 @@ public static class RecordingChecks
             Recording(check);
             Playback(check);
             Store(Path.Combine(folder, "store"), check);
+            Filter(check);
+            Standings(check);
             Server(folder, check).GetAwaiter().GetResult();
             Seasons(Path.Combine(folder, "seasons"), check);
             Course(check);
@@ -183,6 +185,28 @@ public static class RecordingChecks
         }
     }
 
+    private static void Filter(Action<string, bool, string> check)
+    {
+        string[] rude = ["fuck", "FUCK you", "fuuuuck", "f u c k", "f.u.c.k", "fu ck", "Sh1t", "$hit", "b1tch99", "Fück", "a55", "a s s", "Big Dick", "d1cks", "asshole", "Nigg3r", "xXpussyXx", "wanker77"];
+        string[] fine = ["Anna", "Dickens", "Scunthorpe", "Classic Cass", "Therapist", "Push it", "Matsushita", "Niger", "Turbo 455", "Hancock", "Atwater", "Nazir", "Bass Player", "Mark", "Titan", "Essex", "Peacock", "Analog Kid",
+            "Cumbria", "Grape Ape", "Raccoon", "Assassin", "Driver 1", "Zoë", "山田", "Shiitake", "Cockpit", ""];
+        var missed = rude.Where(name => !ManaNameFilter.IsRude(name)).ToList();
+        var wronged = fine.Where(ManaNameFilter.IsRude).ToList();
+        check("rude names are caught, dressed up or not", missed.Count == 0, string.Join(", ", missed));
+        check("and innocent ones are let be", wronged.Count == 0, string.Join(", ", wronged));
+    }
+
+    private static void Standings(Action<string, bool, string> check)
+    {
+        var runs = Enumerable.Range(1, 15).SelectMany(i => new[] { Finished($"p{i:00}", 60 + i).Identified(), Finished($"p{i:00}", 90 + i).Identified() }).ToList();
+        runs.Sort(ManaRunStore.Rank);
+        var standing = ManaRunStanding.Of(runs, "p12");
+        var again = ManaRunStanding.Read(standing!.ToBytes());
+        check("a driver past the top ten knows their place, each driver counted once", again is { Place: 12, Players: 15, Top.Count: ManaRunStanding.TopCount }
+            && again.Top[9].Player == "p10", $"{again}");
+        check("someone with no run has none, and an older server's empty answer is none", ManaRunStanding.Of(runs, "nobody") == null && ManaRunStanding.Read([]) == null, "");
+    }
+
     private static async Task Server(string folder, Action<string, bool, string> check)
     {
         var service = new ManaRunService(new ManaRunStore(Path.Combine(folder, "server")));
@@ -195,6 +219,8 @@ public static class RecordingChecks
         await anna.Submit(Finished("", 70) with { Name = "Anna" });
         await anna.Submit(Finished("", 75) with { Name = "Anna" });
         await ben.Submit(Finished("", 65) with { Name = "Ben" });
+        check("the server answers with the driver's place", ben.Standing is { Place: 1, Players: 2 } && anna.Standing is { Place: 1, Players: 1 }, $"{ben.Standing} {anna.Standing}");
+        check("and the fastest drivers, known at once", ben.Standing!.Top.Select(run => run.Name).SequenceEqual(["Ben", "Anna"]) && ben.Runs.Count == 2, $"{ben.Runs.Count}");
         await anna.Refresh();
         check("everyone's runs are ranked together", string.Join(",", anna.Runs.Select(run => run.Name)) == "Ben,Anna,Anna", string.Join(",", anna.Runs.Select(run => run.Name)));
         check("a leaderboard shows each player's best", string.Join(",", anna.Best.Select(run => run.Seconds)) == "65,70", "");
@@ -213,16 +239,25 @@ public static class RecordingChecks
         wire.Down = true;
         await ben.Submit(Finished("", 50) with { Name = "Ben" });
         await ben.Refresh();
-        check("without a connection the run still counts here", ben.Runs[0].Seconds == 50 && !ben.Connected, "");
+        check("without a connection the run still counts here", ben.Runs[0].Seconds == 50 && !ben.Connected && ben.Standing == null, "");
         wire.Down = false;
         ben = new ManaRunBoard("test-stage", benSecret, new ManaRunStore(Path.Combine(folder, "ben")), client);
         await ben.Refresh();
         await anna.Refresh();
         check("a run driven offline is sent the next time", anna.Runs[0].Seconds == 50, $"{anna.Runs[0].Seconds}");
 
+        for (var i = 0; i < 200 && ben.Load(ben.Runs[0].Id) == null; i++)
+        {
+            await Task.Delay(5);
+        }
+        var copied = ben.Load(ben.Runs[0].Id)! with { Name = "Anna" };
+        var before = anna.Runs.Count;
+        await anna.Submit(copied);
+        check("another driver's run cannot be sent as one's own", anna.Standing == null && ManaRun.ReadList(service.List("test-stage").Body).Count == before, "");
+
         var honest = Finished(annaSecret, 40);
         HttpStatusCode Try(ManaRun run, string board = "test-stage") => service.Add(board, run.ToBytes()).Status;
-        var count = anna.Runs.Count;
+        var count = ManaRun.ReadList(service.List("test-stage").Body).Count;
         check("bad runs are refused",
             Try(honest, "other-stage") == HttpStatusCode.BadRequest && Try(honest with { Seconds = -1 }) == HttpStatusCode.BadRequest
             && Try(honest with { Player = "short" }) == HttpStatusCode.BadRequest && Try(honest with { When = long.MaxValue }) == HttpStatusCode.BadRequest

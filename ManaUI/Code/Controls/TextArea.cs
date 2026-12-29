@@ -722,7 +722,7 @@ namespace ManaUI
                 return null;
             }
 
-            var size = _editorFontSize ?? root.Theme.FontSize;
+            var size = _editorFontSize ?? ActiveTheme!.FontSize;
             if (_editorFontFamily != null)
             {
                 try
@@ -737,12 +737,12 @@ namespace ManaUI
 
             try
             {
-                return root.Fonts.Get(root.Theme.FontFamilyMono, size, root.Scale);
+                return root.Fonts.Get(ActiveTheme!.FontFamilyMono, size, root.Scale);
             }
             catch (Exception)
             {
                 // A machine without the mono face still gets an editor, just not an aligned one.
-                return root.Fonts.Get(root.Theme.FontFamily, size, root.Scale);
+                return root.Fonts.Get(ActiveTheme!.FontFamily, size, root.Scale);
             }
         }
 

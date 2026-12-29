@@ -66,7 +66,7 @@ namespace Mana.Code.Shapes
                 AddFace(vertices[face.v1], vertices[face.v2], vertices[face.v3]);
             }
 
-            SetCpuData(DynamicGeometryContainer.CreateCpuData());
+            PublishGeneratedGeometry();
         }
 
         private void AddFace(Vector3 a, Vector3 b, Vector3 c)

@@ -100,6 +100,9 @@ namespace ManaUI
         private static int s_structureVersion;
         private UiRoot? _rootCache;
         private int _rootCacheVersion = -1;
+        private UiTheme? _themeScope;
+        private UiTheme? _scopedTheme;
+        private int _scopedThemeVersion = -1;
         private bool _enabledCache;
         private int _enabledCacheVersion = -1;
 
@@ -375,6 +378,52 @@ namespace ManaUI
                 }
             }
         }
+
+        /// <summary>
+        /// A theme for this element and everything inside it, in place of the root's. A game's screens carry their own
+        /// this way while they share a root with the editor. Null follows whatever is above.
+        /// </summary>
+        public UiTheme? ThemeScope
+        {
+            get => _themeScope;
+            set
+            {
+                if (ReferenceEquals(_themeScope, value))
+                {
+                    return;
+                }
+
+                _themeScope = value;
+                s_structureVersion++;
+                InvalidateSubtreeLayout();
+                InvalidateMeasure();
+            }
+        }
+
+        /// <summary>The theme set by the nearest <see cref="ThemeScope"/>, this element's own first; null when none is.</summary>
+        internal UiTheme? ScopedTheme
+        {
+            get
+            {
+                if (_scopedThemeVersion == s_structureVersion)
+                {
+                    return _scopedTheme;
+                }
+
+                UiTheme? found = null;
+                for (var current = this; current != null && found == null; current = current._parent)
+                {
+                    found = current._themeScope;
+                }
+
+                _scopedTheme = found;
+                _scopedThemeVersion = s_structureVersion;
+                return found;
+            }
+        }
+
+        /// <summary>The theme this element draws with: the nearest scope's, else the root's; null while it has neither.</summary>
+        public UiTheme? ActiveTheme => ScopedTheme ?? Root?.Theme;
 
         /// <summary>Walks up to the owning root, or null while the element is detached.</summary>
         public UiRoot? Root

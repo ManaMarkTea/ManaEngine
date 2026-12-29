@@ -227,6 +227,8 @@ namespace ManaEditor.Web
                 return;
             }
             UnloadLevel();
+            // The old level's memory back before the new one asks for its own: a tab has 2 GB, and both at once can end it.
+            GC.Collect();
             _levelPath = path;
             try
             {

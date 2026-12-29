@@ -95,7 +95,7 @@ namespace ManaUI
             _layout.Wrapping = _wrapping;
             _layout.Trimming = _trimming;
             _layout.LineSpacing = LayoutHelper.IsAuto(_lineSpacing)
-                ? Root?.Theme.LineSpacing ?? 1.0f
+                ? ActiveTheme?.LineSpacing ?? 1.0f
                 : _lineSpacing;
 
             // Trimming needs a finite width to trim against; an unconstrained measure has none, so the
@@ -125,7 +125,7 @@ namespace ManaUI
                 return;
             }
 
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             var color = _foreground
                 ?? (IsEffectivelyEnabled ? theme?.Text : theme?.TextDisabled)
                 ?? UiColor.White;
@@ -152,8 +152,8 @@ namespace ManaUI
                 return null;
             }
 
-            var family = _fontFamily ?? root.Theme.FontFamily;
-            var size = LayoutHelper.IsAuto(_fontSize) ? root.Theme.FontSize : _fontSize;
+            var family = _fontFamily ?? ActiveTheme!.FontFamily;
+            var size = LayoutHelper.IsAuto(_fontSize) ? ActiveTheme!.FontSize : _fontSize;
             var scale = root.Scale;
 
             if (_resolvedFont != null

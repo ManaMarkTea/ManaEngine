@@ -33,6 +33,8 @@ namespace ManaUI
             if (placementTarget != null)
             {
                 popup.PlacementTarget = placementTarget;
+                // It opens in a layer of its own, but it belongs to what opened it.
+                popup.ThemeScope = placementTarget.ScopedTheme;
             }
 
             // A popup closed through its own Close() -- which is what a command handler naturally calls,

@@ -39,7 +39,7 @@ namespace Mana.Code.Shapes
                 AddFace(topA, bottomB, topB);
             }
 
-            SetCpuData(DynamicGeometryContainer.CreateCpuData());
+            PublishGeneratedGeometry();
         }
 
         private void AddFace(Vector3 a, Vector3 b, Vector3 c)

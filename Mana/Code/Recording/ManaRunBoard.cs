@@ -19,6 +19,7 @@ namespace Mana.Code.Recording
         private readonly HashSet<string> _loading = new(StringComparer.Ordinal);
         private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
         private IReadOnlyList<ManaRun> _runs = [];
+        private string? _submitted;
 
         /// <param name="board">What is ranked; see <see cref="ManaRun.BoardKey"/>.</param>
         /// <param name="own">Where the player's runs are kept, or null to keep them only while this board is open.</param>
@@ -57,6 +58,9 @@ namespace Mana.Code.Recording
 
         /// <summary>Each player's fastest run, in order: what a leaderboard shows.</summary>
         public IReadOnlyList<ManaRun> Best => _runs.DistinctBy(run => run.Player).ToArray();
+
+        /// <summary>Where the player stood when the server took the run submitted last; null until it has, and when it did not.</summary>
+        public ManaRunStanding? Standing { get; private set; }
 
         /// <summary>Everyone's medals from finished weeks, by player; null until the server has said. A new one each time.</summary>
         public IReadOnlyDictionary<string, ManaRunMedals>? Medals { get; private set; }
@@ -104,6 +108,8 @@ namespace Mana.Code.Recording
             {
                 _known[run.Id] = run.Summary();
                 _loaded[run.Id] = run;
+                _submitted = run.Id;
+                Standing = null;
             }
             Rank();
             try
@@ -137,11 +143,30 @@ namespace Mana.Code.Recording
             }
             try
             {
-                if (!await _server.Send(run, _secret))
+                var (taken, standing) = await _server.Send(run, _secret);
+                Connected = true;
+                if (!taken)
                 {
                     ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"[Runs] The server did not take the run of {run.Seconds:0.000} s");
                 }
-                Connected = true;
+                if (standing == null)
+                {
+                    return;
+                }
+                ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"[Runs] Place {standing.Place} of {standing.Players}");
+                lock (_sync)
+                {
+                    foreach (var best in standing.Top)
+                    {
+                        _known[best.Id] = best;
+                    }
+                    // An answer that comes after the next run was finished is about the one before.
+                    if (_submitted == run.Id)
+                    {
+                        Standing = standing;
+                    }
+                }
+                Rank();
             }
             catch (Exception error) when (Unreachable(error))
             {

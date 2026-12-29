@@ -5,7 +5,8 @@ namespace Mana.Code.Recording
 {
     /// <summary>
     /// What a run server answers, apart from the web server carrying it (<c>ManaRelay</c> does; a test can without a port).
-    /// <c>GET board</c> lists its runs, <c>GET board/id</c> is one with its recording, <c>POST board</c> keeps one.
+    /// <c>GET board</c> lists its runs, <c>GET board/id</c> is one with its recording, <c>POST board</c> keeps one
+    /// and answers with its player's place (<see cref="ManaRunStanding"/>).
     /// <para>
     /// Given its courses, it takes runs only on those, only in the week that is on, and only when the recording is a possible
     /// drive in the time claimed (<see cref="ManaRunCourse"/>). Without them any time is believed.
@@ -97,11 +98,18 @@ namespace Mana.Code.Recording
                 return (HttpStatusCode.UnprocessableEntity, []);
             }
             // The secret goes no further than this line: only its key is kept or shown.
-            if (store.Add(run with { Player = ManaRun.PlayerKey(run.Player) }) == null)
+            var player = ManaRun.PlayerKey(run.Player);
+            // Anyone may download a run to race it. Nobody else drives the same one to the last digit at every split.
+            if (run.Splits.Length > 0 && store.List(board).Any(kept => kept.Player != player && kept.Seconds == run.Seconds && kept.Splits.SequenceEqual(run.Splits)))
+            {
+                refused?.Invoke($"{board}: {run.Seconds:0.000} s refused, a copy of another driver's run");
+                return (HttpStatusCode.UnprocessableEntity, []);
+            }
+            if (store.Add(run with { Player = player }) == null)
             {
                 return (HttpStatusCode.Conflict, []);
             }
-            return (HttpStatusCode.OK, []);
+            return (HttpStatusCode.OK, ManaRunStanding.Of(store.List(board), player)?.ToBytes() ?? []);
         }
     }
 }

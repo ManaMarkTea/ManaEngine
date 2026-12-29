@@ -232,6 +232,42 @@ namespace Mana.Code
             }
         }
 
+        /// <summary>
+        /// How far the capsule must rise to rest on what lies just ahead: the foot of a slope, a kerb or a step, no higher
+        /// than <paramref name="stepHeight"/>. Negative when it is above all that, null with nothing to stand on. What is too
+        /// high or too steep does not count.
+        /// </summary>
+        /// <param name="heading">The way it is going, level and of length 1.</param>
+        /// <param name="lead">How far on from where it is now, so that it has risen by the time it gets there.</param>
+        public float? RiseAhead(Vector3 heading, float lead, float stepHeight)
+        {
+            if (!Exists || stepHeight <= 0.0f)
+            {
+                return null;
+            }
+            const int samples = 16;
+            var foot = FootPosition;
+            float? rise = null;
+            for (var i = 0; i <= samples; i++)
+            {
+                // Closer together toward the rim, where the round end is steepest.
+                var ahead = Radius * MathF.Sin(MathF.PI * 0.5f * i / samples);
+                var origin = foot + heading * (ahead + lead) + Vector3.UnitY * (stepHeight + 0.01f);
+                var handler = new ExcludeBodyRayHandler(Handle);
+                Context.Physics.Simulation.RayCast(origin, -Vector3.UnitY, stepHeight * 2.0f + GroundProbeDistance, Context.Physics.BufferPool, ref handler, 0);
+                // A hit at no distance starts inside something taller than a step. What can be pushed is not climbed.
+                if (!handler.Hit || handler.Distance < 1e-4f || handler.Normal.Y < MinimumGroundNormalY
+                    || handler.Collidable.Mobility == CollidableMobility.Dynamic)
+                {
+                    continue;
+                }
+                // The round end clears a point this far from its middle by so much.
+                var clearance = Radius - MathF.Sqrt(MathF.Max(Radius * Radius - ahead * ahead, 0.0f));
+                rise = MathF.Max(rise ?? float.MinValue, stepHeight + 0.01f - handler.Distance - clearance);
+            }
+            return rise;
+        }
+
         public void Dispose()
         {
             if (disposed)

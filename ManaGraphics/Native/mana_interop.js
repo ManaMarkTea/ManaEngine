@@ -328,7 +328,9 @@ export function installInput() {
         if (api) {
             api.OnKeyDown(e.code, e.repeat);
             // Printable characters only: a text field wants 'a', not the fact that KeyA moved.
-            if (e.key && e.key.length === 1) {
+            // Not a shortcut's letter (Cmd+A is no 'a'); Ctrl with Alt is AltGr, which types.
+            const shortcut = e.metaKey || (e.ctrlKey && !e.altKey);
+            if (e.key && e.key.length === 1 && !shortcut) {
                 api.OnKeyChar(e.key);
             }
         }

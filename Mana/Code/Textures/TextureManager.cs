@@ -4,17 +4,13 @@ namespace Mana
 {
     public class TextureManager : ManaObject
     {
-        private static Dictionary<ManaContext, TextureManager> _Instances = new Dictionary<ManaContext, TextureManager>();
+        // Weak, so a world that is let go is not kept in memory, with every texture it loaded, by its manager.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ManaContext, TextureManager> _Instances = new();
         public static TextureManager GetInstance(ManaContext context)
         {
             lock (_Instances)
             {
-                if (!_Instances.ContainsKey(context))
-                {
-                    _Instances.Add(context, new TextureManager(context));
-                }
-
-                return _Instances[context];
+                return _Instances.GetValue(context, made => new TextureManager(made));
             }
         }
 

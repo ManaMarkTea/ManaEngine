@@ -95,7 +95,7 @@
 
             container.AddFaces(triList);
 
-            SetCpuData(container.CreateCpuData());
+            PublishGeneratedGeometry();
         }
 
     }

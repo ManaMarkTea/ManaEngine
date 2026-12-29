@@ -62,7 +62,7 @@ namespace Mana.Code.Shapes
                 }
             }
 
-            SetCpuData(DynamicGeometryContainer.CreateCpuData());
+            PublishGeneratedGeometry();
         }
     }
 }

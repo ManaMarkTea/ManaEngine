@@ -150,7 +150,7 @@ namespace Mana
                     ring[0, i], ring[0, i + 1], ring[1, i + 1], ring[1, i]);
             }
 
-            SetCpuData(DynamicGeometryContainer.CreateCpuData());
+            PublishGeneratedGeometry();
         }
     }
 }

@@ -132,7 +132,7 @@ namespace Mana
 
             DynamicGeometryContainer.CreateFacesFromQuad(verts);
 
-            SetCpuData(DynamicGeometryContainer.CreateCpuData());
+            PublishGeneratedGeometry();
         }
 
     }

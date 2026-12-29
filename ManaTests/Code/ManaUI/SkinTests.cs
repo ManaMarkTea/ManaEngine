@@ -5,8 +5,36 @@ namespace ManaTests;
 /// <summary>Themes dressed in pictures: a nine-slice is nine quads that tile the rectangle exactly, and the Kenney theme exists.</summary>
 public static class SkinChecks
 {
+    private static void Scopes(ManaFontManager fonts, Action<string, bool, string> check)
+    {
+        var root = new UiRoot(fonts);
+        var game = new UiTheme { ControlHeight = 60.0f, FontSize = 40.0f };
+        var inside = new Button { Text = "GAME" };
+        var words = new TextBlock { Text = "GAME" };
+        var outside = new Button { Text = "GAME" };
+        var hud = new StackPanel().Vertical().Children(inside, words);
+        root.Content = new StackPanel().Vertical().Children(hud, outside);
+        root.UpdateLayout(new Vector2(600, 600));
+        var before = words.DesiredSize.Y;
+        hud.ThemeScope = game;
+        root.UpdateLayout(new Vector2(600, 600));
+        check("a scoped theme reaches the controls inside it", ReferenceEquals(inside.Theme, game) && inside.DesiredSize.Y >= 60.0f, $"{inside.DesiredSize}");
+        check("and the plain text", words.DesiredSize.Y > before, $"{before} -> {words.DesiredSize.Y}");
+        check("but nothing beside it", ReferenceEquals(outside.Theme, root.Theme) && outside.DesiredSize.Y < 60.0f, $"{outside.DesiredSize}");
+
+        var popup = root.Popups.Show(new UiPopup { Child = new Button { Text = "ROW" } }, inside);
+        check("a popup wears the theme of what opened it", ReferenceEquals(popup.ActiveTheme, game), "");
+        root.Popups.Close(popup);
+
+        hud.ThemeScope = null;
+        root.UpdateLayout(new Vector2(600, 600));
+        check("taking the scope away gives the root's back", ReferenceEquals(inside.Theme, root.Theme) && inside.DesiredSize.Y < 60.0f, $"{inside.DesiredSize}");
+    }
+
     public static void Run(ManaFontManager fonts, Action<string, bool, string> check)
     {
+        Scopes(fonts, check);
+
         var slice = new UiSkinSlice(new Vector4(0.25f, 0.25f, 0.5f, 0.5f), new Vector2(64, 64), new Thickness(16));
         var list = new ManaUiDrawList();
         list.Reset();

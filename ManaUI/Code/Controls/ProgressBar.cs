@@ -91,7 +91,7 @@ namespace ManaUI
 
         protected override void OnRender(ManaUiDrawList drawList)
         {
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             if (theme == null)
             {
                 return;

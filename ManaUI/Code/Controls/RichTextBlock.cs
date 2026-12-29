@@ -246,7 +246,7 @@ namespace ManaUI
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
             // Bold needs the theme, which a run only has once it is in a tree; and the gap between words is a space.
-            var theme = Root?.Theme;
+            var theme = ActiveTheme;
             foreach (var (block, bold) in _runs)
             {
                 block.FontFamily = bold ? _boldFamily ?? theme?.FontFamilyMedium : null;

@@ -52,18 +52,21 @@ namespace Mana.Code.Recording
             return ManaRunAwards.Read(await answer.Content.ReadAsByteArrayAsync(stop));
         }
 
-        /// <summary>Sends a run with its player's secret, which the server keeps only as a key. False when the server will not have it: no room, or it does not add up.</summary>
-        public async Task<bool> Send(ManaRun run, string secret, CancellationToken stop = default)
+        /// <summary>
+        /// Sends a run with its player's secret, which the server keeps only as a key. Not taken when the server will not have
+        /// it: no room, or it does not add up. Taken, it says where the player stands now, unless the server is too old to.
+        /// </summary>
+        public async Task<(bool Taken, ManaRunStanding? Standing)> Send(ManaRun run, string secret, CancellationToken stop = default)
         {
             using var body = new ByteArrayContent((run with { Player = secret }).ToBytes());
             using var answer = await _http.PostAsync($"{_address}/{run.Board}", body, stop);
             if (answer.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge
                 or HttpStatusCode.UnprocessableEntity)
             {
-                return false;
+                return (false, null);
             }
             answer.EnsureSuccessStatusCode();
-            return true;
+            return (true, ManaRunStanding.Read(await answer.Content.ReadAsByteArrayAsync(stop)));
         }
     }
 }

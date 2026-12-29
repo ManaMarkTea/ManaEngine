@@ -217,7 +217,7 @@ namespace ManaUI
                 return;
             }
 
-            var theme = root.Theme;
+            var theme = ActiveTheme!;
 
             _picker = new ColorPicker
             {

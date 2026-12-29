@@ -138,7 +138,7 @@ namespace ManaUI
         private void DrawTick(ManaUiDrawList drawList, UiRect box, Vector4 color)
         {
             var root = Root;
-            var font = root?.Fonts.Get(root.Theme.FontFamily, BoxSize, root.Scale);
+            var font = root?.Fonts.Get(ActiveTheme!.FontFamily, BoxSize, root.Scale);
             UiIcons.Check(drawList, box.Deflate(new Thickness(2.0f)), color, font);
         }
 

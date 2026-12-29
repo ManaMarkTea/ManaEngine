@@ -703,6 +703,23 @@ namespace Mana.Code.Nodes
         // and refills the jump budget -- infinite jumps from a held button.
         public float JumpLockoutSeconds { get; set; } = 0.1f;
 
+        /// <summary>
+        /// The highest step walked straight up, in world units; higher ones have to be jumped. Null is a share of the
+        /// body's height, 0 climbs nothing.
+        /// </summary>
+        public float? StepHeight { get; set; }
+
+        private const float StepShare = 0.18f;
+        /// <summary>Held below this share of the speed asked for, the pawn is up against something and looks for a step.</summary>
+        private const float BlockedShare = 0.6f;
+        /// <summary>How far ahead a step is looked for, and how fast it is climbed: at least this, units a second.</summary>
+        private const float StepLead = 0.03f;
+        private const float ClimbSpeed = 2.5f;
+
+        // Going up a step or onto a slope: its feet are off the ground under them, but it is not falling.
+        private bool climbing;
+        private Vector3 askedHorizontal;
+
         public bool IsGrounded => Body == null || isGrounded;
         public bool IsJumpHeld { get; private set; }
         public int JumpsUsed { get; private set; }
@@ -813,6 +830,10 @@ namespace Mana.Code.Nodes
                 return;
             }
 
+            // No more time than the simulation will take this frame. A longer one, as after loading a level, made up for
+            // seconds of gravity that never came and threw the pawn into the sky.
+            deltaSeconds = MathF.Min(deltaSeconds, ManaPhysics.MaxFrameSeconds);
+
             if (body.FootPosition.Y < FallResetHeight)
             {
                 TeleportTo(RespawnPoint);
@@ -832,6 +853,8 @@ namespace Mana.Code.Nodes
             var gap = body.GroundDistance - RestingGap(body);
             var fallThisFrame = MathF.Max(-body.Velocity.Y, 0.0f) * deltaSeconds;
             var grounded = body.IsGrounded && jumpLockoutTimer <= 0.0f && (wasGrounded || gap <= GroundSnapSlop + fallThisFrame);
+            climbing &= jumpLockoutTimer <= 0.0f;
+            grounded |= climbing;
             isGrounded = grounded;
 
             if (grounded)
@@ -949,9 +972,11 @@ namespace Mana.Code.Nodes
                     velocity.Y = RiseAlong(body.GroundNormal, horizontal);
                 }
 
+                climbing = Climb(body, heading, horizontal, velocityBeforeInput, gap, deltaSeconds, ref velocity);
+
                 // The gap left is closed now, in one step: otherwise the pawn crept down it a frame of gravity at a
                 // time, sinking into place after every landing.
-                if (gap > GroundSnapSlop && body.GroundDistance < float.MaxValue)
+                if (!climbing && gap > GroundSnapSlop && body.GroundDistance < float.MaxValue)
                 {
                     velocity.Y = MathF.Min(velocity.Y, -(gap - GroundSnapSlop * 0.5f) / deltaSeconds);
                 }
@@ -962,6 +987,7 @@ namespace Mana.Code.Nodes
             }
 
             body.Velocity = velocity;
+            askedHorizontal = new Vector3(velocity.X, 0.0f, velocity.Z);
 
             // Reported from the velocity the solver actually produced last step, not the velocity we
             // are about to request. Walking into a wall then reads as stopped -- the walk cycle stops
@@ -969,6 +995,39 @@ namespace Mana.Code.Nodes
             var solvedHorizontal = new Vector3(velocityBeforeInput.X, 0.0f, velocityBeforeInput.Z);
             CurrentSpeed = solvedHorizontal.Length();
             Position = body.FootPosition;
+        }
+
+        // The ground is read under the pawn's middle, but its round end touches a step or the foot of a slope before the
+        // middle is over it. Told to keep to the flat it stands on, it was pushed back down each frame and stuck there.
+        // Held up like that it is lifted by as much as the ground just ahead needs, until its middle is over that ground.
+        private bool Climb(ManaCharacterBody body, Vector3? heading, Vector3 horizontal, Vector3 solved, float gap, float deltaSeconds, ref Vector3 velocity)
+        {
+            var speed = horizontal.Length();
+            if (heading == null || speed < MovingSpeedThreshold)
+            {
+                return false;
+            }
+            var asked = askedHorizontal.Length();
+            var blocked = asked > MovingSpeedThreshold && Vector3.Dot(solved, askedHorizontal) < BlockedShare * asked * asked;
+            if (!climbing && !blocked)
+            {
+                return false;
+            }
+            if (climbing && gap <= GroundSnapSlop && !blocked)
+            {
+                return false;
+            }
+            var ahead = body.RiseAhead(horizontal / speed, speed * deltaSeconds + StepLead, StepHeight ?? body.Height * StepShare);
+            // Once on its way it goes on resting on the edge of the step until its middle is over it.
+            if (ahead is not { } rise || (!climbing && rise <= 0.005f))
+            {
+                return false;
+            }
+            // Gravity is taken off the velocity before it moves the body, so it is put back here.
+            var most = MathF.Max(ClimbSpeed, speed * 1.5f);
+            var up = Math.Clamp(rise / deltaSeconds, -most, most);
+            velocity.Y = up - Context.Physics.Gravity.Y * deltaSeconds;
+            return true;
         }
 
         // On the ground a change of direction bends the way the pawn is already going, keeping its speed: easing the

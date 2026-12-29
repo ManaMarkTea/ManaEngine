@@ -232,7 +232,7 @@ namespace ManaUI
         private ManaFont? ResolveFont()
         {
             var root = Root;
-            return root?.Fonts.Get(root.Theme.FontFamily, root.Theme.FontSize, root.Scale);
+            return root?.Fonts.Get(ActiveTheme!.FontFamily, ActiveTheme!.FontSize, root.Scale);
         }
 
         // ----- input ----------------------------------------------------------------------------------

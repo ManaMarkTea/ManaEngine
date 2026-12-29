@@ -20,6 +20,7 @@ public static class MaterialZipChecks
         Check("mixed case nested maps recognized", ManaMaterialLoaderZip.ChannelOf("wood/Wood_BaseColor.PNG") == "Albedo");
         Check("ambient occlusion recognized", ManaMaterialLoaderZip.ChannelOf("wood_ambientOcclusion.jpeg") == "Occlusion");
         Check("height is ignored", ManaMaterialLoaderZip.ChannelOf("wood_height.png") == null);
+        LetGo(Check);
         var world = new ManaWorld();
         var context = new ManaContext(null!, null!, world) { DeferGpuUploads = true };
         world.Context = context;
@@ -111,5 +112,29 @@ public static class MaterialZipChecks
         {
             Directory.Delete(folder, true);
         }
+    }
+
+    /// <summary>A world nobody uses any more leaves memory, though it had a default material and a texture manager.</summary>
+    private static void LetGo(Action<string, bool> check)
+    {
+        var context = Used(check);
+        for (var i = 0; i < 5 && context.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        check("a world that is let go leaves memory", !context.IsAlive);
+    }
+
+    // Its own method, so no local here still holds the context when the collector looks.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference Used(Action<string, bool> check)
+    {
+        var world = new ManaWorld();
+        var context = new ManaContext(null!, null!, world) { DeferGpuUploads = true };
+        world.Context = context;
+        check("a world keeps one default material", ReferenceEquals(ManaMaterial.GetDefaultMaterial(context), ManaMaterial.GetDefaultMaterial(context)));
+        check("a world keeps one texture manager", ReferenceEquals(TextureManager.GetInstance(context), TextureManager.GetInstance(context)));
+        return new WeakReference(context);
     }
 }

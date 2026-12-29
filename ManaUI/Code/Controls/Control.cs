@@ -38,7 +38,7 @@ namespace ManaUI
 
         private bool _isHighlighted;
 
-        public UiTheme Theme => Root?.Theme ?? DefaultTheme;
+        public UiTheme Theme => ActiveTheme ?? DefaultTheme;
 
         private static readonly UiTheme DefaultTheme = UiTheme.Dark();
 

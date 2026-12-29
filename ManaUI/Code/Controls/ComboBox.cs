@@ -195,7 +195,7 @@ namespace ManaUI
                 return;
             }
 
-            var theme = root.Theme;
+            var theme = ActiveTheme!;
             var list = new StackPanel().Vertical();
             UiListSearch? search = null;
             if (IsSearchable)

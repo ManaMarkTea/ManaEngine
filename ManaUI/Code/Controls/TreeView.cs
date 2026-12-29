@@ -81,7 +81,7 @@ namespace ManaUI
         public bool IsVirtualizing { get; set; } = true;
 
         private float ResolvedRowHeight => LayoutHelper.IsAuto(RowHeight)
-            ? MathF.Max(1.0f, (Root?.Theme.ControlHeight ?? 26.0f) - 4.0f)
+            ? MathF.Max(1.0f, (ActiveTheme?.ControlHeight ?? 26.0f) - 4.0f)
             : RowHeight;
 
         /// <summary>Row elements that currently exist, which is a window onto <see cref="VisibleItems"/>.</summary>

@@ -85,7 +85,7 @@ namespace Mana.Code.Shapes
             }
 
             container.AddFaces(indices);
-            SetCpuData(container.CreateCpuData());
+            PublishGeneratedGeometry();
         }
     }
 }
