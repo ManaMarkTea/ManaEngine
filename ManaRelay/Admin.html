@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ghost runs</title>
+<style nonce="{{nonce}}">
+:root { --ground: #10162b; --plate: #1a2342; --line: #38456f; --text: #f4ead2; --dim: #a9b0c8; --amber: #ffb13b; --red: #ff6b5e; --green: #5fd38a; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 760px; padding: 16px 16px 60px; background: var(--ground); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+h1 { font-size: 22px; margin: 0; flex: 1; }
+h2 { font-size: 13px; color: var(--dim); margin: 24px 0 8px; font-weight: 600; }
+button, input { font: inherit; color: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--plate); min-height: 44px; padding: 8px 14px; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+button.main { background: var(--amber); border-color: var(--amber); color: #20160a; font-weight: 600; }
+button.bad { color: var(--red); }
+input { width: 100%; background: #0c1122; }
+#find { margin-bottom: 12px; }
+#signin { max-width: 340px; margin: 18vh auto 0; display: grid; gap: 12px; }
+.card { display: block; width: 100%; text-align: left; background: var(--plate); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+.card b { font-weight: 600; overflow-wrap: anywhere; }
+.sub { color: var(--dim); font-size: 14px; }
+.row { display: flex; gap: 12px; align-items: baseline; }
+.row .grow { flex: 1; min-width: 0; }
+.time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.place { color: var(--dim); min-width: 28px; font-variant-numeric: tabular-nums; }
+.flag { color: var(--red); font-size: 13px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#note { position: fixed; left: 16px; right: 16px; bottom: 16px; margin: auto; max-width: 480px; background: var(--text); color: #1a2342; border-radius: 10px; padding: 12px 16px; }
+</style>
+</head>
+<body>
+<form id="signin" hidden>
+  <h1>Ghost runs</h1>
+  <input type="text" name="username" value="admin" autocomplete="username" hidden>
+  <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+  <button class="main">Sign in</button>
+  <div id="wrong" class="flag" role="alert"></div>
+</form>
+<main id="app" hidden>
+  <header><button id="back" hidden>Back</button><h1 id="title"></h1><button id="leave">Sign out</button></header>
+  <input id="find" type="search" placeholder="Find a driver" aria-label="Find a driver" hidden>
+  <div id="list"></div>
+</main>
+<div id="note" role="status" hidden></div>
+<script nonce="{{nonce}}">
+const by = id => document.getElementById(id);
+let board = null, open = null, showing = null;
+
+// Everything a player typed goes in as text, never as markup.
+function el(tag, className, ...inside) {
+  const made = document.createElement(tag);
+  if (className) made.className = className;
+  made.append(...inside.filter(part => part !== null));
+  return made;
+}
+function button(label, className, act) {
+  const made = el('button', className, label);
+  made.type = 'button';
+  made.addEventListener('click', act);
+  return made;
+}
+let noteTimer;
+function note(text) {
+  by('note').textContent = text;
+  by('note').hidden = false;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => by('note').hidden = true, 4000);
+}
+async function call(path, body) {
+  const options = { headers: { 'X-Mana-Admin': '1' }, credentials: 'same-origin' };
+  if (body) {
+    options.method = 'POST';
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const answer = await fetch('/admin/' + path, options);
+  if (answer.status === 401 && path !== 'login') {
+    signIn();
+    throw new Error('Signed out');
+  }
+  return answer;
+}
+function signIn() {
+  by('app').hidden = true;
+  by('signin').hidden = false;
+  by('password').focus();
+}
+by('signin').addEventListener('submit', async event => {
+  event.preventDefault();
+  by('wrong').textContent = '';
+  let status = 0;
+  try { status = (await call('login', { password: by('password').value })).status; } catch { }
+  if (status === 204) {
+    by('password').value = '';
+    by('signin').hidden = true;
+    show();
+  } else if (status === 429) {
+    by('wrong').textContent = 'Too many wrong tries. Wait 15 minutes.';
+  } else if (status === 401) {
+    by('wrong').textContent = 'That password is not right.';
+  } else {
+    by('wrong').textContent = 'The server did not answer.';
+  }
+});
+by('leave').addEventListener('click', async () => { try { await call('logout', {}); } catch { } board = null; signIn(); });
+by('back').addEventListener('click', () => { board = null; show(); });
+by('find').addEventListener('input', draw);
+
+const clock = seconds => {
+  const thousandths = Math.round(seconds * 1000);
+  return Math.floor(thousandths / 60000) + ':' + (thousandths % 60000 / 1000).toFixed(3).padStart(6, '0');
+};
+const day = when => new Date(when * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+
+async function show() {
+  try {
+    let path = 'boards';
+    if (board) path += '/' + board.board;
+    const answer = await call(path);
+    if (!answer.ok) throw new Error('The server answered ' + answer.status);
+    showing = await answer.json();
+    by('signin').hidden = true;
+    by('app').hidden = false;
+    by('back').hidden = !board;
+    by('find').hidden = !board;
+    by('title').textContent = board ? board.course : 'Ghost runs';
+    draw();
+  } catch (error) {
+    if (error.message !== 'Signed out') note(error.message);
+  }
+}
+function draw() {
+  const list = by('list');
+  list.replaceChildren();
+  if (board) { drawRuns(list); } else { drawBoards(list); }
+}
+function drawBoards(list) {
+  const part = (title, boards) => {
+    if (boards.length === 0) return;
+    list.append(el('h2', '', title));
+    for (const its of boards) {
+      let sub = count(its.runs, 'run') + ' by ' + count(its.drivers, 'driver');
+      if (its.removed > 0) sub += ', ' + its.removed + ' taken down';
+      if (!its.on) sub = 'Week of ' + new Date(its.starts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '. ' + sub;
+      if (its.latest > 0) sub += '. Latest ' + day(its.latest);
+      list.append(button('', 'card', () => { board = its; open = null; by('find').value = ''; show(); scrollTo(0, 0); }));
+      list.lastChild.append(el('b', '', its.course), el('div', 'sub', sub), its.rude ? el('div', 'flag', 'A name here may be rude') : '');
+    }
+  };
+  if (showing.boards.length === 0) list.append(el('p', 'sub', 'No runs yet.'));
+  part('This week', showing.boards.filter(its => its.on));
+  part('Earlier weeks', showing.boards.filter(its => !its.on));
+  const drivers = (title, all, label, action) => {
+    if (all.length === 0) return;
+    list.append(el('h2', '', title));
+    for (const its of all) {
+      list.append(el('div', 'card', el('div', 'row', el('b', 'grow', its.name || 'Unnamed driver'),
+        button(label, '', () => change('driver', { player: its.player, action }, 'Done')))));
+    }
+  };
+  drivers('Blocked drivers', showing.blocked, 'Unblock', 'unblock');
+  drivers('Drivers you renamed', showing.named, 'Let them choose again', 'unname');
+}
+function drawRuns(list) {
+  const wanted = by('find').value.trim().toLowerCase();
+  const match = run => run.name.toLowerCase().includes(wanted);
+  const places = new Map();
+  for (const run of showing.runs) if (!places.has(run.player)) places.set(run.player, places.size + 1);
+  const seen = new Set();
+  const runs = showing.runs.map(run => {
+    const first = !seen.has(run.player);
+    seen.add(run.player);
+    return { ...run, place: first ? String(places.get(run.player)) : '' };
+  }).filter(match);
+  if (runs.length === 0) list.append(el('p', 'sub', wanted ? 'No runs by that name.' : 'No runs here.'));
+  for (const run of runs) list.append(card(run, false));
+  const removed = showing.removed.filter(match);
+  if (removed.length > 0) {
+    list.append(el('h2', '', 'Taken down'));
+    for (const run of removed) list.append(card(run, true));
+  }
+}
+function card(run, down) {
+  const made = el('div', 'card');
+  const top = el('div', 'row', el('span', 'place', run.place || ''),
+    el('div', 'grow', el('b', '', run.name || 'Unnamed driver'), el('div', 'sub', run.note), el('div', 'sub', day(run.when)), run.rude ? el('div', 'flag', 'This name may be rude') : null),
+    el('span', 'time', clock(run.seconds)), button(open === run.id ? 'Close' : 'Edit', '', () => { open = open === run.id ? null : run.id; draw(); }));
+  made.append(top);
+  if (open !== run.id) return made;
+  const tools = el('div', 'tools');
+  if (down) {
+    tools.append(button('Put back', 'main', () => change('run', { board: board.board, id: run.id, down: false }, 'Run put back')));
+  } else {
+    tools.append(button('Take down', 'bad', () => change('run', { board: board.board, id: run.id, down: true }, 'Run taken down')));
+  }
+  tools.append(button('Rename driver', '', () => {
+    const name = prompt('New name for ' + (run.name || 'this driver') + ', on all their runs from now on:', run.name);
+    if (name && name.trim()) change('driver', { player: run.player, action: 'rename', name: name.trim() }, 'Driver renamed');
+  }));
+  tools.append(button('Block driver', 'bad', () => {
+    if (confirm('Block ' + (run.name || 'this driver') + '? All their runs on every stage come down, and new ones are refused.')) {
+      change('driver', { player: run.player, action: 'block' }, 'Driver blocked');
+    }
+  }));
+  made.append(tools);
+  return made;
+}
+async function change(path, body, done) {
+  try {
+    const answer = await call(path, body);
+    note(answer.ok ? done : 'That did not work (' + answer.status + ')');
+    open = null;
+    await show();
+  } catch (error) {
+    if (error.message !== 'Signed out') note('The server did not answer.');
+  }
+}
+show();
+</script>
+</body>
+</html>

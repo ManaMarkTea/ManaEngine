@@ -5,6 +5,7 @@ using Mana.Code.Components;
 using Mana.Code.Levels;
 using Mana.Code.Nodes;
 using Mana.Code.Shapes;
+using ManaCore.Loading;
 using ManaGeoTools.Code.Geo;
 using ManaGeoTools.Code.GeoTiff;
 using ManaGeoTools.Code.Planet;
@@ -61,6 +62,19 @@ namespace ManaEditor.Code.Levels
             Action<ManaLevelNode>? preparePrefab = null)
         {
             var result = new ManaLevelLoadResult();
+            LoadInSteps(level, context, scene, result, replaceAuthoredNodes, preparePrefab).Finish();
+            return result;
+        }
+
+        /// <summary><see cref="Load"/> a node at a time into <paramref name="result"/>, saying how far it has come.</summary>
+        public static IEnumerable<ManaLoadingProgress> LoadInSteps(
+            ManaLevel level,
+            ManaContext context,
+            ManaScene scene,
+            ManaLevelLoadResult result,
+            bool replaceAuthoredNodes = true,
+            Action<ManaLevelNode>? preparePrefab = null)
+        {
             var world = context.World;
 
             // The world's existing voxel node is kept and refilled rather than rebuilt -- see the class
@@ -77,9 +91,10 @@ namespace ManaEditor.Code.Levels
 
             var state = new LoadState(context, scene, result, reusableVoxelsNode) { PreparePrefab = preparePrefab };
 
-            foreach (var entry in level.Nodes)
+            for (var i = 0; i < level.Nodes.Count; i++)
             {
-                TryLoadNode(entry, state, parent: null);
+                TryLoadNode(level.Nodes[i], state, parent: null);
+                yield return new ManaLoadingProgress("Loading level", (i + 1.0f) / level.Nodes.Count);
             }
 
             // An untouched reusable node still needs committing: it was cleared above, and without this the
@@ -136,8 +151,6 @@ namespace ManaEditor.Code.Levels
                 world.CameraNode.Rotation = ToVector3(level.Camera.Rotation);
                 world.CameraNode.UpdateTransform();
             }
-
-            return result;
         }
 
         private sealed class LoadState

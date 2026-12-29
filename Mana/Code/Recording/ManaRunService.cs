@@ -16,8 +16,9 @@ namespace Mana.Code.Recording
     /// <param name="courses">By the course part of a board's name, or null to take any board.</param>
     /// <param name="awards">The finished weeks' winners, if they are kept.</param>
     /// <param name="refused">Told why a run was turned away.</param>
+    /// <param name="moderation">What was decided about runs and drivers by hand, if anything is.</param>
     public sealed class ManaRunService(ManaRunStore store, IReadOnlyDictionary<string, ManaRunCourse>? courses = null, ManaRunAwards? awards = null,
-        Action<string>? refused = null)
+        Action<string>? refused = null, ManaRunModeration? moderation = null)
     {
         public const int MaxBodyBytes = ManaRun.MaxDataBytes + 8 * 1024;
         /// <summary>How far ahead of the server a player's clock may be.</summary>
@@ -105,7 +106,17 @@ namespace Mana.Code.Recording
                 refused?.Invoke($"{board}: {run.Seconds:0.000} s refused, a copy of another driver's run");
                 return (HttpStatusCode.UnprocessableEntity, []);
             }
-            if (store.Add(run with { Player = player }) == null)
+            run = run with { Player = player };
+            ManaRun? added;
+            if (moderation != null)
+            {
+                added = moderation.Add(run);
+            }
+            else
+            {
+                added = store.Add(run);
+            }
+            if (added == null)
             {
                 return (HttpStatusCode.Conflict, []);
             }

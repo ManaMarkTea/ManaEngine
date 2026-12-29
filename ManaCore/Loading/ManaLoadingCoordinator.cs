@@ -6,8 +6,12 @@ namespace ManaCore.Loading
     {
         NotStarted,
         BackgroundWork,
+        /// <summary>The background work, where it is done in steps on the frame's thread (<see cref="ManaLoadingCoordinator.WorkInSteps"/>).</summary>
+        Steps,
         InitializeRenderer,
         WaitingForDependencies,
+        /// <summary>What is loaded is being started: a game builds its world here.</summary>
+        Starting,
         Completed,
         Failed
     }
@@ -17,22 +21,30 @@ namespace ManaCore.Loading
         private readonly Action _initializeRenderer;
         private readonly Action _finalizeGpuUploads;
         private readonly Func<bool> _canComplete;
-        private readonly Action _onCompleted;
+        private readonly Func<IEnumerable<ManaLoadingProgress>> _start;
+        private IEnumerator<ManaLoadingProgress>? _steps;
         private volatile ManaLoadingStage _stage = ManaLoadingStage.NotStarted;
 
         public ManaLoadingCoordinator(
             Action initializeRenderer,
             Action finalizeGpuUploads,
             Func<bool> canComplete,
-            Action onCompleted)
+            Func<IEnumerable<ManaLoadingProgress>> start)
         {
             _initializeRenderer = initializeRenderer;
             _finalizeGpuUploads = finalizeGpuUploads;
             _canComplete = canComplete;
-            _onCompleted = onCompleted;
+            _start = start;
         }
 
         public ManaLoadingViewModel Progress { get; } = new();
+
+        /// <summary>How full the bar is when the loaded world starts; a game that builds much of it then leaves room here.</summary>
+        public float StartsAt { get; init; } = 0.95f;
+
+        /// <summary>How full it is when the graphics are waited for, before that.</summary>
+        public float PreparesAt { get; init; } = 0.95f;
+
         public ManaLoadingStage Stage => _stage;
         public bool IsLoading => Progress.IsActive;
 
@@ -46,6 +58,13 @@ namespace ManaCore.Loading
             // against the frame-loop and first-present markers elsewhere, the gap after this one is time the
             // screen was ready to show and nothing had rendered a frame yet.
             ManaLog.WriteDiagnosticElapsed("Loading began; the loading screen can show from here.");
+        }
+
+        /// <summary>The background work done on the frame's thread, a frame drawn between its steps.</summary>
+        public void WorkInSteps(IEnumerable<ManaLoadingProgress> steps)
+        {
+            _steps = steps.GetEnumerator();
+            _stage = ManaLoadingStage.Steps;
         }
 
         public void CompleteBackgroundWork()
@@ -79,10 +98,19 @@ namespace ManaCore.Loading
             {
                 switch (_stage)
                 {
+                    case ManaLoadingStage.Steps:
+                        if (_steps!.Advance(Progress))
+                        {
+                            break;
+                        }
+                        _steps = null;
+                        _stage = ManaLoadingStage.InitializeRenderer;
+                        break;
+
                     case ManaLoadingStage.InitializeRenderer:
-                        Progress.Report(new ManaLoadingProgress("Initializing graphics renderer", 0.85f));
+                        Progress.Report(new ManaLoadingProgress("Initializing graphics renderer", PreparesAt - 0.1f));
                         _initializeRenderer();
-                        Progress.Report(new ManaLoadingProgress("Finalizing GPU uploads", 0.95f));
+                        Progress.Report(new ManaLoadingProgress("Finalizing GPU uploads", PreparesAt));
                         _stage = ManaLoadingStage.WaitingForDependencies;
                         break;
 
@@ -93,7 +121,16 @@ namespace ManaCore.Loading
                         }
 
                         _finalizeGpuUploads();
-                        _onCompleted();
+                        _steps = _start().Within(StartsAt, 1.0f).GetEnumerator();
+                        _stage = ManaLoadingStage.Starting;
+                        break;
+
+                    case ManaLoadingStage.Starting:
+                        if (_steps!.Advance(Progress))
+                        {
+                            break;
+                        }
+                        _steps = null;
                         _stage = ManaLoadingStage.Completed;
                         Progress.Complete();
                         break;

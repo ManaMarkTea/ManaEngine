@@ -68,12 +68,7 @@ namespace Mana.Code.Recording
                     if (_closed.Add(board))
                     {
                         changed = true;
-                        var place = 0;
-                        foreach (var run in _store.List(board).DistinctBy(run => run.Player).Take(Places))
-                        {
-                            place++;
-                            _awards.Add(new Award(board, place, run.Player, run.Name, run.Seconds));
-                        }
+                        Give(board);
                     }
                     if (now >= ManaRunSeason.Ends(week) + Keep)
                     {
@@ -89,6 +84,31 @@ namespace Mana.Code.Recording
                 {
                     _store.Drop(board);
                 }
+            }
+        }
+
+        /// <summary>Awards a finished week again, after its runs were changed by hand. A week still on is left for <see cref="Close"/>.</summary>
+        public void Settle(string board)
+        {
+            lock (_sync)
+            {
+                if (!_closed.Contains(board))
+                {
+                    return;
+                }
+                _awards.RemoveAll(award => award.Board == board);
+                Give(board);
+                Save();
+            }
+        }
+
+        private void Give(string board)
+        {
+            var place = 0;
+            foreach (var run in _store.List(board).DistinctBy(run => run.Player).Take(Places))
+            {
+                place++;
+                _awards.Add(new Award(board, place, run.Player, run.Name, run.Seconds));
             }
         }
 

@@ -192,7 +192,7 @@ namespace ManaEditor.Web
         /// </summary>
         public void GoToLevel(string path)
         {
-            if (_pendingLevel != null)
+            if (_pendingLevel != null || _swap != null)
             {
                 return;
             }
@@ -208,7 +208,11 @@ namespace ManaEditor.Web
             _pendingLevel = path;
             _pendingSince = Environment.TickCount64;
             ManaBrowserInterop.ShowLoadingScreenFor(path);
-            _dismissedLoadingScreen = false;
+            if (_dismissedLoadingScreen)
+            {
+                _dismissedLoadingScreen = false;
+                Loading.PropertyChanged += OnLoadingProgressChanged;
+            }
             Console.WriteLine($"[BrowserPlay] Fetching '{path}' to play next.");
         }
 
@@ -230,18 +234,31 @@ namespace ManaEditor.Web
             // The old level's memory back before the new one asks for its own: a tab has 2 GB, and both at once can end it.
             GC.Collect();
             _levelPath = path;
+            _swap = LoadLevel().Within(0.0f, 0.4f).Concat(SpawnPlayer().Within(0.4f, 1.0f)).GetEnumerator();
+        }
+
+        // The level being swapped in, a step a frame under the page's loading screen.
+        private IEnumerator<ManaLoadingProgress>? _swap;
+        protected override bool HoldsWorld => _swap != null;
+
+        private void ContinueSwap()
+        {
             try
             {
-                LoadLevel();
-                SpawnPlayer();
+                if (_swap!.Advance(Loading))
+                {
+                    return;
+                }
+                _swap = null;
             }
             catch (Exception exception)
             {
-                Console.WriteLine($"[BrowserPlay] Playing '{path}' in place failed: {exception}");
-                ReloadOnLevel(path);
+                _swap = null;
+                Console.WriteLine($"[BrowserPlay] Playing '{_levelPath}' in place failed: {exception}");
+                ReloadOnLevel(_levelPath);
                 return;
             }
-            if (SearchFor(path) is { } search)
+            if (SearchFor(_levelPath) is { } search)
             {
                 ManaBrowserInterop.ReplaceSearch(search);
             }
@@ -329,85 +346,80 @@ namespace ManaEditor.Web
         public override void Load()
         {
             LoadingCoordinator.Begin();
+            LoadingCoordinator.WorkInSteps(LoadInSteps());
+        }
 
-            try
+        protected override float StartsAt => 0.45f;
+        protected override float PreparesAt => 0.4f;
+
+        // Every step gives the page a turn: there is no other thread to draw the bar from.
+        private IEnumerable<ManaLoadingProgress> LoadInSteps()
+        {
+            Context.DeferGpuUploads = true;
+
+            var world = Context.World;
+
+            yield return new ManaLoadingProgress("Preparing scene", 0.02f);
+
+            _pawnController = new ManaPawnController(Context)
             {
-                Context.DeferGpuUploads = true;
+                GroundPlaneHeight = 0.0f,
+                ReleaseOnEscape = false,
 
-                var world = Context.World;
+                // Same as the desktop play mode: no selection here, so the left button orbits.
+                MouseLookControlsEnabled = true
+            };
+            world.MainCamera.ShouldCaptureKeyboardInput = () => _pawnController?.IsCapturingMovementKeys == true;
 
-                // The fractions below span 0..0.85, where ManaLoadingCoordinator.Update picks up
-                // with "Initializing graphics renderer". They are weighted by what each step
-                // actually costs in the browser -- the environment map is a 5 MB PNG decoded by
-                // the browser, and the level pulls meshes out of a 5 MB zip, so those two dominate.
-                Loading.Report(new ManaLoadingProgress("Preparing scene", 0.05f));
-
-                _pawnController = new ManaPawnController(Context)
-                {
-                    GroundPlaneHeight = 0.0f,
-                    ReleaseOnEscape = false,
-
-                    // Same as the desktop play mode: no selection here, so the left button orbits.
-                    MouseLookControlsEnabled = true
-                };
-                world.MainCamera.ShouldCaptureKeyboardInput = () => _pawnController?.IsCapturingMovementKeys == true;
-
-                ManaSceneNode ground;
-                lock (world.SceneLock)
-                {
-                    var shapes = new ManaShapeFactory(Context, world.DefaultScene);
-                    ground = shapes.AddQuad(
-                        Vector3.Zero,
-                        Colors.White,
-                        ManaQuadPlanes.XZ,
-                        0,
-                        GroundSize,
-                        0,
-                        GroundSize,
-                        "Ground");
-                }
-
-                _ground = ground;
-
-                // Extended downward from the visual floor (Y=0 stays the walkable surface) and much
-                // thicker than a flush 0.1 units -- see VoxelEditorGameMode's matching comment for why a
-                // slab that thin lets a character landing at normal fall speed tunnel straight through
-                // before Bepu's narrow phase ever sees an overlap.
-                const float GroundThickness = 2.0f;
-                Context.Physics.AddBoxBody(
-                    ground,
-                    new Vector3(GroundSize, GroundThickness, GroundSize),
-                    new Vector3(GroundSize * 0.5f, -GroundThickness * 0.5f, GroundSize * 0.5f));
-
-                Loading.Report(new ManaLoadingProgress("Loading level", 0.45f));
-                LoadLevel();
-
-                Loading.Report(new ManaLoadingProgress("Spawning character", 0.75f));
-                SpawnPlayer();
-
-                LoadingCoordinator.CompleteBackgroundWork();
+            ManaSceneNode ground;
+            lock (world.SceneLock)
+            {
+                var shapes = new ManaShapeFactory(Context, world.DefaultScene);
+                ground = shapes.AddQuad(
+                    Vector3.Zero,
+                    Colors.White,
+                    ManaQuadPlanes.XZ,
+                    0,
+                    GroundSize,
+                    0,
+                    GroundSize,
+                    "Ground");
             }
-            catch (Exception exception)
-            {
-                Trace.TraceError($"Browser play mode failed to load: {exception}");
-                Console.WriteLine($"[BrowserPlay] Load failed: {exception}");
 
-                // Fail() drives the overlay through OnLoadingProgressChanged, so the page shows the
-                // reason instead of a blank canvas. The message alone there; the full trace here.
-                LoadingCoordinator.Fail(exception);
+            _ground = ground;
+
+            // Extended downward from the visual floor (Y=0 stays the walkable surface) and much
+            // thicker than a flush 0.1 units -- see VoxelEditorGameMode's matching comment for why a
+            // slab that thin lets a character landing at normal fall speed tunnel straight through
+            // before Bepu's narrow phase ever sees an overlap.
+            const float GroundThickness = 2.0f;
+            Context.Physics.AddBoxBody(
+                ground,
+                new Vector3(GroundSize, GroundThickness, GroundSize),
+                new Vector3(GroundSize * 0.5f, -GroundThickness * 0.5f, GroundSize * 0.5f));
+
+            foreach (var step in LoadLevel().Within(0.05f, PreparesAt - 0.1f))
+            {
+                yield return step;
             }
         }
 
-        private void LoadLevel()
+        protected override IEnumerable<ManaLoadingProgress> StartInSteps() => SpawnPlayer();
+
+        private IEnumerable<ManaLoadingProgress> LoadLevel()
         {
             if (!File.Exists(_levelPath))
             {
                 Console.WriteLine($"[BrowserPlay] Level '{_levelPath}' not found in the wasm filesystem.");
-                return;
+                yield break;
             }
 
             var level = ManaLevel.Load(_levelPath);
-            var result = ManaLevelLoader.Load(level, Context, Context.World.DefaultScene);
+            var result = new ManaLevelLoadResult();
+            foreach (var step in ManaLevelLoader.LoadInSteps(level, Context, Context.World.DefaultScene, result))
+            {
+                yield return step;
+            }
             if (result.Planet != null)
             {
                 _planet = new Mana.Code.GameModes.PlanetPlay(result.Planet);
@@ -426,7 +438,7 @@ namespace ManaEditor.Web
         /// Spawns the character at the level's ManaPlayerStartNode, possesses it, and puts the
         /// camera behind it. Mirrors VoxelPlayGameMode's own spawn sequence.
         /// </summary>
-        private void SpawnPlayer()
+        private IEnumerable<ManaLoadingProgress> SpawnPlayer()
         {
             // A character only when the level's game modes ask for one (the Character mode); otherwise the world runs
             // under a free camera. Other modes are not run in the browser yet.
@@ -439,7 +451,10 @@ namespace ManaEditor.Web
                 }
 
                 Context.World.BeginPlay();
-                BeginModes(modes);
+                foreach (var step in BeginModes(modes))
+                {
+                    yield return step;
+                }
                 Console.WriteLine(modes.Count > 0
                     ? $"[BrowserPlay] Running game modes: {string.Join(", ", modes.Select(mode => mode.Type))}."
                     : "[BrowserPlay] Spawned a debug camera (the level has no Character game mode).");
@@ -449,13 +464,13 @@ namespace ManaEditor.Web
                     // Short enough to sit between the planet's readout and the build line on a laptop screen.
                     _hudText = "WASD, Q/E fly  ·  right mouse looks  ·  click an aircraft  ·  Esc menu";
                 }
-                return;
+                yield break;
             }
 
             if (!_characterSpawn.IsAvailable)
             {
                 Console.WriteLine("[BrowserPlay] No character packs found under Assets/; running without a player.");
-                return;
+                yield break;
             }
 
             var start = ManaPlayerStartNode.Find(Context.World);
@@ -482,7 +497,7 @@ namespace ManaEditor.Web
             if (_player == null || _pawnController == null)
             {
                 Console.WriteLine($"[BrowserPlay] Character spawn failed: {_characterSpawn.LastError ?? "unknown reason"}");
-                return;
+                yield break;
             }
 
             _player.Rotation = new Vector3(0.0f, start?.SpawnYawRadians ?? 0.0f, 0.0f);
@@ -504,18 +519,21 @@ namespace ManaEditor.Web
             _spawnYaw = start?.SpawnYawRadians ?? 0.0f;
             Context.World.GameState.Player = _player;
             Context.World.BeginPlay();
-            BeginModes(modes);
+            foreach (var step in BeginModes(modes))
+            {
+                yield return step;
+            }
 
             Console.WriteLine($"[BrowserPlay] Spawned '{_player.Name}' at {spawnPosition}. WASD move, Shift run, Space jump, C camera.");
             _hudText = $"{_player.Name}  --  WASD move, Shift run, Space jump (again in mid-air to double jump), C camera, R restart, Esc menu";
 
         }
 
-        private void BeginModes(List<Mana.Code.GameModes.ManaLevelGameMode> modes)
+        private IEnumerable<ManaLoadingProgress> BeginModes(List<Mana.Code.GameModes.ManaLevelGameMode> modes)
         {
             if (modes.Count == 0)
             {
-                return;
+                return [];
             }
 
             // A mode that brings its own world has no use for the play floor (see ManaLevelGameMode.KeepsEditorFloor).
@@ -538,8 +556,7 @@ namespace ManaEditor.Web
             };
             if (_joinedFromAddress)
             {
-                _gameModes.Begin(modes, _playSession);
-                return;
+                return _gameModes.BeginInSteps(modes, _playSession);
             }
             _joinedFromAddress = true;
             using var location = System.Runtime.InteropServices.JavaScript.JSHost.GlobalThis.GetPropertyAsJSObject("location");
@@ -560,7 +577,7 @@ namespace ManaEditor.Web
                     _net = _playSession.Net;
                 }
             }
-            _gameModes.Begin(modes, _playSession);
+            return _gameModes.BeginInSteps(modes, _playSession);
         }
 
         private Mana.Code.Networking.ManaNetSession? _net;
@@ -580,7 +597,7 @@ namespace ManaEditor.Web
         {
             base.Render(deltaTime);
 
-            if (_dismissedLoadingScreen || IsLoading || _pendingLevel != null)
+            if (_dismissedLoadingScreen || IsLoading || _pendingLevel != null || _swap != null)
             {
                 return;
             }
@@ -608,6 +625,11 @@ namespace ManaEditor.Web
         public override void Update(double deltaTime)
         {
             SwapToPendingLevel();
+            if (_swap != null)
+            {
+                ContinueSwap();
+                return;
+            }
             _gameModes.Tick((float)deltaTime);
             if (ManaUi != null)
             {

@@ -1,6 +1,12 @@
 using Mana.Code.Networking;
 using Mana.Code.Recording;
 
+// Asks for the admin page's password at this terminal and writes its hash to the file, then ends.
+if (args is ["--set-admin-password", var passwordFile])
+{
+    return RunAdmin.SetPassword(passwordFile);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(server =>
 {
@@ -75,7 +81,13 @@ if (builder.Configuration["runs"] is { Length: > 0 } folder)
     {
         app.Logger.LogWarning("No --courses folder: every time sent is believed");
     }
-    var runs = new ManaRunService(store, courses, awards, problem => app.Logger.LogInformation("{Problem}", problem));
+    var moderation = new ManaRunModeration(store, awards, Path.Combine(folder, "moderation.json"));
+    var runs = new ManaRunService(store, courses, awards, problem => app.Logger.LogInformation("{Problem}", problem), moderation);
+    // The page to look after the runs at, under /admin. Without a password file there is no such page.
+    if (builder.Configuration["admin"] is { Length: > 0 } adminFile)
+    {
+        new RunAdmin(new ManaAdminLogin(File.ReadAllText(adminFile)), store, courses, moderation, app.Logger, Sender).Map(app);
+    }
     void Settle()
     {
         try
@@ -146,6 +158,7 @@ if (builder.Configuration["runs"] is { Length: > 0 } folder)
     });
 }
 app.Run();
+return 0;
 
 sealed class Room
 {

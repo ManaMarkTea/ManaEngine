@@ -13,10 +13,15 @@ namespace Mana.Code.Recording
         /// <summary>One player's fastest are kept, so nobody crowds the others off a board.</summary>
         public const int MaxRunsPerPlayer = 50;
 
+        private const string Kept = ".run";
+        private const string Down = ".removed";
+
         private readonly string _folder;
         private readonly long _maxBytes;
         private readonly object _sync = new();
         private readonly Dictionary<string, List<ManaRun>> _boards = new(StringComparer.Ordinal);
+        // Taken down, and still in the folder under another ending.
+        private readonly Dictionary<string, List<ManaRun>> _removed = new(StringComparer.Ordinal);
         private long _bytes;
 
         /// <param name="folder">Made if it is not there.</param>
@@ -26,12 +31,13 @@ namespace Mana.Code.Recording
             _folder = Path.GetFullPath(folder);
             _maxBytes = maxBytes;
             Directory.CreateDirectory(_folder);
-            _bytes = new DirectoryInfo(_folder).EnumerateFiles("*.run", SearchOption.AllDirectories).Sum(file => file.Length);
+            _bytes = new DirectoryInfo(_folder).EnumerateFiles("*", SearchOption.AllDirectories)
+                .Where(file => file.Extension is Kept or Down).Sum(file => file.Length);
         }
 
         /// <summary>
         /// Keeps a run whose player is already a <see cref="ManaRun.PlayerKey"/>, and returns it with its id: null when there is
-        /// no room. A full board, or a player with
+        /// no room, or the run was taken down (<see cref="Remove"/>). A full board, or a player with
         /// <see cref="MaxRunsPerPlayer"/> on it, makes room by letting go of the slowest.
         /// </summary>
         public ManaRun? Add(ManaRun run)
@@ -45,9 +51,14 @@ namespace Mana.Code.Recording
                     return null;
                 }
                 var board = Board(run.Board);
-                if (board.Any(kept => kept.Id == run.Id))
+                if (board.FirstOrDefault(kept => Same(kept, run)) is { } already)
                 {
-                    return run;
+                    return already;
+                }
+                // Its driver's game sends it again whenever it finds it missing.
+                if (Removed(run.Board).Any(gone => Same(gone, run)))
+                {
+                    return null;
                 }
                 var bytes = run.ToBytes();
                 var theirs = board.Where(kept => kept.Player == run.Player).ToList();
@@ -103,6 +114,88 @@ namespace Mana.Code.Recording
             }
         }
 
+        /// <summary>Every run taken down from a board, fastest first, without their recordings.</summary>
+        public IReadOnlyList<ManaRun> ListRemoved(string board)
+        {
+            if (!ManaRun.IsBoard(board))
+            {
+                return [];
+            }
+            lock (_sync)
+            {
+                if (!Directory.Exists(FolderOf(board)))
+                {
+                    return [];
+                }
+                return Removed(board).ToArray();
+            }
+        }
+
+        /// <summary>Takes a run down: nobody is shown it, and it is not taken again. False when there is no such run.</summary>
+        public bool Remove(string board, string id) => Move(board, id, Kept, Down);
+
+        /// <summary>Puts back a run that was taken down.</summary>
+        public bool Restore(string board, string id) => Move(board, id, Down, Kept);
+
+        private bool Move(string board, string id, string from, string to)
+        {
+            if (!ManaRun.IsBoard(board) || !ManaRun.IsId(id))
+            {
+                return false;
+            }
+            lock (_sync)
+            {
+                var source = Path.Combine(FolderOf(board), id + from);
+                if (!File.Exists(source))
+                {
+                    return false;
+                }
+                File.Move(source, Path.Combine(FolderOf(board), id + to), overwrite: true);
+                _boards.Remove(board);
+                _removed.Remove(board);
+                return true;
+            }
+        }
+
+        /// <summary>Puts another name on every run a player has, on every board. The runs' ids change with it.</summary>
+        public void Rename(string player, string name)
+        {
+            lock (_sync)
+            {
+                foreach (var board in Boards())
+                {
+                    Renamed(board, Board(board), Kept);
+                    Renamed(board, Removed(board), Down);
+                }
+            }
+
+            void Renamed(string board, List<ManaRun> runs, string ending)
+            {
+                foreach (var old in runs.Where(run => run.Player == player && run.Name != name).ToList())
+                {
+                    var before = Path.Combine(FolderOf(board), old.Id + ending);
+                    if (ReadFile(before) is not { } run)
+                    {
+                        continue;
+                    }
+                    run = (run with { Name = name }).Identified();
+                    var bytes = run.ToBytes();
+                    var after = Path.Combine(FolderOf(board), run.Id + ending);
+                    File.WriteAllBytes(after + ".tmp", bytes);
+                    File.Move(after + ".tmp", after, overwrite: true);
+                    _bytes += bytes.Length - new FileInfo(before).Length;
+                    File.Delete(before);
+                    runs.Remove(old);
+                    runs.Add(run.Summary());
+                }
+                runs.Sort(Rank);
+            }
+        }
+
+        /// <summary>The same drive, whatever its driver was called when it was sent.</summary>
+        private static bool Same(ManaRun a, ManaRun b) =>
+            a.Id == b.Id || (a.Player == b.Player && a.When == b.When && a.Seconds == b.Seconds && a.Splits.SequenceEqual(b.Splits));
+
         /// <summary>Every board there is.</summary>
         public IReadOnlyList<string> Boards()
         {
@@ -122,12 +215,13 @@ namespace Mana.Code.Recording
             lock (_sync)
             {
                 _boards.Remove(board);
+                _removed.Remove(board);
                 var folder = new DirectoryInfo(FolderOf(board));
                 if (!folder.Exists)
                 {
                     return;
                 }
-                foreach (var file in folder.EnumerateFiles("*.run").ToList())
+                foreach (var file in folder.EnumerateFiles().Where(file => file.Extension is Kept or Down).ToList())
                 {
                     _bytes -= file.Length;
                     file.Delete();
@@ -182,18 +276,22 @@ namespace Mana.Code.Recording
 
         private string FolderOf(string board) => Path.Combine(_folder, board);
 
-        private string FileOf(string board, string id) => Path.Combine(_folder, board, id + ".run");
+        private string FileOf(string board, string id) => Path.Combine(_folder, board, id + Kept);
 
-        private List<ManaRun> Board(string board)
+        private List<ManaRun> Board(string board) => Files(board, Kept, _boards);
+
+        private List<ManaRun> Removed(string board) => Files(board, Down, _removed);
+
+        private List<ManaRun> Files(string board, string ending, Dictionary<string, List<ManaRun>> all)
         {
-            if (_boards.TryGetValue(board, out var known))
+            if (all.TryGetValue(board, out var known))
             {
                 return known;
             }
             var runs = new List<ManaRun>();
             if (Directory.Exists(FolderOf(board)))
             {
-                foreach (var path in Directory.EnumerateFiles(FolderOf(board), "*.run"))
+                foreach (var path in Directory.EnumerateFiles(FolderOf(board), "*" + ending))
                 {
                     if (ReadFile(path) is { } run)
                     {
@@ -202,7 +300,7 @@ namespace Mana.Code.Recording
                 }
             }
             runs.Sort(Rank);
-            _boards[board] = runs;
+            all[board] = runs;
             return runs;
         }
 

@@ -172,6 +172,10 @@ dotnet run --project ManaRelay -- --urls http://127.0.0.1:7777 --runs <folder> -
 - With `--courses`, only this week's boards of known courses are accepted, and `ManaRunCourse` checks each recording: start,
   gates at their splits, top speed, gaps and the final time. This shows a drive was possible, not that a person drove
   it. Replaying the player's inputs on the server would be the next step, and needs identical physics on every machine.
+- With `--admin <file>`, `/admin` is a page to look after the runs at, behind one password (`ManaAdminLogin`, `ManaRelay/RunAdmin.cs`).
+  Make the file with `ManaRelay --set-admin-password <file>`; it holds a salted hash. A run taken down stays in the folder as
+  `.removed` until its week is cleared, so it can be put back and its driver's game cannot send it again. A new name for a
+  driver, or a block, goes by their player key and is kept in `moderation.json`. Someone blocked can still start a new profile.
 
 ## 2D Sample co-op
 

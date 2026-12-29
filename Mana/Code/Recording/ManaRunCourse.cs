@@ -26,6 +26,9 @@ namespace Mana.Code.Recording
         /// <summary>Longer than this between two states is a pause, and nothing may have moved farther than the slack.</summary>
         private const float LongestGap = 2.0f;
 
+        /// <summary>What people call it; empty in files from before it was written.</summary>
+        public string Name { get; init; } = "";
+
         public float MaxSpeed { get; } = maxSpeed;
 
         public IReadOnlyList<Spot[]> Places { get; } = places;
@@ -124,7 +127,14 @@ namespace Mana.Code.Recording
                 }
                 all.Add((JsonNode)spots);
             }
-            return new JsonObject { ["maxSpeed"] = Rounded(MaxSpeed), ["places"] = all }.ToJsonString() + "\n";
+            var course = new JsonObject();
+            if (Name.Length > 0)
+            {
+                course["name"] = Name;
+            }
+            course["maxSpeed"] = Rounded(MaxSpeed);
+            course["places"] = all;
+            return course.ToJsonString() + "\n";
         }
 
         private static JsonNode Rounded(float value) => JsonValue.Create(Math.Round(value, 1));
@@ -145,7 +155,7 @@ namespace Mana.Code.Recording
                 {
                     throw new InvalidDataException("A course needs a start and a finish.");
                 }
-                return new ManaRunCourse((float)root["maxSpeed"]!.GetValue<double>(), places);
+                return new ManaRunCourse((float)root["maxSpeed"]!.GetValue<double>(), places) { Name = root["name"]?.GetValue<string>() ?? "" };
             }
             catch (Exception error) when (error is System.Text.Json.JsonException or NullReferenceException or InvalidOperationException or ArgumentException or FormatException)
             {

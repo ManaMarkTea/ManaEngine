@@ -1,4 +1,5 @@
 using Mana.Code.Automation;
+using ManaCore.Loading;
 using ManaUI;
 using Mana.Code.Components;
 using Mana.Code.Nodes;
@@ -95,6 +96,20 @@ namespace Mana.Code.GameModes
         /// <summary>Play has started: build what the match needs. Everything added must go again in <see cref="EndPlay"/>.</summary>
         public virtual void BeginPlay(ManaPlaySession session)
         {
+        }
+
+        /// <summary>How much of the wait for the level's modes to start is this one's, against the others: 0 for one that starts at once.</summary>
+        public virtual float StartWeight => 0.0f;
+
+        /// <summary>
+        /// <see cref="BeginPlay"/> for a mode with much to build: the same, a piece at a time, each saying what it is about to
+        /// do and how far the whole has come, 0 to 1. The loading screen is drawn between them. A mode that overrides this
+        /// has <see cref="BeginPlay"/> do all of it at once.
+        /// </summary>
+        public virtual IEnumerable<ManaLoadingProgress> BeginPlayInSteps(ManaPlaySession session)
+        {
+            BeginPlay(session);
+            yield break;
         }
 
         /// <summary>Once a frame while playing, after input and before the world updates.</summary>
@@ -351,7 +366,10 @@ namespace Mana.Code.GameModes
             MatchCanvases(shown);
         }
 
-        public void Begin(IEnumerable<ManaLevelGameMode> modes, ManaPlaySession session)
+        public void Begin(IEnumerable<ManaLevelGameMode> modes, ManaPlaySession session) => BeginInSteps(modes.ToList(), session).Finish();
+
+        /// <summary>Starts the modes a piece at a time (<see cref="ManaLevelGameMode.BeginPlayInSteps"/>).</summary>
+        public IEnumerable<ManaLoadingProgress> BeginInSteps(IReadOnlyList<ManaLevelGameMode> modes, ManaPlaySession session)
         {
             End();
             _session = session;
@@ -368,11 +386,37 @@ namespace Mana.Code.GameModes
                 }
             });
             session.Commands?.Register("net_graph", command => session.ShowNetGraph = command.Visible ?? !session.ShowNetGraph);
+            var weight = MathF.Max(modes.Sum(mode => mode.StartWeight), 0.001f);
+            var from = 0.0f;
             foreach (var mode in modes)
             {
+                var to = from + mode.StartWeight / weight;
+                var steps = mode.BeginPlayInSteps(session).Within(from, to).GetEnumerator();
+                from = to;
+                var failed = false;
+                while (true)
+                {
+                    try
+                    {
+                        if (!steps.MoveNext())
+                        {
+                            break;
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        ManaCore.Diagnostics.ManaLog.WriteDiagnostic($"Game mode '{mode.Type}' failed to start: {exception}");
+                        failed = true;
+                        break;
+                    }
+                    yield return steps.Current;
+                }
+                if (failed)
+                {
+                    continue;
+                }
                 try
                 {
-                    mode.BeginPlay(session);
                     _running.Add(mode);
                     if (_theme != null && mode.BuildHud(mode.HudTheme ?? _theme) is { } hud)
                     {

@@ -145,7 +145,11 @@ namespace Mana.Code.GameModes
 
         protected override string? LoadingLevel => _levelPath;
 
-        protected override bool IsBetweenLevels => _posingLoading || _coversSwap && _pendingLevel != null;
+        protected override bool IsBetweenLevels => _posingLoading || _coversSwap && (_pendingLevel != null || _swap != null);
+
+        // The level being swapped in, a step a frame under the loading screen.
+        private IEnumerator<ManaLoadingProgress>? _swap;
+        protected override bool HoldsWorld => _swap != null;
 
         /// <summary>How to play, under the character's name at the bottom; a phone describes its touch controls instead.</summary>
         public string ControlsHint { get; set; } = "WASD move, Shift run, Space jump (again in mid-air to double jump), C camera, R restart, Esc quit";
@@ -279,9 +283,9 @@ namespace Mana.Code.GameModes
                 {
                     Context.DeferGpuUploads = true;
 
-                    Loading.Report(new ManaLoadingProgress("Loading environment reflection map", 0.1f));
+                    Loading.Report(new ManaLoadingProgress("Loading environment reflection map", 0.01f));
 
-                    Loading.Report(new ManaLoadingProgress("Building ground", 0.35f));
+                    Loading.Report(new ManaLoadingProgress("Building ground", 0.02f));
                     ManaSceneNode ground;
                     lock (world.SceneLock)
                     {
@@ -303,8 +307,10 @@ namespace Mana.Code.GameModes
 
                     if (_levelPath != null)
                     {
-                        Loading.Report(new ManaLoadingProgress($"Loading {Path.GetFileName(_levelPath)}", 0.6f));
-                        LoadLevel();
+                        foreach (var step in LoadLevel().Within(0.03f, PreparesAt - 0.1f))
+                        {
+                            Loading.Report(step);
+                        }
                     }
 
                     LoadingCoordinator.CompleteBackgroundWork();
@@ -317,12 +323,16 @@ namespace Mana.Code.GameModes
             });
         }
 
-        private void LoadLevel()
+        // The game modes build their worlds once the level is in, which is as long a wait.
+        protected override float StartsAt => 0.45f;
+        protected override float PreparesAt => 0.2f;
+
+        private IEnumerable<ManaLoadingProgress> LoadLevel()
         {
             if (_levelPath == null || !File.Exists(_levelPath))
             {
                 _hud.Text = $"Level '{Path.GetFileName(_levelPath)}' does not exist.";
-                return;
+                yield break;
             }
 
             var level = ManaLevel.Load(_levelPath);
@@ -335,7 +345,11 @@ namespace Mana.Code.GameModes
                     new Progress<string>(text => ManaConsole.WriteDiagnostic(text))).GetAwaiter().GetResult();
             }
 #endif
-            var result = ManaLevelLoader.Load(level, Context, Context.World.DefaultScene);
+            var result = new ManaLevelLoadResult();
+            foreach (var step in ManaLevelLoader.LoadInSteps(level, Context, Context.World.DefaultScene, result))
+            {
+                yield return step;
+            }
             if (result.Planet != null)
             {
                 _planet = new PlanetPlay(result.Planet);
@@ -360,7 +374,13 @@ namespace Mana.Code.GameModes
                 return true;
             }
 
-            return _webGpuContext is { IsEnvironmentInitializationPending: false };
+            if (_webGpuContext == null)
+            {
+                return false;
+            }
+            var done = _webGpuContext.EnvironmentLoading.Progress;
+            Loading.Report(new ManaLoadingProgress("Preparing reflections", PreparesAt + (StartsAt - PreparesAt) * done));
+            return !_webGpuContext.IsEnvironmentInitializationPending;
         }
 
         /// <summary>
@@ -368,19 +388,19 @@ namespace Mana.Code.GameModes
         /// a settled world: the capsule is sized from the pawn's final rendered height and dropped into a
         /// physics scene that has to already contain the ground it lands on.
         /// </summary>
-        protected override void OnLoadingComplete()
+        protected override IEnumerable<ManaLoadingProgress> StartInSteps()
         {
             if (_levelPath == null)
             {
                 _levelSelectOpen = true;
                 _hud.Text = string.Empty;
-                return;
+                return [];
             }
-            StartPlay();
+            return StartPlay();
         }
 
         /// <summary>The loaded level's play: its character (when a mode asks for one), its components and its modes.</summary>
-        private void StartPlay()
+        private IEnumerable<ManaLoadingProgress> StartPlay()
         {
             var start = ManaPlayerStartNode.Find(Context.World);
             if (start != null)
@@ -399,9 +419,12 @@ namespace Mana.Code.GameModes
                 }
 
                 Context.World.BeginPlay();
-                BeginModes(modes);
+                foreach (var step in BeginModes(modes))
+                {
+                    yield return step;
+                }
                 _hud.Text = modes.Count > 0 ? "" : DebugCameraHint;
-                return;
+                yield break;
             }
 
             // The ground's centre, not the origin, when there is no Player Start -- a capsule dropped
@@ -421,7 +444,7 @@ namespace Mana.Code.GameModes
             if (_player == null || _pawnController == null)
             {
                 _hud.Text = _characterSpawn.LastError ?? "No character could be spawned.";
-                return;
+                yield break;
             }
 
             _player.Rotation = new Vector3(0.0f, start?.SpawnYawRadians ?? 0.0f, 0.0f);
@@ -439,7 +462,10 @@ namespace Mana.Code.GameModes
             // Before BeginPlay: the game state resets there, and course pieces read the player from it.
             Context.World.GameState.Player = _player;
             Context.World.BeginPlay();
-            BeginModes(modes);
+            foreach (var step in BeginModes(modes))
+            {
+                yield return step;
+            }
 
             _hud.Text = string.IsNullOrEmpty(ControlsHint) ? string.Empty : $"{_player.Name}  --  {ControlsHint}";
         }
@@ -471,14 +497,14 @@ namespace Mana.Code.GameModes
             }
         }
 
-        private void BeginModes(List<ManaLevelGameMode> modes)
+        private IEnumerable<ManaLoadingProgress> BeginModes(List<ManaLevelGameMode> modes)
         {
             // A mode that brings its own world, or whose gaps are falls, has no floor -- picture or body
             // (see ManaLevelGameMode.KeepsEditorFloor); the next level may want it back.
             SetGroundSolid(modes.All(mode => mode.KeepsEditorFloor));
             if (modes.Count == 0)
             {
-                return;
+                return [];
             }
 
             EnsureCommandRunner();
@@ -488,7 +514,7 @@ namespace Mana.Code.GameModes
                 _net = Mana.Code.Networking.ManaNetLaunch.Start();
             }
 
-            _gameModes.Begin(modes, new ManaPlaySession(Context, () => UiWantsMouse, () => UiWantsKeyboard, () => _exitRequested = true, standalone: true)
+            return _gameModes.BeginInSteps(modes, new ManaPlaySession(Context, () => UiWantsMouse, () => UiWantsKeyboard, () => _exitRequested = true, standalone: true)
             {
                 Commands = _commandRunner,
                 Net = _net,
@@ -539,11 +565,12 @@ namespace Mana.Code.GameModes
         {
             _pendingLevel = path;
             _pendingFrames = 0;
-            // A game with a loading screen of its own shows it over the swap; the load itself holds the frame.
+            // A game with a loading screen of its own shows it over the swap, and the load goes on under it a step a frame.
+            _swap = null;
             _coversSwap = ShowLoadingScreenFor(path);
             if (_coversSwap)
             {
-                Loading.Report(new ManaLoadingProgress($"Loading {Path.GetFileName(path)}", 0.5f));
+                Loading.Report(new ManaLoadingProgress("Loading level", 0.0f));
             }
             _levelSelectOpen = false;
             _paused = false;
@@ -564,14 +591,28 @@ namespace Mana.Code.GameModes
             _pendingLevel = null;
             UnloadLevel();
             _levelPath = path;
+            _swap = LoadLevel().Within(0.0f, 0.4f).Concat(StartPlay().Within(0.4f, 1.0f)).GetEnumerator();
+            ContinueSwap();
+        }
+
+        private void ContinueSwap()
+        {
             try
             {
-                LoadLevel();
-                StartPlay();
+                while (_swap!.Advance(Loading))
+                {
+                    // With no screen over it the world would be seen half built.
+                    if (_coversSwap)
+                    {
+                        return;
+                    }
+                }
+                _swap = null;
             }
             catch (Exception exception)
             {
-                Trace.TraceError($"Could not play {path}: {exception}");
+                _swap = null;
+                Trace.TraceError($"Could not play {_levelPath}: {exception}");
                 UnloadLevel();
                 _levelSelectOpen = true;
             }
@@ -683,6 +724,11 @@ namespace Mana.Code.GameModes
         {
             SyncMenuMusic();
             FitViewportAboveControls();
+            if (_swap != null)
+            {
+                ContinueSwap();
+                return;
+            }
             // Two frames: the one that drew "Loading", then the load.
             if (_pendingLevel != null && ++_pendingFrames > 2)
             {

@@ -25,7 +25,7 @@ namespace ManaCore.Graphics
         public int EnvironmentCubeSize { get; init; } = 512;
         public int IrradianceCubeSize { get; init; } = 32;
         public int PrefilterCubeSize { get; init; } = 512;
-        public int BrdfLutSize { get; init; } = 512;
+        public int BrdfLutSize { get; init; } = 128;
         public Vector3 SceneCapturePosition { get; init; } = new(128.0f, 32.0f, 128.0f);
         public float SceneCaptureNearPlane { get; init; } = 0.1f;
         public float SceneCaptureFarPlane { get; init; } = 512.0f;

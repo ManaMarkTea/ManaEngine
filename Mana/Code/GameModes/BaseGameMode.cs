@@ -61,8 +61,18 @@ namespace Mana.Code
                 () => { },
                 FinalizeGpuUploads,
                 CanCompleteLoading,
-                OnLoadingComplete);
+                StartInSteps)
+            {
+                StartsAt = StartsAt,
+                PreparesAt = PreparesAt
+            };
         }
+
+        /// <summary>How full the loading bar is when the loaded world starts (<see cref="StartInSteps"/>).</summary>
+        protected virtual float StartsAt => 0.95f;
+
+        /// <summary>How full it is when the graphics are waited for (<see cref="CanCompleteLoading"/>).</summary>
+        protected virtual float PreparesAt => 0.95f;
 
         /// <summary>No sound at all (<c>--mute</c>): set before the app runs.</summary>
         public bool Muted { get; init; }
@@ -189,9 +199,12 @@ namespace Mana.Code
             }
             else
             {
-                using (ManaFrameProfiler.Measure("Physics"))
+                if (!HoldsWorld)
                 {
-                    Context.Physics.Update();
+                    using (ManaFrameProfiler.Measure("Physics"))
+                    {
+                        Context.Physics.Update();
+                    }
                 }
 
                 using (ManaFrameProfiler.Measure("Mode Update"))
@@ -199,9 +212,12 @@ namespace Mana.Code
                     Update(deltaTime);
                 }
 
-                using (ManaFrameProfiler.Measure("World Update"))
+                if (!HoldsWorld)
                 {
-                    Context.World.Update();
+                    using (ManaFrameProfiler.Measure("World Update"))
+                    {
+                        Context.World.Update();
+                    }
                 }
             }
 
@@ -278,6 +294,16 @@ namespace Mana.Code
         }
 
         protected virtual void OnLoadingComplete() { }
+
+        /// <summary>Starts what was loaded, a frame of the loading screen drawn between its steps.</summary>
+        protected virtual IEnumerable<ManaLoadingProgress> StartInSteps()
+        {
+            OnLoadingComplete();
+            yield break;
+        }
+
+        /// <summary>One level is being taken out and another built, over several frames: nothing in the world moves meanwhile.</summary>
+        protected virtual bool HoldsWorld => false;
 
         protected virtual bool CanCompleteLoading() => true;
 

@@ -18,6 +18,8 @@ public static class RecordingChecks
             Recording(check);
             Playback(check);
             Store(Path.Combine(folder, "store"), check);
+            Moderation(Path.Combine(folder, "moderation"), check);
+            AdminLogin(check);
             Filter(check);
             Standings(check);
             Server(folder, check).GetAwaiter().GetResult();
@@ -154,6 +156,97 @@ public static class RecordingChecks
             busy.Count == ManaRunStore.MaxRunsPerPlayer + 1 && busy[^1].Name == "quiet" && busy[^2].Seconds == 195, $"{busy.Count}, slowest of theirs {busy[^2].Seconds}");
         var full = new ManaRunStore(Path.Combine(folder, "small"), maxBytes: 100);
         check("a full folder refuses more", full.Add(Finished("a", 5)) != null && full.Add(Finished("b", 6)) == null, "");
+    }
+
+    private static void Moderation(string folder, Action<string, bool, string> check)
+    {
+        const string stage = "test-stage-w1";
+        var store = new ManaRunStore(folder);
+        var awards = new ManaRunAwards(store, Path.Combine(folder, "awards.json"));
+        var file = Path.Combine(folder, "moderation.json");
+        var moderation = new ManaRunModeration(store, awards, file);
+        var service = new ManaRunService(store, awards: awards, moderation: moderation);
+        var rude = new string('r', 32);
+        var fair = new string('f', 32);
+        byte[] Sent(string secret, float seconds, string name) => (Finished(secret, seconds, board: stage) with { Name = name }).ToBytes();
+        service.Add(stage, Sent(rude, 50, "Rude"));
+        service.Add(stage, Sent(rude, 55, "Rude"));
+        service.Add(stage, Sent(fair, 60, "Fair"));
+        awards.Close(ManaRunSeason.Ends(1) + ManaRunAwards.Grace);
+        var rudeKey = ManaRun.PlayerKey(rude);
+        var fairKey = ManaRun.PlayerKey(fair);
+        string Names() => string.Join(",", store.List(stage).Select(run => $"{run.Name} {run.Seconds:0}"));
+
+        var fastest = store.List(stage)[0].Id;
+        check("a run is taken down, and the medals of its finished week with it", moderation.Remove(stage, fastest) && Names() == "Rude 55,Fair 60"
+            && store.Get(stage, fastest) == null && awards.Of("test")[rudeKey].Gold == 1 && store.ListRemoved(stage).Count == 1, Names());
+        check("its driver's game cannot send it back, even under a new name", service.Add(stage, Sent(rude, 50, "Rude")).Status == HttpStatusCode.Conflict
+            && service.Add(stage, Sent(rude, 50, "Another")).Status == HttpStatusCode.Conflict && Names() == "Rude 55,Fair 60", Names());
+        var again = new ManaRunStore(folder);
+        check("it stays down after a restart", again.List(stage).Count == 2 && again.ListRemoved(stage).Count == 1, "");
+
+        check("a renamed driver's runs all change", moderation.Rename(rudeKey, " Nice\n") && Names() == "Nice 55,Fair 60" && store.ListRemoved(stage)[0].Name == "Nice", Names());
+        var renamed = store.Get(stage, store.List(stage)[0].Id)!;
+        check("and still are what their ids say", renamed.Identified().Id == store.List(stage)[0].Id && renamed.Data.Length == 4, "");
+        service.Add(stage, Sent(rude, 55, "Rude"));
+        service.Add(stage, Sent(rude, 52, "Rude"));
+        check("later runs get the name too, and one sent again is not kept twice", Names() == "Nice 52,Nice 55,Fair 60", Names());
+        check("a name with nothing in it is refused", !moderation.Rename(rudeKey, " \n "), "");
+
+        check("a run can be put back", moderation.Restore(stage, store.ListRemoved(stage)[0].Id) && Names() == "Nice 50,Nice 52,Nice 55,Fair 60" && store.ListRemoved(stage).Count == 0, Names());
+        moderation.Block(rudeKey);
+        check("a blocked driver has no runs, no medals and no way to send more", Names() == "Fair 60" && service.Add(stage, Sent(rude, 40, "Rude")).Status == HttpStatusCode.Conflict
+            && !awards.Of("test").ContainsKey(rudeKey) && awards.Of("test")[fairKey].Gold == 1, Names());
+        var kept = new ManaRunModeration(new ManaRunStore(folder), null, file);
+        check("decisions outlast a restart", kept.Names[rudeKey] == "Nice" && kept.Blocked[rudeKey] == "Nice", "");
+        moderation.Unblock(rudeKey);
+        moderation.Unname(rudeKey);
+        service.Add(stage, Sent(rude, 40, "Rude"));
+        check("and can be taken back", Names() == "Rude 40,Fair 60" && store.ListRemoved(stage).Count == 3, Names());
+        check("a board, run or driver that is not one changes nothing", !moderation.Remove("../x", fastest) && !moderation.Remove(stage, "../" + fastest)
+            && !moderation.Restore(stage, new string('a', 32)) && !moderation.Block("nobody") && !moderation.Rename("nobody", "x"), "");
+        store.Drop(stage);
+        check("a week cleared away takes its removed runs with it", !Directory.Exists(Path.Combine(folder, stage)), "");
+    }
+
+    private static void AdminLogin(Action<string, bool, string> check)
+    {
+        const string password = "a long test password";
+        var line = ManaAdminLogin.Hash(password);
+        var login = new ManaAdminLogin(line);
+        check("only a salted hash of the password is kept", !line.Contains(password) && line != ManaAdminLogin.Hash(password), line);
+        check("the right password opens a session, which ends", login.Open(password, "home", 1000, out var session) == ManaAdminLogin.Answer.Open && login.IsOpen(session, 1000)
+            && !login.IsOpen(session, 1000 + ManaAdminLogin.Lasts), "");
+        check("nothing else is a session", !login.IsOpen(null, 1000) && !login.IsOpen("", 1000) && !login.IsOpen(new string('0', 64), 1000), "");
+        login.Close(session);
+        check("signing out ends it at once", !login.IsOpen(session, 1000), "");
+        var wrong = Enumerable.Range(0, ManaAdminLogin.GuessesEach).All(_ => login.Open("not it", "away", 1000, out var none) == ManaAdminLogin.Answer.Wrong && none == "");
+        check("wrong guesses run out, for the right password too", wrong && login.Open(password, "away", 1000, out _) == ManaAdminLogin.Answer.Wait, "");
+        check("but not for someone elsewhere, nor for ever", login.Open(password, "home", 1000, out _) == ManaAdminLogin.Answer.Open
+            && login.Open(password, "away", 1000 + ManaAdminLogin.Stretch, out _) == ManaAdminLogin.Answer.Open, "");
+        var refused = 0;
+        foreach (var bad in new[] { "", "hello", "pbkdf2-sha256$1$AAAA$AAAA", line[..^8] })
+        {
+            try
+            {
+                _ = new ManaAdminLogin(bad);
+            }
+            catch (InvalidDataException)
+            {
+                refused++;
+            }
+        }
+        check("a damaged password file is refused", refused == 4, $"{refused}");
+        var tooShort = false;
+        try
+        {
+            ManaAdminLogin.Hash("short");
+        }
+        catch (ArgumentException)
+        {
+            tooShort = true;
+        }
+        check("a short password is refused", tooShort, "");
     }
 
     /// <summary>Carries a client's calls straight to the server's rules, or to nobody while <see cref="Down"/>.</summary>

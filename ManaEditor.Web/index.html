@@ -534,6 +534,11 @@
         // assets -- so it gets most of the bar, and the engine's own load the rest. Two phases
         // on one bar rather than two bars, because from outside they are one wait.
         var DOWNLOAD_SHARE = 0.7;
+        // Files the browser already has arrive at once: over at least this long, so they do not take the bar with them.
+        var DOWNLOAD_LEAST_MS = 6000;
+        var began = performance.now();
+        // Where the engine's part of the bar starts: wherever the download left it.
+        var engineFrom = 0;
 
         var root = document.getElementById('manaLoading');
         var statusEl = document.getElementById('manaLoadingStatus');
@@ -572,14 +577,18 @@
         globalThis.ManaLoading = {
             /// Bytes off the network, before any C# has run. totalBytes may still be growing.
             download: function (receivedBytes, totalBytes) {
-                var fraction = totalBytes > 0 ? Math.min(1, receivedBytes / totalBytes) * DOWNLOAD_SHARE : 0;
+                var most = (performance.now() - began) / DOWNLOAD_LEAST_MS;
+                var fraction = totalBytes > 0 ? Math.min(1, most, receivedBytes / totalBytes) * DOWNLOAD_SHARE : 0;
                 apply(fraction, 'Downloading engine  ' + megabytes(receivedBytes) + ' / ' + megabytes(totalBytes) + ' MB');
             },
 
             /// C#-side progress, 0..1 across the engine's own load. Called from mana_interop.js.
             engine: function (status, fraction) {
+                if (!(fraction > 0)) {
+                    engineFrom = shown;
+                }
                 var scaled = typeof fraction === 'number' && isFinite(fraction)
-                    ? DOWNLOAD_SHARE + fraction * (1 - DOWNLOAD_SHARE)
+                    ? engineFrom + fraction * (1 - engineFrom)
                     : undefined;
                 apply(scaled, status);
             },
@@ -625,9 +634,10 @@
                 clearTimeout(removal);
                 hidden = false;
                 shown = 0;
+                engineFrom = 0;
                 root.style.display = '';
                 root.classList.remove('mana-hidden');
-                apply(DOWNLOAD_SHARE, 'Fetching the level');
+                apply(0, 'Fetching the level');
             },
 
             /// Each emoji the browser draws for the UI (mana_interop.js drawEmoji), shown as it is made.
