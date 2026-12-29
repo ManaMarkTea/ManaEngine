@@ -572,7 +572,7 @@
         globalThis.ManaLoading = {
             /// Bytes off the network, before any C# has run. totalBytes may still be growing.
             download: function (receivedBytes, totalBytes) {
-                var fraction = totalBytes > 0 ? (receivedBytes / totalBytes) * DOWNLOAD_SHARE : 0;
+                var fraction = totalBytes > 0 ? Math.min(1, receivedBytes / totalBytes) * DOWNLOAD_SHARE : 0;
                 apply(fraction, 'Downloading engine  ' + megabytes(receivedBytes) + ' / ' + megabytes(totalBytes) + ' MB');
             },
 

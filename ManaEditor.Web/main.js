@@ -35,6 +35,9 @@ function installDownloadProgress() {
     // does, seenTotal keeps the display honest.
     let seenTotal = 0;
     let manifestTotal = 0;
+    // The bar only moves forward, so nothing is reported until the manifest is in or known to be missing: the first
+    // small file, whole against a total of itself, would fill the bar for good.
+    let waiting = true;
 
     const denominator = () => Math.max(manifestTotal, seenTotal);
 
@@ -48,7 +51,8 @@ function installDownloadProgress() {
                 manifestTotal = manifest.totalBytes;
             }
         })
-        .catch(() => { });
+        .catch(() => { })
+        .finally(() => { waiting = false; });
 
     globalThis.fetch = async function (input, init) {
         const response = await originalFetch(input, init);
@@ -62,6 +66,9 @@ function installDownloadProgress() {
 
             seenTotal += length;
 
+            // A host that compresses gives the compressed length, but the bytes read are the unpacked ones.
+            let expected = length;
+            let got = 0;
             const reader = response.body.getReader();
             const counted = new ReadableStream({
                 async pull(controller) {
@@ -71,7 +78,14 @@ function installDownloadProgress() {
                         return;
                     }
                     received += value.byteLength;
-                    globalThis.ManaLoading.download(received, denominator());
+                    got += value.byteLength;
+                    if (got > expected) {
+                        seenTotal += got - expected;
+                        expected = got;
+                    }
+                    if (!waiting) {
+                        globalThis.ManaLoading.download(received, denominator());
+                    }
                     controller.enqueue(value);
                 },
                 cancel(reason) {
