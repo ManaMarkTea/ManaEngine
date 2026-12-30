@@ -37,7 +37,7 @@ namespace Mana.Code.Models
             }
             catch (Exception exception)
             {
-                ManaLog.WriteDiagnostic($"Prefab '{assetPath}' could not be placed: {exception.Message}");
+                ManaLog.WriteProblem($"Prefab '{assetPath}' could not be placed: {exception.Message}");
                 return null;
             }
             if (root == null)

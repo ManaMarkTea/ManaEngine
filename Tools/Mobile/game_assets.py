@@ -4,7 +4,7 @@ levels and the prefabs they place refer to -- model packs, models, sounds, pictu
 --games bundles another repo's Games/<Name>/Content whole (the games read their own files by path from code) beside
 Content, where the engine mounts them, and scans its game code for the packs and sounds it names. --game keeps to one
 game (an app of its own): its folder and code only, and none of the engine's own levels."""
-import json, os, re, sys
+import json, os, re, struct, sys, urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,6 +42,19 @@ def find_pack(name):
         for found in sorted((root / "Assets").rglob(name)):
             return "Assets/" + found.relative_to(root / "Assets").as_posix(), found
     return f"Assets/{name}", None
+
+
+def beside_model(source):
+    """What a model file points at beside it, as paths from its folder: Kenney's models share one colour picture, and
+    without it the phone loaded none of them (bare hillsides, dark caves)."""
+    data = source.read_bytes()
+    if source.suffix.lower() == ".glb":
+        data = data[20:20 + struct.unpack("<I", data[12:16])[0]]
+    model = json.loads(data)
+    for part in model.get("images", []) + model.get("buffers", []):
+        uri = part.get("uri", "")
+        if uri and not uri.startswith("data:"):
+            yield urllib.parse.unquote(uri)
 
 
 def games_repo():
@@ -108,6 +121,11 @@ def main():
         for asset in CONTENT_FILE.findall(text):
             source = ROOT / asset
             files.setdefault(asset, source if source.is_file() else None)
+    for asset, source in list(files.items()):
+        if source is not None and source.suffix.lower() in (".glb", ".gltf"):
+            for uri in beside_model(source):
+                other = os.path.normpath(source.parent / uri)
+                files.setdefault(Path(os.path.normpath(Path(asset).parent / uri)).as_posix(), Path(other) if os.path.isfile(other) else None)
     missing = sorted(a for a, f in files.items() if f is None)
     for asset in missing:
         print(f"missing: {asset}", file=sys.stderr)

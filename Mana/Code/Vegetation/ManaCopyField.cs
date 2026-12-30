@@ -19,6 +19,8 @@ namespace Mana.Code.Vegetation
             public required ManaSceneNode[] Nodes;
             public required float Sway;
             public required float ClearsViewAbove;
+            /// <summary>Its coarse build is drawn in cells at least this far off, whatever they were shown as.</summary>
+            public required float FarFrom;
             /// <summary>How far each build reaches round its foot, metres.</summary>
             public float[] Reach = [0.0f, 0.0f];
             public ManaRenderMeshInstance[]?[] Read = [null, null];
@@ -37,7 +39,7 @@ namespace Mana.Code.Vegetation
         private readonly int _id = Interlocked.Increment(ref _made);
         private readonly List<Template> _templates = [];
         private readonly Dictionary<(int X, int Z), Cell> _cells = [];
-        private readonly Dictionary<(int X, int Z), (float Fade, bool Far)> _shown = [];
+        private readonly Dictionary<(int X, int Z), (float Fade, bool Far, float Distance)> _shown = [];
         private readonly Dictionary<(int Template, int Build, int Part), List<(ManaMeshCluster, float)>> _gathered = [];
         private readonly List<ManaRenderMeshInstance> _scratch = [];
 
@@ -48,8 +50,9 @@ namespace Mana.Code.Vegetation
 
         /// <summary>Adds something to copy, standing at the origin in no scene. <paramref name="far"/> is its coarse build, if it has one;
         /// <paramref name="sway"/> how much its opaque parts bend in the wind, more the higher up it. With <paramref name="clearsViewAbove"/>
-        /// over 0, a copy between the camera and what it follows is dithered from that many metres up.</summary>
-        public int AddTemplate(ManaSceneNode near, ManaSceneNode? far = null, float sway = 0.0f, float clearsViewAbove = 0.0f)
+        /// over 0, a copy between the camera and what it follows is dithered from that many metres up. <paramref name="farFrom"/> is
+        /// how far off, metres, the coarse build takes over when that is sooner than the cell is shown as far.</summary>
+        public int AddTemplate(ManaSceneNode near, ManaSceneNode? far = null, float sway = 0.0f, float clearsViewAbove = 0.0f, float farFrom = float.MaxValue)
         {
             near.UpdateTransform();
             far?.UpdateTransform();
@@ -58,7 +61,7 @@ namespace Mana.Code.Vegetation
             {
                 nodes = [near, far];
             }
-            _templates.Add(new Template { Nodes = nodes, Sway = sway, ClearsViewAbove = clearsViewAbove });
+            _templates.Add(new Template { Nodes = nodes, Sway = sway, ClearsViewAbove = clearsViewAbove, FarFrom = farFrom });
             return _templates.Count - 1;
         }
 
@@ -108,12 +111,13 @@ namespace Mana.Code.Vegetation
             Count = 0;
         }
 
-        /// <summary>Shows a cell: <paramref name="fade"/> of it (1 all, between dithered, 0 none), with the coarse builds when <paramref name="far"/>.</summary>
-        public void Show((int X, int Z) cell, float fade, bool far = false)
+        /// <summary>Shows a cell: <paramref name="fade"/> of it (1 all, between dithered, 0 none), with the coarse builds when <paramref name="far"/>,
+        /// or for the templates that ask for theirs by <paramref name="distance"/>.</summary>
+        public void Show((int X, int Z) cell, float fade, bool far = false, float distance = 0.0f)
         {
             if (fade > 0.0f && _cells.ContainsKey(cell))
             {
-                _shown[cell] = (fade, far);
+                _shown[cell] = (fade, far, distance);
             }
             else
             {
@@ -136,13 +140,13 @@ namespace Mana.Code.Vegetation
             {
                 list.Clear();
             }
-            foreach (var (at, (fade, far)) in _shown)
+            foreach (var (at, (fade, far, distance)) in _shown)
             {
                 var cell = _cells[at];
                 foreach (var (template, _, _) in cell.Places.Keys)
                 {
                     var build = 0;
-                    if (far && _templates[template].Nodes.Length > 1)
+                    if (IsCoarse(_templates[template], far, distance))
                     {
                         build = 1;
                     }
@@ -155,7 +159,7 @@ namespace Mana.Code.Vegetation
                 foreach (var ((template, build), clusters) in cell.Clusters)
                 {
                     // Both builds are kept once made; only the one asked for is drawn.
-                    if ((build == 1) != (far && _templates[template].Nodes.Length > 1))
+                    if ((build == 1) != IsCoarse(_templates[template], far, distance))
                     {
                         continue;
                     }
@@ -207,6 +211,9 @@ namespace Mana.Code.Vegetation
             }
         }
 
+        private static bool IsCoarse(Template template, bool far, float distance) =>
+            template.Nodes.Length > 1 && (far || distance >= template.FarFrom);
+
         // Glass is sorted from the back mesh by mesh, and a shader of its own has no instanced build.
         private static bool CanBeCopies(ManaRenderMeshInstance part) =>
             !part.IsTransparent && !part.AlwaysOnTop && part.CustomShaderUniforms is not { Count: > 0 }
@@ -253,7 +260,7 @@ namespace Mana.Code.Vegetation
                     }
                     template.Read[build] = _scratch.ToArray();
                     template.Reach[build] = ReachOf(template.Read[build]!);
-                    template.Parts[build] = Swaying(template.Read[build]!, template.Sway);
+                    template.Parts[build] = Swaying(ManaTemplateParts.Joined(template.Read[build]!), template.Sway);
                     changed = true;
                 }
             }

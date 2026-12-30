@@ -31,6 +31,15 @@
     <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="1073741824" />
   </ItemGroup>
 
+  <!-- -p:ManaGameCenter=true: the player goes by their Game Center nickname (IosGameCenter.cs). The app's id must be
+       registered with Apple by name, with Game Center on, and in App Store Connect; a wildcard profile does not sign it. -->
+  <PropertyGroup Condition="'$(ManaGameCenter)' == 'true'">
+    <CodesignEntitlements>$(ManaIosHostDirectory)GameCenter.entitlements</CodesignEntitlements>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ManaGameCenter)' == 'true'">
+    <AssemblyMetadata Include="ManaGameCenter" Value="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <TrimmerRootAssembly Include="Mana" />
     <TrimmerRootAssembly Include="ManaEditor" />

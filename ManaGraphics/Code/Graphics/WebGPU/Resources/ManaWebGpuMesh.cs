@@ -83,10 +83,16 @@ namespace ManaGraphics.Code.Graphics.Resources
                 return false;
             }
 
-            var vertices = BuildVertices(meshData);
-            fixed (ManaWebGpuVertex* vertexPointer = vertices)
+            // Skins, dust and wheel marks come through here every frame: one array serves them all.
+            var count = meshData.Positions.Length;
+            if (s_rewrite == null || s_rewrite.Length < count)
             {
-                Api.QueueWriteBuffer(queue, _vertexBuffer, 0, vertexPointer, (nuint)((ulong)vertices.Length * VertexStride));
+                s_rewrite = new ManaWebGpuVertex[count + count / 2];
+            }
+            FillVertices(meshData, s_rewrite.AsSpan(0, count));
+            fixed (ManaWebGpuVertex* vertexPointer = s_rewrite)
+            {
+                Api.QueueWriteBuffer(queue, _vertexBuffer, 0, vertexPointer, (nuint)((ulong)count * VertexStride));
             }
 
             fixed (uint* indexPointer = meshData.Indexes)
@@ -97,9 +103,17 @@ namespace ManaGraphics.Code.Graphics.Resources
             return true;
         }
 
+        [ThreadStatic] private static ManaWebGpuVertex[]? s_rewrite;
+
         private static ManaWebGpuVertex[] BuildVertices(ManaMeshCpuData meshData)
         {
             var vertices = new ManaWebGpuVertex[meshData.Positions.Length];
+            FillVertices(meshData, vertices);
+            return vertices;
+        }
+
+        private static void FillVertices(ManaMeshCpuData meshData, Span<ManaWebGpuVertex> vertices)
+        {
             // Read as plain floats: iOS's AOT code loads a Vector3/Vector2 element with a 16-byte load, which ran off
             // the end of an array that ended at a page boundary and crashed (EXC_BAD_ACCESS here, after a level change).
             var positions = MemoryMarshal.Cast<Vector3, float>(meshData.Positions.AsSpan());
@@ -122,8 +136,6 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var position = new Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
                 vertices[i] = new ManaWebGpuVertex(position, normal, color, uv);
             }
-
-            return vertices;
         }
 
         public void Draw(RenderPassEncoder* renderPass)

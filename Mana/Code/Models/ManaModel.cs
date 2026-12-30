@@ -56,7 +56,7 @@ namespace Mana.Code.Models
             }
             catch (Exception exception)
             {
-                ManaLog.WriteDiagnostic($"Model '{asset}' could not be loaded: {exception.Message}");
+                ManaLog.WriteProblem($"Model '{asset}' could not be loaded: {exception.Message}");
                 return new ManaModel { Name = name, Error = exception.Message };
             }
         }

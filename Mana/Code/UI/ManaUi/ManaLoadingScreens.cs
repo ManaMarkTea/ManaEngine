@@ -12,6 +12,9 @@ namespace Mana.Code.UI.ManaUi
     {
         private static readonly List<Func<string, ManaLoadingViewModel, UiElement?>> Makers = new();
 
+        /// <summary>What a phone's notch, camera and home bar take from each side; a screen fills the window, and keeps its words out of these.</summary>
+        public static Func<Thickness> SafeArea { get; set; } = () => default;
+
         /// <summary>Adds a maker: given a level's path, its screen, or null when the level is not the game's.</summary>
         public static void Register(Func<string, ManaLoadingViewModel, UiElement?> maker) => Makers.Add(maker);
 

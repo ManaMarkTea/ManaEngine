@@ -46,7 +46,10 @@ namespace Mana.Code.Automation
         private readonly System.Diagnostics.Stopwatch _scriptClock = new();
         private double _waitUntil;
         private bool _profileHolds;
+        // About when the profile under way ends; only for telling the time left.
+        private double _profileUntil;
         private Task? _pendingScreenshot;
+        private bool _labelInPicture;
         private ManaPawnTrace? _pawnTrace;
 
         // record .. stop_record: every frame saved as <folder>/00000.jpg.. at a fixed step, for ffmpeg to join.
@@ -88,6 +91,36 @@ namespace Mana.Code.Automation
 
         /// <summary>Every command has run and no glide is under way.</summary>
         public bool IsFinished => _index >= _commands.Count && _glides.Count == 0 && _waitFramesRemaining == 0 && !ManaProfileRun.Running;
+
+        /// <summary>What the script says it is doing ("describe"), for whoever is watching.</summary>
+        public string Description { get; private set; } = string.Empty;
+
+        /// <summary>A picture is being taken or a film recorded: nothing about the script belongs in it.</summary>
+        public bool IsCapturing => (_pendingScreenshot != null && !_labelInPicture) || _recordFolder != null;
+
+        /// <summary>About how long the script has to go, from the waits, glides and profiles still to come; what commands do in between is not counted.</summary>
+        public double SecondsLeft
+        {
+            get
+            {
+                const double FrameSeconds = 1.0 / 60.0;
+                var left = Math.Max(0.0, Math.Max(_waitUntil, _profileUntil) - _scriptClock.Elapsed.TotalSeconds) + _waitFramesRemaining * FrameSeconds;
+                for (var i = _index; i < _commands.Count; i++)
+                {
+                    var command = _commands[i];
+                    var holds = command.Type.ToLowerInvariant() is "wait" or "move_camera" or "profile_report";
+                    if (holds && command.Until is { } until)
+                    {
+                        left = Math.Max(left, until - _scriptClock.Elapsed.TotalSeconds);
+                    }
+                    else if (holds && !command.Background)
+                    {
+                        left += Math.Max(0.0, command.Seconds) + Math.Max(0, command.Frames) * FrameSeconds;
+                    }
+                }
+                return left;
+            }
+        }
 
         /// <summary>Runs one command at once, outside the script (a preview's clean-up).</summary>
         public void Run(ManaCommand command)
@@ -366,6 +399,8 @@ namespace Mana.Code.Automation
                 root.RequestTheme(kind);
             });
 
+            Register("describe", command => Description = command.Name ?? string.Empty);
+
             Register("wait", (command, _) =>
             {
                 _waitFramesRemaining = Math.Max(0, command.Frames);
@@ -623,6 +658,7 @@ namespace Mana.Code.Automation
                     Mana.Code.UI.ManaEditorGizmos.FullWindowView = true;
                     return ManaCommandFlow.Retry;
                 }
+                _labelInPicture = command.Visible == true;
                 _pendingScreenshot = _captureFrame(RequirePath(command), command.Clean);
                 return ManaCommandFlow.Pause;
             });
@@ -756,6 +792,10 @@ namespace Mana.Code.Automation
                 }
                 ManaProfileRun.Start(Context, RequirePath(command), command.Frames, command.Name, command.Seconds);
                 _profileHolds = !command.Background;
+                if (_profileHolds)
+                {
+                    _profileUntil = _scriptClock.Elapsed.TotalSeconds + Math.Max(0.0, command.Seconds);
+                }
                 if (command.Background)
                 {
                     return ManaCommandFlow.Next;

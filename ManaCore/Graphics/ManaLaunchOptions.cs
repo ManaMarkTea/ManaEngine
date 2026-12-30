@@ -72,6 +72,12 @@ namespace ManaCore.Graphics
         public static string NetPlayerName { get; private set; } = "Player";
 
         /// <summary>
+        /// What the platform calls this player (their Game Center nickname on an iPhone), once it has said; null without.
+        /// A game may use it where the player has chosen no name. It can arrive some seconds after the game starts.
+        /// </summary>
+        public static string? PlatformPlayerName { get; set; }
+
+        /// <summary>
         /// Set by <c>--net-lag 150</c> or <c>--net-lag 150:60</c>: this player's link held back that many milliseconds
         /// each way, plus up to the second number at random, to try a game on a bad connection.
         /// </summary>

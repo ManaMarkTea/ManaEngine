@@ -116,12 +116,16 @@ public sealed class GameViewController : UIViewController
                 AppDelegate.Trace($"GC {name} = {value}");
             }
             var memoryClock = System.Diagnostics.Stopwatch.StartNew();
+            var drawn = 0;
             _window.Render += _ =>
             {
+                drawn++;
                 if (memoryClock.Elapsed.TotalSeconds < 10)
                 {
                     return;
                 }
+                AppDelegate.Trace($"[Frames] {drawn / memoryClock.Elapsed.TotalSeconds:0.0} a second at {_window.FramebufferSize.X}x{_window.FramebufferSize.Y}; {_window.FrameRateReport}");
+                drawn = 0;
                 memoryClock.Restart();
                 AppDelegate.Trace($"[Memory] {AppDelegate.MemoryReport()}; {AppDelegate.AddressSpaceReport()}");
             };

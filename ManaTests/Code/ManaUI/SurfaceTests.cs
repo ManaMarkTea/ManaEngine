@@ -70,6 +70,17 @@ public static class SurfaceChecks
         var contained = image.DestinationRect();
         Check("Contain keeps the picture's proportions inside the element",
             MathF.Abs(contained.Width - contained.Height) < 0.01f && contained.Height <= image.Bounds.Height + 0.01f, $"{contained.Width}x{contained.Height}");
+        // Cover crops: the element is wider than the picture, so the height is cut, around the part in focus.
+        image.Fit = UiImageFit.Cover;
+        var centred = image.DestinationRect();
+        image.Focus = new Vector2(0.5f, 0.45f);
+        var lower = image.DestinationRect();
+        image.Focus = Vector2.Zero;
+        var top = image.DestinationRect();
+        image.Focus = new Vector2(0.5f, 0.5f);
+        Check("Cover keeps the part in focus in the middle, and leaves no gap at an edge",
+            MathF.Abs(centred.Center.Y - image.Bounds.Center.Y) < 0.01f && MathF.Abs(lower.Y - centred.Y - centred.Height * 0.05f) < 0.01f
+                && MathF.Abs(top.Y - image.Bounds.Y) < 0.01f && MathF.Abs(top.X - image.Bounds.X) < 0.01f, $"{centred.Y} {lower.Y} {top.Y}");
         image.Fit = UiImageFit.Stretch;
         Check("Stretch fills the element", image.DestinationRect().Width == image.Bounds.Width);
 

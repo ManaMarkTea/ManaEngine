@@ -222,6 +222,15 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
         }
 
+        private static bool IsTiny(Vector3 size, Vector3 at, float scaleSquared, Vector3 camera, float sizesAway)
+        {
+            if (sizesAway == float.MaxValue)
+            {
+                return false;
+            }
+            return Vector3.DistanceSquared(at, camera) > size.LengthSquared() * scaleSquared * sizesAway * sizesAway;
+        }
+
         /// <summary>
         /// One depth-only pass per view, each into its own target and cleared first. A mesh is drawn in a view only
         /// when <paramref name="include"/> takes it and its bounds can land in that view, and <paramref name="skip"/>
@@ -230,9 +239,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// <param name="relative">Per view, the matrix to draw with taking positions relative to the camera;
         /// <paramref name="viewProjections"/> then only culls.</param>
         /// <param name="clearsView">Leaves out copies mostly dithered away from what the camera follows (<see cref="ManaViewClearing"/>).</param>
+        /// <param name="sizesAway">Leaves out what stands more than this many times its own size from the camera.</param>
         /// <param name="name">What the views are for, in a profile.</param>
         public void Draw(string name, ManaWebGpuFrame frame, ReadOnlySpan<Matrix4x4> viewProjections, Func<int, nint> target, Func<ManaRenderMeshInstance, bool> include,
-            Func<int, (Vector3 Min, Vector3 Max), bool>? skip = null, ReadOnlySpan<Matrix4x4> relative = default, bool clearsView = false)
+            Func<int, (Vector3 Min, Vector3 Max), bool>? skip = null, ReadOnlySpan<Matrix4x4> relative = default, bool clearsView = false, float sizesAway = float.MaxValue)
         {
             var gather = ManaCore.Diagnostics.ManaFrameProfiler.Measure("Depth: Gather");
             _meshes.Clear();
@@ -252,7 +262,12 @@ namespace ManaGraphics.Code.Graphics.Renderers
                         geometry = 1;
                     }
                 }
-                _meshes.Add((geometry, sceneMesh, sceneMesh.Instance.WorldBounds()));
+                var reach = sceneMesh.Instance.WorldBounds();
+                if (sceneMesh.Instance.Copies == null && IsTiny(reach.Max - reach.Min, (reach.Min + reach.Max) * 0.5f, 1.0f, frame.Scene.Camera.Position, sizesAway))
+                {
+                    continue;
+                }
+                _meshes.Add((geometry, sceneMesh, reach));
             }
             _meshes.Sort(static (a, b) => a.Geometry.CompareTo(b.Geometry));
             gather.Dispose();
@@ -293,6 +308,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
                         }
                         if (mesh.Instance.Copies is { } copies)
                         {
+                            var (least, most) = mesh.Instance.MeshData.Bounds;
+                            var size = most - least;
                             // Copies always go out as instances: the mesh's own uniform says nothing of where they stand.
                             foreach (var (cluster, _) in copies.Clusters)
                             {
@@ -312,6 +329,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
                                         continue;
                                     }
                                     var place = cluster.Places[i];
+                                    var scale = new Vector3(place.M21, place.M22, place.M23).LengthSquared();
+                                    if (IsTiny(size, place.Translation, scale, frame.Scene.Camera.Position, sizesAway))
+                                    {
+                                        continue;
+                                    }
                                     first ??= mesh;
                                     var copy = place;
                                     if (view < relative.Length)

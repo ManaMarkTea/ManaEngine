@@ -21,18 +21,18 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
             return 4096;
         }
-        // Shadows reach this far from the camera. Three cascades over 300 units left each texel too coarse
-        // for anything the size of a lamp post to cast a shadow worth the name.
-        // Phones stop shadows sooner: every caster in reach is drawn once per cascade.
+        // Shadows reach this far from the camera. The nearest two cascades end within some 30 m, so only the farthest is
+        // stretched by it: about 0.15 m a texel. Stopping at 150 m, or a phone's 70, left hillsides of trees without any.
+        // Phones and the browser stop sooner: their maps are half as fine, and every caster in reach is drawn again.
         private static readonly float MaxShadowDistance = PickShadowDistance();
 
         private static float PickShadowDistance()
         {
-            if (ManaWebGpuDevice.UseMobileRendering)
+            if (ManaWebGpuDevice.UseMobileRendering || OperatingSystem.IsBrowser())
             {
-                return 70.0f;
+                return 200.0f;
             }
-            return 150.0f;
+            return 320.0f;
         }
 
         // How far behind each cascade the light's box starts, so casters outside the view -- up a tall
@@ -191,6 +191,10 @@ namespace ManaGraphics.Code.Graphics.Resources
             var reach = 0.0f;
             var footprintMin = new Vector2(float.MaxValue);
             var footprintMax = new Vector2(float.MinValue);
+            // How far a box spreads across the light for each metre of it along the world's axes.
+            var sunAcross = Vector2.Abs(new Vector2(sunView.M11, sunView.M12));
+            var sunUp = Vector2.Abs(new Vector2(sunView.M21, sunView.M22));
+            var sunAlong = Vector2.Abs(new Vector2(sunView.M31, sunView.M32));
             foreach (var mesh in scene.Meshes)
             {
                 if (!IsCaster(mesh))
@@ -202,13 +206,12 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var max = worldMax - camera.Position;
                 var farthest = Vector3.Max(Vector3.Abs(min), Vector3.Abs(max));
                 reach = MathF.Max(reach, farthest.Length());
-                for (var corner = 0; corner < 8; corner++)
-                {
-                    var point = new Vector3((corner & 1) == 0 ? min.X : max.X, (corner & 2) == 0 ? min.Y : max.Y, (corner & 4) == 0 ? min.Z : max.Z);
-                    var inSun = Vector3.Transform(point, sunView);
-                    footprintMin = Vector2.Min(footprintMin, new Vector2(inSun.X, inSun.Y));
-                    footprintMax = Vector2.Max(footprintMax, new Vector2(inSun.X, inSun.Y));
-                }
+                var inSun = Vector3.Transform((min + max) * 0.5f, sunView);
+                var half = (max - min) * 0.5f;
+                var spread = sunAcross * half.X + sunUp * half.Y + sunAlong * half.Z;
+                var middle = new Vector2(inSun.X, inSun.Y);
+                footprintMin = Vector2.Min(footprintMin, middle - spread);
+                footprintMax = Vector2.Max(footprintMax, middle + spread);
             }
             var hasFootprint = footprintMin.X <= footprintMax.X;
 

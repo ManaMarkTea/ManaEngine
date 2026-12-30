@@ -178,6 +178,12 @@ fn fs_tonemap(input : VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(scene_color(input.uv), 1.0);
 }
 
+// A finished picture scaled to the window: one read a pixel, however many more the window has than the scene.
+@fragment
+fn fs_enlarge(input : VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(textureSampleLevel(hdr_color, color_sampler, input.uv, 0.0).rgb, 1.0);
+}
+
 // The same without FXAA: anti-aliasing off, or already done (MSAA in the scene pass).
 @fragment
 fn fs_plain(input : VertexOutput) -> @location(0) vec4<f32> {

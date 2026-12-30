@@ -168,23 +168,19 @@ namespace ManaCore.Graphics
             }
         }
 
-        /// <summary>The box round this mesh placed by <paramref name="world"/>, from its own box's eight corners.</summary>
+        /// <summary>
+        /// The box round this mesh placed by <paramref name="world"/>: its own box's middle moved, and its reach along each
+        /// axis added up. The same box as from its eight corners, for thousands of meshes a frame.
+        /// </summary>
         public (Vector3 Min, Vector3 Max) WorldBounds(Matrix4x4 world)
         {
             var (min, max) = Bounds;
-            var worldMin = new Vector3(float.MaxValue);
-            var worldMax = new Vector3(float.MinValue);
-            for (var corner = 0; corner < 8; corner++)
-            {
-                var point = new Vector3(
-                    (corner & 1) == 0 ? min.X : max.X,
-                    (corner & 2) == 0 ? min.Y : max.Y,
-                    (corner & 4) == 0 ? min.Z : max.Z);
-                var placed = Vector3.Transform(point, world);
-                worldMin = Vector3.Min(worldMin, placed);
-                worldMax = Vector3.Max(worldMax, placed);
-            }
-            return (worldMin, worldMax);
+            var middle = Vector3.Transform((min + max) * 0.5f, world);
+            var half = (max - min) * 0.5f;
+            var reach = Vector3.Abs(new Vector3(world.M11, world.M12, world.M13)) * half.X
+                + Vector3.Abs(new Vector3(world.M21, world.M22, world.M23)) * half.Y
+                + Vector3.Abs(new Vector3(world.M31, world.M32, world.M33)) * half.Z;
+            return (middle - reach, middle + reach);
         }
     }
 }

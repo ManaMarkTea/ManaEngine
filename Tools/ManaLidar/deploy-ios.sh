@@ -59,7 +59,13 @@ if [ -n "${GAME:-}" ]; then
   game_args=("-p:ManaGame=$GAME")
   bundle_id="com.mana.$(printf '%s' "$GAME" | tr '[:upper:]' '[:lower:]')"
 fi
+# GAME_CENTER=1 signs the player in to Game Center (ManaIosHost.props says what Apple needs first).
+if [ -n "${GAME_CENTER:-}" ]; then
+  game_args+=("-p:ManaGameCenter=true")
+fi
 # The Mac updates Xcode by itself, often ahead of .NET for iOS, whose check refuses even a minor step.
+# BUILD_ARGS: more for the build, such as -p:EventSourceSupport=true to list what the phone interprets (IosInterpretedMethods.cs).
+game_args+=(${BUILD_ARGS:-})
 dotnet build "$repo/$app_project" -c "$config" --nologo -v:q -nodeReuse:false -p:ValidateXcodeVersion=false ${game_args[@]+"${game_args[@]}"}
 app="$(ls -d "$repo/Artifacts/Bin/$app_project/$config/net11.0-ios/ios-arm64/"*.app | head -1)"
 xcrun devicectl device install app --device "$device" "$app"

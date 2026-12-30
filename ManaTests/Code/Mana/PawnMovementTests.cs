@@ -81,6 +81,14 @@ public static class PawnMovementChecks
 
     private static void Readout(Action<string, bool, string> check)
     {
+        var running = Mana.Code.UI.ManaUi.ManaScriptBanner.Describe("driving off", 74.2, false);
+        var ending = Mana.Code.UI.ManaUi.ManaScriptBanner.Describe("", 0.0, false);
+        var over = Mana.Code.UI.ManaUi.ManaScriptBanner.Describe("driving off", 0.0, true);
+        var bare = Mana.Code.UI.ManaUi.ManaScriptBanner.Describe("driving off", 5.0, false, 3);
+        check("and what did not load", bare == "Test: driving off - 3 did not load - about 0:05 left", bare);
+        check("a script's label says what it does, how long is left and when it is over",
+            running == "Test: driving off - about 1:15 left" && ending == "Test - running" && over.EndsWith("done, reopen to play", StringComparison.Ordinal), $"{running}, {ending}, {over}");
+
         var frames = new Mana.Code.UI.ManaUi.ManaFrameReadout(2.0, 0.25);
         for (var i = 0; i < 60; i++)
         {

@@ -154,6 +154,20 @@ namespace Mana.Code.Components
         private const int RimPoints = 8;
         private const int VerticesPerParticle = RimPoints + 1;
 
+        // ---- Tuning ----
+        /// <summary>Room round the particles, metres, in which a turning camera still finds them drawn as they are now.</summary>
+        private const float SeenMargin = 8.0f;
+        /// <summary>Past this far off, metres, the mesh is made anew every other frame, and past four times that every fourth.</summary>
+        private const float SeldomFrom = 35.0f;
+
+        // Round the rim: the way to each point, and how much of it a flame's tip pulls out.
+        private static readonly (float Cos, float Sin, float Pull)[] s_rim = [.. Enumerable.Range(0, RimPoints).Select(k =>
+        {
+            var angle = k * MathF.Tau / RimPoints;
+            return (MathF.Cos(angle), MathF.Sin(angle), MathF.Pow(MathF.Max(0.0f, MathF.Sin(angle)), 4.0f));
+        })];
+        private int _frame = Random.Shared.Next(4);
+
         private readonly Random _random = new();
         private ManaParticleMesh? _mesh;
         private MeshRendererComponent? _renderer;
@@ -190,7 +204,42 @@ namespace Mana.Code.Components
                 ? (float)fixedStep
                 : Math.Min((float)ManaTime.GlobalTime.DeltaTime.TotalSeconds, 0.1f);
             Step(seconds);
-            Publish();
+            _frame++;
+            if (IsWorthDrawing())
+            {
+                Publish();
+            }
+        }
+
+        // The particles live on unseen, but their mesh is made and sent only where a camera looks: thirty torches down a
+        // cave were rebuilt every frame from the far end of it.
+        private bool IsWorthDrawing()
+        {
+            var world = Owner.Context.World;
+            if (AliveCount == 0 || world.MainCamera is not { } camera || world.Views.Any(view => view.Visible))
+            {
+                return true;
+            }
+            var viewProjection = camera._ViewMatrix * camera._ProjectionMatrix;
+            if (viewProjection == default)
+            {
+                return true;
+            }
+            var min = _position[0];
+            var max = _position[0];
+            for (var i = 1; i < AliveCount; i++)
+            {
+                min = Vector3.Min(min, _position[i]);
+                max = Vector3.Max(max, _position[i]);
+            }
+            var centre = (min + max) * 0.5f;
+            var radius = (max - min).Length() * 0.5f + MathF.Max(StartSize, EndSize) * MathF.Max(SizeBulge, 1.0f) + SeenMargin;
+            var distance = Vector3.Distance(centre, camera.Owner.WorldTransform.Translation) - radius;
+            if (distance > SeldomFrom * 4.0f && (_frame & 3) != 0 || distance > SeldomFrom && (_frame & 1) != 0)
+            {
+                return false;
+            }
+            return ManaFrustumTest.SphereMeets(viewProjection, centre, radius);
         }
 
         /// <summary>Advances every particle by <paramref name="seconds"/> and throws new ones. Public so a test can run it without a clock.</summary>
@@ -440,15 +489,16 @@ namespace Mana.Code.Components
                 }
 
                 var first = n * VerticesPerParticle;
-                positions[first] = Vector3.Transform(_position[i], toLocal);
+                var middle = Vector3.Transform(_position[i], toLocal);
+                right = Vector3.TransformNormal(right, toLocal);
+                up = Vector3.TransformNormal(up, toLocal);
+                positions[first] = middle;
                 colors[first] = color;
                 for (var k = 0; k < RimPoints; k++)
                 {
-                    var angle = k * MathF.Tau / RimPoints;
                     // A flame's rim is pulled out along its top (angles round 90 degrees) into the tip.
-                    var pull = tip > 0.0f ? 1.0f + tip * MathF.Pow(MathF.Max(0.0f, MathF.Sin(angle)), 4.0f) : 1.0f;
-                    var world = _position[i] + right * MathF.Cos(angle) + up * (MathF.Sin(angle) * pull);
-                    positions[first + 1 + k] = Vector3.Transform(world, toLocal);
+                    var (cos, sin, pull) = s_rim[k];
+                    positions[first + 1 + k] = middle + right * cos + up * (sin * (1.0f + MathF.Max(tip, 0.0f) * pull));
                     colors[first + 1 + k] = edge;
                 }
             }

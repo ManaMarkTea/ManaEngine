@@ -18,6 +18,12 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             _drawer = new ManaWebGpuDepthOnlyDrawer(gpu, bindings, ManaWebGpuShadowMap.CascadeCount, TextureFormat.Depth32Float, bias: true, "shadow");
         }
 
+        /// <summary>
+        /// A caster this many times its own size away throws a shadow too small to notice: a knee-high rock past 90 m or
+        /// so. On a mountain road they were a third of the far shadows' triangles.
+        /// </summary>
+        private const float SizesAway = 70.0f;
+
         private readonly Matrix4x4[] _cull = new Matrix4x4[ManaWebGpuShadowMap.CascadeCount];
 
         public override string ProfileName => "GPU: Shadow Cascades";
@@ -40,7 +46,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             {
                 _cull[i] = toOrigin * _map.CascadeViewProjections[i];
             }
-            _drawer.Draw("Shadow Cascade", frame, _cull, cascade => (nint)_map.CascadeView(cascade), ManaWebGpuShadowMap.IsCaster, relative: _map.CascadeViewProjections);
+            _drawer.Draw("Shadow Cascade", frame, _cull, cascade => (nint)_map.CascadeView(cascade), ManaWebGpuShadowMap.IsCaster, relative: _map.CascadeViewProjections, sizesAway: SizesAway);
         }
 
         public override void Dispose()

@@ -123,5 +123,70 @@ public static class PlantChecks
         Check("nothing is without a subject", ManaViewClearing.Share(camera with { Subject = null }, new Vector4(5.0f, 0.0f, 0.0f, 1.0f)) == 0.0f);
         field.Show((0, 0), 0.0f);
         Check("a hidden cell is gone", Records().Count == 1);
+        Rounds(Check);
+    }
+
+    // A planter of balls: drawn as one mesh, each ball cut to its size, and coarser from the distance it asks for.
+    private static void Rounds(Action<string, bool, string> check)
+    {
+        void Check(string what, bool good, string detail = "") => check(what, good, detail);
+        var context = new ManaContext(null!, null!, new ManaWorld()) { DeferGpuUploads = true };
+        context.World.Context = context;
+        ManaSceneNode Planter()
+        {
+            var scene = new ManaScene(context);
+            var shapes = new Mana.Code.Shapes.ManaShapeFactory(context, scene);
+            var root = new ManaSceneNode(context, Matrix4x4.Identity);
+            ManaSceneNode[] parts =
+            [
+                shapes.AddCube(Vector3.Zero, new Vector4(0.9f, 0.8f, 0.7f, 1.0f), Vector3.One),
+                shapes.AddIsoSphere(new Vector3(0.0f, 1.0f, 0.0f), new Vector4(0.2f, 0.5f, 0.4f, 1.0f), new Vector3(0.6f)),
+                shapes.AddIsoSphere(new Vector3(0.0f, 1.5f, 0.0f), new Vector4(1.0f, 0.4f, 0.6f, 1.0f), new Vector3(0.2f))
+            ];
+            scene.Children.Clear();
+            foreach (var part in parts)
+            {
+                root.Children.Add(part);
+            }
+            return root;
+        }
+        var near = Planter();
+        var far = Planter();
+        Check("a prefab says whether it has round shapes", Mana.Code.Shapes.ManaSphereDetail.Fit(near, false) && Mana.Code.Shapes.ManaSphereDetail.Fit(far, true)
+            && !Mana.Code.Shapes.ManaSphereDetail.Fit(new ManaSceneNode(context, Matrix4x4.Identity), false));
+        var separate = new List<ManaRenderMeshInstance>();
+        near.CollectRenderMeshInstances(separate);
+        var field = new ManaCopyField("Planters");
+        field.Add((0, 0), field.AddTemplate(near, far, farFrom: 100.0f), Matrix4x4.CreateTranslation(3.0f, 0.0f, 0.0f));
+        List<ManaRenderMeshInstance> At(float distance)
+        {
+            field.Show((0, 0), 1.0f, distance: distance);
+            var records = new List<ManaRenderMeshInstance>();
+            field.Collect(records, true, 0);
+            return records;
+        }
+        var close = At(20.0f);
+        var off = At(150.0f);
+        Check("its parts are drawn as one mesh", close.Count == 1 && close[0].Copies!.Count == 1, $"{close.Count}");
+        Check("with a ball of 320 triangles, a small one of 80 and the box", close[0].MeshData.Indexes.Length / 3 == 320 + 80 + 12, $"{close[0].MeshData.Indexes.Length / 3}");
+        Check("and coarser ones from the distance it asked for", off[0].MeshData.Indexes.Length / 3 == 80 + 80 + 12, $"{off[0].MeshData.Indexes.Length / 3}");
+        var wanted = separate[1].Albedo;
+        if (separate[1].MeshData.Colors.Length > 0)
+        {
+            wanted *= separate[1].MeshData.Colors[0];
+        }
+        var joined = close[0].MeshData;
+        Check("each part keeps its colour", joined.Colors.Any(color => Vector4.Distance(color, wanted) < 0.001f) && close[0].Albedo == Vector4.One);
+        var (low, high) = joined.Bounds;
+        var bounds = separate.Select(part => part.MeshData.WorldBounds(part.WorldTransform)).ToArray();
+        Check("and its place", Vector3.Distance(low, bounds.Select(b => b.Min).Aggregate(Vector3.Min)) < 0.001f
+            && Vector3.Distance(high, bounds.Select(b => b.Max).Aggregate(Vector3.Max)) < 0.001f, $"{low} {high}");
+        var turned = Matrix4x4.CreateScale(2.0f, 1.0f, 0.5f) * Matrix4x4.CreateRotationX(0.7f) * Matrix4x4.CreateRotationY(1.1f) * Matrix4x4.CreateTranslation(4.0f, 5.0f, 6.0f);
+        var box = separate[0].MeshData;
+        var placed = Enumerable.Range(0, 8).Select(k => Vector3.Transform(new Vector3((k & 1) == 0 ? box.Bounds.Min.X : box.Bounds.Max.X,
+            (k & 2) == 0 ? box.Bounds.Min.Y : box.Bounds.Max.Y, (k & 4) == 0 ? box.Bounds.Min.Z : box.Bounds.Max.Z), turned)).ToArray();
+        var (from, to) = box.WorldBounds(turned);
+        Check("a turned box's bounds hold its eight corners and no more", Vector3.Distance(from, placed.Aggregate(Vector3.Min)) < 0.001f
+            && Vector3.Distance(to, placed.Aggregate(Vector3.Max)) < 0.001f, $"{from} {to}");
     }
 }

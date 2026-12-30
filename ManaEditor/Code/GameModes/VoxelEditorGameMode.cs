@@ -216,7 +216,10 @@ namespace Mana.Code.GameModes
                 playLayer.Children.Add(ManaUiPlayMenus.VrControl(() => !IsLoading));
             }
 #endif
-            host.Root.Content = new ManaUiPlayOverlay(workspace, ManaStatusBar.Under(playLayer, host.Root.Theme), () => IsPlaying,
+            var played = new Grid();
+            played.Children.Add(ManaStatusBar.Under(playLayer, host.Root.Theme));
+            played.Children.Add(ManaScriptBanner.Build(host.Root.Theme, () => _commandRunner));
+            host.Root.Content = new ManaUiPlayOverlay(workspace, played, () => IsPlaying,
                 ManaUiPlayOverlay.EjectedBanner(host.Root.Theme, () => IsEjected, ToggleEject, () => _playMode?.Stop()));
         }
 

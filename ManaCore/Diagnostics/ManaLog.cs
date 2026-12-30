@@ -85,6 +85,29 @@ namespace ManaCore.Diagnostics
             }
         }
 
+        private static readonly HashSet<string> s_problems = new(StringComparer.Ordinal);
+
+        /// <summary>How many things have gone wrong with the content so far, each counted once.</summary>
+        public static int Problems { get; private set; }
+
+        /// <summary>
+        /// Something the game needs did not load. Said on the console too, where a phone's or a browser's log file is out
+        /// of sight: a package once lacked one picture, and a stage stood there without its trees.
+        /// </summary>
+        public static void WriteProblem(string message)
+        {
+            lock (s_problems)
+            {
+                if (!s_problems.Add(message))
+                {
+                    return;
+                }
+                Problems = s_problems.Count;
+            }
+            WriteDiagnostic(message);
+            Console.WriteLine($"[Problem] {message}");
+        }
+
         public static void WriteDiagnostic(Exception exception)
         {
             try

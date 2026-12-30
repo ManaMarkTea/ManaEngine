@@ -36,6 +36,11 @@ namespace ManaGraphics.Code.Graphics.Resources
         /// size a frame before the surface catches up.</summary>
         public Vector2D<int> Size { get; private set; }
 
+        /// <summary>What the scene is drawn at (<see cref="ManaSceneScale"/>), which its depth targets match.</summary>
+        public Vector2D<int> SceneSize { get; private set; }
+
+        Vector2D<int> IManaWebGpuSceneTarget.Size => SceneSize;
+
         public TextureView* Depth => _depth == null ? null : _depth.View;
 
         /// <summary>The always-on-top handles depth-test against one another here, not against the scene.</summary>
@@ -105,11 +110,12 @@ namespace ManaGraphics.Code.Graphics.Resources
 #endif
             Api.SurfaceConfigure(_surface, &configuration);
             Size = size;
+            SceneSize = ManaSceneScale.Of(size);
             ReleaseUnseen();
             ReleaseDepth();
             // One at a time: if the second cannot be made the first is still released with the rest.
-            _depth = new ManaWebGpuDepthTarget(Gpu, (uint)size.X, (uint)size.Y, "depth");
-            _handleDepth = new ManaWebGpuDepthTarget(Gpu, (uint)size.X, (uint)size.Y, "handle depth");
+            _depth = new ManaWebGpuDepthTarget(Gpu, (uint)SceneSize.X, (uint)SceneSize.Y, "depth");
+            _handleDepth = new ManaWebGpuDepthTarget(Gpu, (uint)SceneSize.X, (uint)SceneSize.Y, "handle depth");
             IsConfigured = true;
             return true;
         }

@@ -1,0 +1,33 @@
+using Silk.NET.Maths;
+
+namespace ManaGraphics.Code.Graphics
+{
+    /// <summary>
+    /// How much of the window's resolution the 3D scene is drawn at. A phone's 3x screen is four times the pixels of a
+    /// scene at 1.5x, for detail nobody sees in it, but its text needs them all: so the scene is drawn at its share
+    /// and scaled up as it is tone-mapped, and the UI goes over it at every pixel the screen has.
+    /// </summary>
+    public static class ManaSceneScale
+    {
+        /// <summary>1 draws the scene at the window's own size. A platform sets it before its window reports a new size.</summary>
+        public static float Value { get; set; } = FromEnvironment();
+
+        /// <summary>The scene's size in a window of <paramref name="framebuffer"/> pixels.</summary>
+        public static Vector2D<int> Of(Vector2D<int> framebuffer)
+        {
+            var scale = Math.Clamp(Value, 0.1f, 1.0f);
+            return new Vector2D<int>(Math.Max(1, (int)MathF.Round(framebuffer.X * scale)), Math.Max(1, (int)MathF.Round(framebuffer.Y * scale)));
+        }
+
+        // MANA_SCENE_SCALE=0.5 tries a phone's sharpness on a computer.
+        private static float FromEnvironment()
+        {
+            if (float.TryParse(Environment.GetEnvironmentVariable("MANA_SCENE_SCALE"), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var scale) && scale > 0.0f)
+            {
+                return scale;
+            }
+            return 1.0f;
+        }
+    }
+}

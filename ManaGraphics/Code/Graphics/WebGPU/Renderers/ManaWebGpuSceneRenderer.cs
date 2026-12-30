@@ -163,7 +163,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
         {
             if (!_drawingView)
             {
-                _shadowMap.UpdateCascades(scene);
+                using (ManaFrameProfiler.Measure("Shadow: Fit Cascades"))
+                {
+                    _shadowMap.UpdateCascades(scene);
+                }
             }
             // The scene draws at the framebuffer's size, so that is what a pixel's cell is worked out against.
             using (ManaFrameProfiler.Measure("GPU: Light Clusters"))
@@ -341,6 +344,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
 
             _retroActive = false;
+            _enlarging = false;
             if (useHdr)
             {
                 using (ManaFrameProfiler.Measure("GPU: Outline + HDR Post"))
@@ -364,6 +368,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
                         _smaa ??= new ManaWebGpuSmaa(Gpu, Gpu.SurfaceFormat);
                         _smaa.Encode(encoder, _hdr, frame.Width, frame.Height);
                     }
+                }
+                else if (ManaSceneScale.Value < 1.0f)
+                {
+                    _hdr.EncodeFinished(encoder, _antiAliasing == ManaAntiAliasing.Fxaa);
+                    _enlarging = true;
                 }
             }
 
@@ -393,6 +402,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
             return _preview.View;
         }
 
+        /// <summary>The scene is smaller than the window: its picture is finished already, at its own size.</summary>
+        private bool _enlarging;
+
         /// <summary>Tone-maps the HDR scene into the surface pass the UI then draws over.</summary>
         public void DrawToneMap(RenderPassEncoder* pass)
         {
@@ -405,6 +417,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (_antiAliasing == ManaAntiAliasing.Smaa && _smaa is { Ready: true })
             {
                 _smaa.DrawPresent(pass);
+                return;
+            }
+            if (_enlarging)
+            {
+                _hdr.DrawEnlarged(pass);
                 return;
             }
             _hdr.Draw(pass, _antiAliasing == ManaAntiAliasing.Fxaa);
@@ -422,7 +439,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 _frame.Meshes = WithinReach(_meshes.Meshes, scene.Camera);
             }
-            _frame.VisibleMeshes = InView(_frame.Meshes, scene.Camera);
+            using (ManaFrameProfiler.Measure("Scene: Leave Out Unseen"))
+            {
+                _frame.VisibleMeshes = InView(_frame.Meshes, scene.Camera);
+            }
             _frame.Bindings = _bindings!;
             _frame.SceneColorFormat = _hdr.SceneFormat;
             _frame.Depth = surface.Depth;

@@ -148,11 +148,18 @@ namespace ManaGraphics.Code.Graphics.Resources
             ManaConsole.WriteDiagnostic($"WebGPU scene upload complete: meshes={_sceneMeshes.Count}, indexes={totalIndexes}.");
         }
 
+        // Kept from frame to frame: a scene has thousands of meshes, and these are filled for every one of them.
+        private readonly List<ManaWebGpuSceneMesh> _nextSceneMeshes = new();
+        private readonly HashSet<string> _activeKeys = new(StringComparer.Ordinal);
+        private readonly List<string> _staleKeys = new();
+
         /// <summary>Matches the resident set to this frame's renderables within the upload budget.</summary>
         public void Reconcile(IReadOnlyList<ManaRenderMeshInstance> renderableMeshes, ManaRenderScene scene, ManaWebGpuSceneBindings bindings)
         {
-            var nextSceneMeshes = new List<ManaWebGpuSceneMesh>(renderableMeshes.Count);
-            var activeKeys = new HashSet<string>(StringComparer.Ordinal);
+            var nextSceneMeshes = _nextSceneMeshes;
+            nextSceneMeshes.Clear();
+            var activeKeys = _activeKeys;
+            activeKeys.Clear();
             var uploadedCount = 0;
             var removedCount = 0;
             var deferredCount = 0;
@@ -283,10 +290,15 @@ namespace ManaGraphics.Code.Graphics.Resources
                 //changedMeshSummaries.Add(FormatSceneMeshDelta(instance, key, existing?.Mesh.IndexCount, created.Mesh.IndexCount));
             }
 
-            var staleKeys = _sceneMeshMap.Keys
-                .Where(key => !activeKeys.Contains(key))
-                .ToArray();
-            foreach (var staleKey in staleKeys)
+            _staleKeys.Clear();
+            foreach (var key in _sceneMeshMap.Keys)
+            {
+                if (!activeKeys.Contains(key))
+                {
+                    _staleKeys.Add(key);
+                }
+            }
+            foreach (var staleKey in _staleKeys)
             {
                 // A patch split away keeps drawing until its replacements are up, so the swap leaves no hole; never for long.
                 if (_sceneMeshMap.TryGetValue(staleKey, out var lingering) && lingering.Instance.HandoverGroup is { } group
@@ -316,6 +328,8 @@ namespace ManaGraphics.Code.Graphics.Resources
 
             _sceneMeshes.Clear();
             _sceneMeshes.AddRange(nextSceneMeshes);
+            // Not held on to: a mesh let go of here is let go of.
+            nextSceneMeshes.Clear();
 
             if (uploadedCount > rewrittenCount || removedCount > 0 || deferredCount > 0)
             {

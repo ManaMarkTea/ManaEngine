@@ -50,6 +50,7 @@ namespace Mana.Code.GameModes
             : base(graphicsBackend)
         {
             _levelPath = levelPath;
+            ManaLoadingScreens.SafeArea = () => SafeArea?.Invoke() ?? default;
         }
 
         public override bool DeferGpuUploadsOnStartup => true;
@@ -69,7 +70,18 @@ namespace Mana.Code.GameModes
         /// The screen's edges the HUD keeps clear of, in UI points -- a phone's notch or Dynamic Island and home bar.
         /// Null on a desktop window, which has none.
         /// </summary>
-        public Func<Thickness>? SafeArea { get; set; }
+        public Func<Thickness>? SafeArea { get; set; } = TriedSafeArea();
+
+        // MANA_SAFE_AREA=59,34 leaves a phone's top and bottom margins on a computer, to see what is drawn in them.
+        private static Func<Thickness>? TriedSafeArea()
+        {
+            var parts = (Environment.GetEnvironmentVariable("MANA_SAFE_AREA") ?? "").Split(',');
+            if (parts.Length == 2 && int.TryParse(parts[0], out var top) && int.TryParse(parts[1], out var bottom))
+            {
+                return () => new Thickness(0.0f, top, 0.0f, bottom);
+            }
+            return null;
+        }
 
         /// <summary>
         /// How much of the bottom a phone's on-screen controls take, in UI points (0 for none): a bar is drawn there
@@ -258,6 +270,7 @@ namespace Mana.Code.GameModes
                 layer.Children.Add(ManaUiPlayMenus.LevelSelect(theme, ManaPlayableLevels.List().Where(level => ManaGameApp.Offers(level.Path)).ToList(), level => ChooseLevel(level.Path),
                     () => _levelSelectOpen && _pendingLevel == null, SafeArea));
             }
+            layer.Children.Add(ManaScriptBanner.Build(host.Root.Theme, () => _commandRunner));
             host.Root.Content = layer;
         }
 

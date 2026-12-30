@@ -45,6 +45,14 @@ namespace ManaGraphics.Code.Graphics.Renderers
         // SMAA's input: the tone map alone, into a texture of the window's format (made on first use).
         private RenderPipeline* _tonemapPipeline;
 
+        // For a scene drawn smaller than the window (ManaSceneScale): the finished picture at the scene's size, and its
+        // enlarging. FXAA tone-maps five to nine reads a pixel, so it runs over the fewer pixels. Made on first use.
+        private RenderPipeline* _enlargePipeline;
+        private Texture* _finishedTexture;
+        private TextureView* _finishedView;
+        private BindGroup* _enlargeBindGroup;
+        private Vector2D<int> _sceneSize;
+
         // Textures & Views (Full Res Scene, 1/4 Res Bloom A & B)
         private Texture* _sceneTexture;
         private TextureView* _sceneTextureView;
@@ -99,6 +107,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
 
             ReleaseSceneTarget();
+            _sceneSize = framebufferSize;
             CreateSceneTarget(framebufferSize);
             CreateBindGroups();
         }
@@ -235,6 +244,98 @@ namespace ManaGraphics.Code.Graphics.Renderers
             Api.RenderPassEncoderRelease(pass);
         }
 
+        /// <summary>The finished picture (tone map, bloom, FXAA, outline) at the scene's own size, for <see cref="DrawEnlarged"/>.</summary>
+        public void EncodeFinished(CommandEncoder* encoder, bool fxaa)
+        {
+            if (_combineBindGroup == null)
+            {
+                return;
+            }
+            if (_enlargePipeline == null)
+            {
+                _enlargePipeline = CreatePipeline(_pipelineLayout, "fs_enlarge", _surfaceFormat);
+            }
+            if (_finishedView == null)
+            {
+                CreateFinishedTarget();
+            }
+            var colorAttachment = new RenderPassColorAttachment
+            {
+                View = _finishedView,
+                LoadOp = LoadOp.Clear,
+                StoreOp = StoreOp.Store,
+                ClearValue = new Color { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }
+            };
+            var passDescriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &colorAttachment };
+            Gpu.PassTimer.Time("Tone Map", &passDescriptor);
+            var pass = Api.CommandEncoderBeginRenderPass(encoder, &passDescriptor);
+            Draw(pass, fxaa);
+            Api.RenderPassEncoderEnd(pass);
+            Api.RenderPassEncoderRelease(pass);
+        }
+
+        /// <summary>The picture of <see cref="EncodeFinished"/>, scaled to the pass.</summary>
+        public void DrawEnlarged(RenderPassEncoder* renderPass)
+        {
+            if (_enlargePipeline == null || _enlargeBindGroup == null)
+            {
+                return;
+            }
+            Api.RenderPassEncoderSetPipeline(renderPass, _enlargePipeline);
+            Api.RenderPassEncoderSetBindGroup(renderPass, 0, _enlargeBindGroup, 0, null);
+            Api.RenderPassEncoderDraw(renderPass, 3, 1, 0, 0);
+        }
+
+        private void CreateFinishedTarget()
+        {
+            var descriptor = new TextureDescriptor
+            {
+                Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding,
+                Dimension = TextureDimension.Dimension2D,
+                Size = new Extent3D { Width = (uint)_sceneSize.X, Height = (uint)_sceneSize.Y, DepthOrArrayLayers = 1 },
+                Format = _surfaceFormat,
+                MipLevelCount = 1,
+                SampleCount = 1
+            };
+            _finishedTexture = Api.DeviceCreateTexture(Device, &descriptor);
+            if (_finishedTexture == null)
+            {
+                throw new InvalidOperationException("Failed to create WebGPU finished scene texture.");
+            }
+            _finishedView = Api.TextureCreateView(_finishedTexture, null);
+            if (_finishedView == null)
+            {
+                throw new InvalidOperationException("Failed to create WebGPU finished scene texture view.");
+            }
+            var entries = stackalloc BindGroupEntry[5];
+            entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
+            entries[1] = new BindGroupEntry { Binding = 1, TextureView = _finishedView };
+            entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewA }; // dummy
+            entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
+            entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
+            var groupDescriptor = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
+            _enlargeBindGroup = CreateLabeledBindGroup("Finished scene enlarged", &groupDescriptor);
+        }
+
+        private void ReleaseFinishedTarget()
+        {
+            if (_enlargeBindGroup != null)
+            {
+                Api.BindGroupRelease(_enlargeBindGroup);
+                _enlargeBindGroup = null;
+            }
+            if (_finishedView != null)
+            {
+                Api.TextureViewRelease(_finishedView);
+                _finishedView = null;
+            }
+            if (_finishedTexture != null)
+            {
+                Api.TextureRelease(_finishedTexture);
+                _finishedTexture = null;
+            }
+        }
+
         /// <param name="fxaa">FXAA on the way out; off when anti-aliasing is off or done elsewhere.</param>
         public void Draw(RenderPassEncoder* renderPass, bool fxaa = true)
         {
@@ -262,6 +363,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (_combinePipeline != null) Api.RenderPipelineRelease(_combinePipeline);
             if (_plainPipeline != null) Api.RenderPipelineRelease(_plainPipeline);
             if (_tonemapPipeline != null) Api.RenderPipelineRelease(_tonemapPipeline);
+            if (_enlargePipeline != null) Api.RenderPipelineRelease(_enlargePipeline);
             if (_blurVPipeline != null) Api.RenderPipelineRelease(_blurVPipeline);
             if (_blurHPipeline != null) Api.RenderPipelineRelease(_blurHPipeline);
             if (_brightPipeline != null) Api.RenderPipelineRelease(_brightPipeline);
@@ -375,6 +477,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
         private void ReleaseSceneTarget()
         {
+            ReleaseFinishedTarget();
             ReleaseBindGroups();
 
             if (_outlineMaskView != null)

@@ -13,6 +13,7 @@ namespace ManaUI
     {
         private ManaUiSurface? _surface;
         private UiImageFit _fit = UiImageFit.Stretch;
+        private Vector2 _focus = new(0.5f, 0.5f);
         private Vector4 _tint = UiColor.White;
         private bool _captured;
         private bool _hasDrawn;
@@ -65,6 +66,13 @@ namespace ManaUI
         {
             get => _fit;
             set => SetVisualProperty(ref _fit, value);
+        }
+
+        /// <summary>The part of the picture, 0 to 1 each way, that <see cref="UiImageFit.Cover"/> keeps nearest the middle when it crops.</summary>
+        public Vector2 Focus
+        {
+            get => _focus;
+            set => SetVisualProperty(ref _focus, value);
         }
 
         public Vector4 Tint
@@ -130,7 +138,14 @@ namespace ManaUI
             }
 
             var size = new Vector2(_surface.Width, _surface.Height) * scale;
-            return new UiRect(Bounds.Center.X - size.X * 0.5f, Bounds.Center.Y - size.Y * 0.5f, size.X, size.Y);
+            if (_fit != UiImageFit.Cover)
+            {
+                return new UiRect(Bounds.Center.X - size.X * 0.5f, Bounds.Center.Y - size.Y * 0.5f, size.X, size.Y);
+            }
+            // As near the middle as the picture's edges allow: no gap may open beside it.
+            var x = Math.Clamp(Bounds.Center.X - size.X * _focus.X, MathF.Min(Bounds.Right - size.X, Bounds.X), Bounds.X);
+            var y = Math.Clamp(Bounds.Center.Y - size.Y * _focus.Y, MathF.Min(Bounds.Bottom - size.Y, Bounds.Y), Bounds.Y);
+            return new UiRect(x, y, size.X, size.Y);
         }
 
         protected override void OnRender(ManaUiDrawList drawList)

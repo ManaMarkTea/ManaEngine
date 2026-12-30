@@ -23,7 +23,7 @@ namespace Mana.Code.Audio
             foreach (var path in paths.Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var load = audio.LoadClipAsync(path);
-                _ = load.ContinueWith(task => ManaLog.WriteDiagnostic($"{owner}: sound '{path}' did not load: {task.Exception?.InnerException?.Message}"),
+                _ = load.ContinueWith(task => ManaLog.WriteProblem($"{owner}: sound '{path}' did not load: {task.Exception?.InnerException?.Message}"),
                     TaskContinuationOptions.OnlyOnFaulted);
                 _clips[path] = load;
             }

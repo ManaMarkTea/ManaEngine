@@ -43,10 +43,13 @@ namespace ManaGraphics.Code.Graphics
 #if MANA_BROWSER
                 return Browser.ManaBrowserInterop.IsMobileRendering();
 #else
-                return OperatingSystem.IsIOS() || OperatingSystem.IsAndroid();
+                return OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() || AsPhone;
 #endif
             }
         }
+
+        // MANA_PHONE=1: a computer draws with the phone profile, to see and measure what a phone will before it is on one.
+        private static readonly bool AsPhone = Environment.GetEnvironmentVariable("MANA_PHONE") == "1";
 
         /// <summary>MANA_UNCAPPED=1: no frame limiter and no vsync, so a benchmark measures the frame rather than the display.</summary>
         public static bool Uncapped { get; } = Environment.GetEnvironmentVariable("MANA_UNCAPPED") == "1";

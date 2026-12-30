@@ -218,7 +218,7 @@ namespace ManaGraphics.Code.Graphics
         {
             if (_windowSurface?.Configure(framebufferSize) == true && !XrRunning)
             {
-                FitSceneTo(framebufferSize);
+                FitSceneTo(_windowSurface.SceneSize);
             }
         }
 
@@ -386,7 +386,7 @@ namespace ManaGraphics.Code.Graphics
             ManaConsole.WriteDiagnostic($"[XR] Session closed: {why}");
             if (_windowSurface != null)
             {
-                FitSceneTo(_windowSurface.Size);
+                FitSceneTo(_windowSurface.SceneSize);
             }
         }
 
@@ -768,7 +768,7 @@ namespace ManaGraphics.Code.Graphics
             ManaConsole.WriteDiagnostic("Creating WebGPU mesh pipeline.");
             var renderScene = _renderSceneProvider?.Invoke() ?? ManaWebGpuDemoScene.Create();
             _activeRenderScene = renderScene;
-            _scene = new ManaWebGpuSceneRenderer(_gpu, _environment!, _meshes!, _windowSurface!.Size, () => UseSceneCapture);
+            _scene = new ManaWebGpuSceneRenderer(_gpu, _environment!, _meshes!, _windowSurface!.SceneSize, () => UseSceneCapture);
             ManaConsole.WriteDiagnostic("WebGPU mesh pipeline ready.");
             if (renderScene.Meshes.Count > 0)
             {
@@ -1005,7 +1005,7 @@ namespace ManaGraphics.Code.Graphics
                 var drewViews = 0;
                 if (!drewEyes)
                 {
-                    drewViews = RenderViews(clearColor, seconds, size);
+                    drewViews = RenderViews(clearColor, seconds, surface.SceneSize);
                 }
 
                 // Without a scene the tone-map pass clears the surface itself.
@@ -1017,7 +1017,7 @@ namespace ManaGraphics.Code.Graphics
                 }
                 else if (drewScene)
                 {
-                    FitSceneTo(size);
+                    FitSceneTo(surface.SceneSize);
                     _scene!.UpdateFrame(_activeRenderScene!, seconds);
                     drewToSurface = _scene.Encode(encoder, _activeRenderScene!, surface, surfaceView, clearColor, SuspendSceneWork, seconds);
                 }

@@ -1,4 +1,6 @@
 using CoreAnimation;
+using ManaCore.Graphics;
+using ManaGraphics.Code.Graphics;
 using Silk.NET.Core.Contexts;
 using Silk.NET.Maths;
 using Silk.NET.Windowing;
@@ -8,7 +10,7 @@ namespace ManaEditor.iOS;
 /// <summary>
 /// The game's view as a Silk.NET window, as ManaBrowserWindow is for the web: the engine reads its sizes and
 /// subscribes to Load/Update/Render. Run fires Load and returns -- UIKit owns the main loop -- and a CADisplayLink
-/// drives the frames, at 60 Hz (ProMotion could do 120; the battery prefers not).
+/// drives the frames, at 60 Hz or what the game asks for (ProMotion could do 120; the battery prefers not).
 /// </summary>
 public sealed class IosWindow : IWindow
 {
@@ -20,6 +22,7 @@ public sealed class IosWindow : IWindow
     private Vector2D<int> _framebufferSize = new(1, 1);
     private bool _loaded;
     private long _frames;
+    private int _frameRate;
 
     public IosWindow(UIView view, IosInput input)
     {
@@ -31,8 +34,15 @@ public sealed class IosWindow : IWindow
     /// <summary>The view's size in points, and in pixels at the screen's native scale; the view calls it on layout.</summary>
     public void RefreshSize()
     {
-        // At most 1.5x: a phone's 3x screen is four times the pixels to shade, for detail nobody sees at arm's length.
-        var scale = Math.Min(1.5, _view.Window?.Screen.NativeScale ?? UIScreen.MainScreen.NativeScale);
+        // Every pixel of the screen for the UI, whose small text was blurred by anything less. The scene stays at 1.5x: a
+        // 3x screen is four times the pixels to shade, for detail nobody sees at arm's length.
+        var scale = (double)(_view.Window?.Screen.NativeScale ?? UIScreen.MainScreen.NativeScale);
+        // MANA_SCREEN_SCALE=1.5 draws the UI with fewer too, to see what the full number costs.
+        if (double.TryParse(Environment.GetEnvironmentVariable("MANA_SCREEN_SCALE"), out var limit) && limit > 0.0)
+        {
+            scale = Math.Min(scale, limit);
+        }
+        ManaSceneScale.Value = (float)Math.Min(1.0, 1.5 / scale);
         var size = new Vector2D<int>(Math.Max(1, (int)Math.Round(_view.Bounds.Width)), Math.Max(1, (int)Math.Round(_view.Bounds.Height)));
         var framebuffer = new Vector2D<int>(Math.Max(1, (int)Math.Round(_view.Bounds.Width * scale)), Math.Max(1, (int)Math.Round(_view.Bounds.Height * scale)));
         if (size == _size && framebuffer == _framebufferSize)
@@ -54,11 +64,35 @@ public sealed class IosWindow : IWindow
         }
     }
 
+    /// <summary>What the frames are held to, for the log: asked for, what the screen can do now, and why iOS may give less.</summary>
+    public string FrameRateReport => $"asked for {_frameRate}, screen {UIScreen.MainScreen.MaximumFramesPerSecond} Hz, a refresh each {(_link?.Duration ?? 0) * 1000:0.0} ms, "
+        + $"low power {NSProcessInfo.ProcessInfo.LowPowerModeEnabled}, heat {NSProcessInfo.ProcessInfo.ThermalState}";
+
+    // At most 60, not ProMotion's 120, for the battery and the heat; a game may ask for fewer (ManaFrameRate).
+    private void SetFrameRate()
+    {
+        _frameRate = ManaFrameRate.Phone;
+        var rate = Math.Clamp(_frameRate, 30, 60);
+        // The least is the rate itself: given room down to 30, iOS held the screen at 60 Hz and drew 40 as 30.
+        var range = new CAFrameRateRange { Minimum = rate, Maximum = rate, Preferred = rate };
+        // MANA_FRAME_RANGE=40,120,40 (least, most, wanted) tries another without a new build.
+        var tried = (Environment.GetEnvironmentVariable("MANA_FRAME_RANGE") ?? "").Split(',');
+        if (tried.Length == 3 && float.TryParse(tried[0], out var least) && float.TryParse(tried[1], out var most) && float.TryParse(tried[2], out var wanted))
+        {
+            range = new CAFrameRateRange { Minimum = least, Maximum = most, Preferred = wanted };
+        }
+        _link!.PreferredFrameRateRange = range;
+    }
+
     private void Frame()
     {
         if (IsClosing || _link == null)
         {
             return;
+        }
+        if (_frameRate != ManaFrameRate.Phone)
+        {
+            SetFrameRate();
         }
         var now = _link.Timestamp;
         // The first frame, and one after the app comes back from the background, count as a normal frame, not the gap.
@@ -92,8 +126,7 @@ public sealed class IosWindow : IWindow
         _loaded = true;
         Load?.Invoke();
         _link = CADisplayLink.Create(Frame);
-        // 60, not ProMotion's 120: half the frames for the battery and heat, and the game reads smoothly at 60.
-        _link.PreferredFrameRateRange = new CAFrameRateRange { Minimum = 30, Maximum = 60, Preferred = 60 };
+        SetFrameRate();
         _link.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
     }
 

@@ -142,6 +142,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 |---|---|---|
 | `open_level` | `path` | Opens a level in the editor, as File > Open does |
 | `wait` | `frames`, or `seconds`, or `until` (seconds since the script began) | Holds that many rendered frames (loading, physics settling, an animation), or that long; `until` keeps a run's steps at fixed times |
+| `describe` | `name` | Says what the script is doing, in the small label shown along the bottom while it runs with about how long is left. Start every script that somebody may be watching with one. The label stays out of screenshots (`"visible": true` keeps it in one) and films |
 | `move_camera` | `position`, `target`, `frames`, `background`, `fov` | Puts the editor camera somewhere, facing a point; with `frames`, glides there eased (`background` lets the script go on meanwhile); `fov` sets the vertical field of view in degrees (55 by default) |
 | `view` | `name`, `rect` (x, y, width, height: shares of the window from its top left), `position`, `target`, `fov`, `visible` | An extra camera (`ManaView`) at `position` facing `target`, drawn into `rect` over the main picture; `visible: false` takes it away (`name: "*"` all). Fixture: `Tools/Automation/Checks/extra-views.json` |
 | `select_node` | `name` | Selects a node by name (brings up its Inspector and gizmo), or a scene by name (its level settings and game modes) |
@@ -340,6 +341,11 @@ uncommitted changes are not sent. No GitHub is involved, and the Mac's own check
 in it) is never touched. On the Mac itself: `Tools/ManaLidar/deploy-ios.sh [Debug|Release]`, and
 `Tools/ManaLidar/deploy-android.sh` for the Android app.
 
+**What an iPhone interprets.** Its code is compiled ahead of time, and whatever the compiler missed runs in an interpreter,
+many times slower. `BUILD_ARGS=-p:EventSourceSupport=true` on `deploy-ios.sh` and `MANA_LOG_INTERPRETED=1` when launching
+list those methods in `Documents/interpreted.txt`. Content that does not load is said on the console (`[Problem]`) and
+counted in a script's label.
+
 - **One-time setup:** the Mac account name is kept in `%LOCALAPPDATA%\ManaRenderer\mac-user.txt` and this PC's SSH
   key is installed on the Mac. Signing uses a keychain of its own on the Mac (`~/.mana-deploy/signing/`, made by
   `setup-mac-signing.sh` on the first deploy, which asks the Mac's login password once to copy the signing identity
@@ -536,6 +542,8 @@ are baked from; the live editor draws new ones with the GPU instead.
   in the vertex shader (the height share is in the colour's alpha), so moving trees stay instanced; their shadows stand
   still, and reflection captures leave copies out. A template added with `clearsViewAbove` is dithered from that many
   metres up wherever a copy stands between the camera and its rig's `Subject` (`ManaViewClearing`), in each view. Use it for anything repeated in the hundreds.
+  A template's plain untextured parts are joined into one mesh, their colours in its vertices. `ManaSphereDetail.Fit` cuts a
+  prefab's Icospheres to their size, and a second, coarser copy given as `far` with `farFrom` takes over at a distance.
 - **Plants:** a `Plant` script (`ManaPlantComponent`) grows a low-poly tree or bush from its settings (`ManaPlantMesher`)
   with a coarse build past `farDistance`; a prefab of one can be scattered or planted by a game, each copy one of its
   `variants`.
@@ -598,7 +606,7 @@ dark when it casts shadows, which a click selects; the selected light's range as
   phones. The earlier 16-sample hemisphere version cost about 0.9 ms a frame on Bistro; the bitmask is not timed yet.
   Debug views drop blended surfaces (glass): their -1 "leave alone" alpha would blend to black.
 - **Anti-aliasing:** `ManaIrradianceSettings.AntiAliasing` (Scene Inspector > Lighting; `anti_aliasing` command), not saved.
-  SMAA is the default (phones, whose profile `ManaWebGpuDevice.UseMobileRendering` now covers native iOS/Android too, get FXAA: SMAA cost the iPhone 25 -> 42 fps). FXAA runs in the tone map (`hdr_tonemap.wgsl`, `fs_main`; `fs_plain` without). SMAA 1x
+  SMAA is the default (phones, whose profile `ManaWebGpuDevice.UseMobileRendering` now covers native iOS/Android too, get FXAA: SMAA cost the iPhone 25 -> 42 fps). `MANA_PHONE=1` draws with that profile on a computer. On an iPhone the scene is drawn at 1.5x and the UI at the screen's own 3x (`ManaSceneScale`; `MANA_SCENE_SCALE=0.5` tries it on a computer). FXAA runs in the tone map (`hdr_tonemap.wgsl`, `fs_main`; `fs_plain` without). SMAA 1x
   (`ManaWebGpuSmaa`, `smaa.wgsl`, a port of the reference SMAA.hlsl at its HIGH preset without the diagonal search;
   its area and search tables are embedded from `ManaGraphics/Assets/Smaa/`, MIT): the tone map into a texture, luma
   edges, blend weights, and the neighbourhood blend drawn into the window in place of the tone map, with the outline

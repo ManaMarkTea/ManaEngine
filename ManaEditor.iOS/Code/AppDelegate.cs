@@ -12,6 +12,7 @@ public sealed class AppDelegate : UIApplicationDelegate
         Trace("Main");
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         Environment.SetEnvironmentVariable("MANA_LOG_ROOT", documents);
+        IosInterpretedMethods.Start(documents);
         Environment.CurrentDirectory = Path.Combine(NSBundle.MainBundle.BundlePath, "Game");
         IosEmoji.Install();
         IosImageDecoder.Install();
@@ -126,5 +127,6 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
             OverrideUserInterfaceStyle = UIUserInterfaceStyle.Dark,
         };
         Window.MakeKeyAndVisible();
+        IosGameCenter.SignIn();
     }
 }
