@@ -43,6 +43,29 @@ public static class AudioChecks
         Array.Fill(corrupt, (byte)255, 40, 4);
         Reject("reject overflowing chunk size", () => ManaAudioClip.FromWav(corrupt));
 
+        // Two and a bit frames of each, so a frame's end and a part-filled slice are both crossed.
+        foreach (var channels in new[] { 1, 2 })
+        {
+            var tone = new short[11003 * channels];
+            for (var i = 0; i < tone.Length; i++)
+            {
+                tone[i] = (short)(9000 * Math.Sin(i / channels * 0.05) + 3000 * Math.Sin(i / channels * 0.31 + i % channels));
+            }
+            var original = new ManaAudioClip(tone, channels, 44100);
+            var packed = ManaQoa.Encode(original);
+            var unpacked = ManaAudioClip.FromBytes(packed);
+            var noise = Math.Sqrt(tone.Select((sample, i) => Math.Pow(sample - unpacked.Samples.Span[i], 2)).Average());
+            check($"QOA keeps the shape of a {channels}-channel sound", unpacked.Channels == channels && unpacked.SampleRate == 44100
+                && unpacked.Samples.Length == tone.Length && noise < 60, $"noise {noise:0.0}");
+            check($"QOA packs {channels} channels about five to one", packed.Length * 4.5 < tone.Length * 2, $"{packed.Length} bytes");
+            Reject("reject truncated QOA", () => ManaAudioClip.FromBytes(packed.AsSpan(0, packed.Length - 1)));
+            var damaged = packed.ToArray();
+            damaged[8] ^= 3;
+            Reject("reject a damaged QOA header", () => ManaAudioClip.FromBytes(damaged));
+        }
+        Reject("reject QOA longer than its file", () => ManaAudioClip.FromBytes([.. "qoaf"u8, 1, 0, 0, 0, 1, 0, 0xAC, 0x44, 0, 20, 0, 32]));
+        check("a WAV is still read as one", ManaAudioClip.FromBytes(wav).Samples.Length == 3, "");
+
         var backend = new RecordingBackend();
         using var audio = new ManaAudioSystem(backend);
         var first = audio.Play(clip, new() { Volume = 0.5f, Loop = true });

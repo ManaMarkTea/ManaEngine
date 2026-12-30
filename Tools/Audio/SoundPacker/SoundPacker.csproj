@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Packs WAVs as QOA for the web build. It compiles the two files it needs instead of referencing ManaCore, so running it
+       in the middle of a publish never rebuilds a library that publish is using. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../ManaCore/Audio/ManaAudioClip.cs" Link="ManaAudioClip.cs" />
+    <Compile Include="../../../ManaCore/Audio/ManaQoa.cs" Link="ManaQoa.cs" />
+  </ItemGroup>
+</Project>

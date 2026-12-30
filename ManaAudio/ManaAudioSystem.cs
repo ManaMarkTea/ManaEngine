@@ -72,9 +72,9 @@ public sealed class ManaAudioSystem : IManaAudio
         }
         if (new FileInfo(local).Length > 65 * 1024 * 1024)
         {
-            throw new InvalidDataException("WAV file exceeds the buffered clip size limit (65 MiB).");
+            throw new InvalidDataException("Sound file exceeds the buffered clip size limit (65 MiB).");
         }
-        return ManaAudioClip.FromWav(await File.ReadAllBytesAsync(local));
+        return ManaAudioClip.FromBytes(await File.ReadAllBytesAsync(local));
     }
 
     public IManaAudioVoice Play(ManaAudioClip clip, ManaAudioPlayOptions? options = null)

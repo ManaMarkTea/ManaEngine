@@ -2,10 +2,13 @@
 import argparse
 import hashlib
 import json
+import os
 import posixpath
 import re
 import shutil
 import struct
+import subprocess
+import tempfile
 import zipfile
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -43,6 +46,20 @@ def web_scene_dds(data, max_size=512):
     struct.pack_into('<I', header, 20, max(1, (width + 3) // 4) * max(1, (height + 3) // 4) * block)
     struct.pack_into('<I', header, 28, mips)
     return bytes(header) + data[offset:]
+
+
+def packed_sounds(sources, folder):
+    """Each WAV as QOA, a fifth of its size: {path: packed file}. The game still asks for the .wav; ManaAudioClip.FromBytes
+    tells the two apart by what is in them."""
+    waves = [path for path, source in sources.items() if source.suffix.lower() == ".wav"]
+    if not waves:
+        return {}
+    packed = {path: folder / f"{index}.qoa" for index, path in enumerate(waves)}
+    jobs = folder / "sounds.json"
+    jobs.write_text(json.dumps({str(sources[path]): str(packed[path]) for path in waves}), encoding="utf-8")
+    project = Path(__file__).resolve().parents[1] / "Audio" / "SoundPacker"
+    subprocess.run([os.environ.get("DOTNET_HOST_PATH") or "dotnet", "run", "--project", str(project), "-c", "Release", "--", str(jobs)], check=True)
+    return packed
 
 
 def model_document(source):
@@ -124,7 +141,7 @@ def repo_path(root, source):
         return source.relative_to(games_root(root)).as_posix()
 
 
-def publish(root, output):
+def publish(root, output, pack_sounds=False):
     sources = {}
     for directory in ROOTS:
         for source in sorted((root / directory).rglob("*")):
@@ -150,6 +167,13 @@ def publish(root, output):
                 sources[source.relative_to(games_root(root)).as_posix()] = source
 
     sources.update(imported_sources(root))
+    with tempfile.TemporaryDirectory() as folder:
+        if pack_sounds:
+            sources.update(packed_sounds(sources, Path(folder)))
+        return publish_files(root, output, sources)
+
+
+def publish_files(root, output, sources):
     library = output / "AssetLibrary"
     library.mkdir(parents=True, exist_ok=True)
     files, models = [], []
@@ -360,4 +384,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.games_root:
         GAMES_ROOT = args.games_root.resolve()
-    publish(args.root.resolve(), args.output.resolve())
+    publish(args.root.resolve(), args.output.resolve(), pack_sounds=True)

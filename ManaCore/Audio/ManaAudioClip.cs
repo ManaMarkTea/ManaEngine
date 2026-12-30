@@ -23,6 +23,16 @@ public sealed class ManaAudioClip
         SampleRate = sampleRate;
     }
 
+    /// <summary>Reads a sound by what is in it, not by its name: a packed build keeps a WAV's path and puts QOA in it.</summary>
+    public static ManaAudioClip FromBytes(ReadOnlySpan<byte> bytes)
+    {
+        if (ManaQoa.IsQoa(bytes))
+        {
+            return ManaQoa.Decode(bytes);
+        }
+        return FromWav(bytes);
+    }
+
     /// <summary>Reads RIFF WAV with PCM8/16/24/32 or IEEE float32 samples. Rejects compressed WAV.</summary>
     public static ManaAudioClip FromWav(ReadOnlySpan<byte> bytes)
     {

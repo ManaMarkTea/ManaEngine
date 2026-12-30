@@ -125,7 +125,7 @@ Both browser projects import `WebAssets.props`, which embeds shaders, two Roboto
 default textures, the mini-character pack, and all `.manalevel` files under `Content/Levels/` and the games' `Games/*/Content/`.
 `Tools/WebAssets/publish_assets.py` publishes every file under `Assets/`,
 `ManaGraphics/Assets/`, `ManaUI/Assets/`, and `ManaEditor/Assets/` as separate hashed files,
-plus a small catalog.
+plus a small catalog. WAVs are packed as QOA on the way, a fifth of the size.
 
 The initial level's models/packs and glTF sidecars download before its synchronous loader
 runs. Subsequent uses reuse staged files or the persistent browser cache. New assets are
