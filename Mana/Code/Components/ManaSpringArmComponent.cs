@@ -99,6 +99,8 @@ namespace Mana
 
         public Vector3 CameraPosition { get; private set; }
         public Vector3 CameraTarget { get; private set; }
+        /// <summary>Scenery that can be dithered is, where it stands between the camera and this.</summary>
+        public Vector3? Subject => CameraTarget;
         public Vector3 CameraRotation => new(PitchRadians, YawRadians, 0.0f);
         public float CurrentArmLength { get; private set; }
         public bool IsProbeShortened { get; private set; }
@@ -238,8 +240,8 @@ namespace Mana
             // -1 is never a live handle, so this excludes nothing -- default(BodyHandle) would be
             // handle 0, which is a real body.
             var handler = IgnoreBody != null && IgnoreBody.Exists
-                ? new ExcludeBodyRayHandler(IgnoreBody.Handle)
-                : new ExcludeBodyRayHandler(new BepuPhysics.BodyHandle(-1));
+                ? new ExcludeBodyRayHandler(IgnoreBody.Handle, Context.Physics)
+                : new ExcludeBodyRayHandler(new BepuPhysics.BodyHandle(-1), Context.Physics);
 
             // Cast past the camera by the most the buffer can ask for: a surface just beyond the arm's end still
             // needs the camera pulled in, or a grazing floor sat right on the lens until it came within reach.

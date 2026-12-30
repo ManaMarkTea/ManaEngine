@@ -21,6 +21,12 @@ namespace Mana.Code.Components
         public bool ShowDebug { get; set; }
 
         /// <summary>
+        /// Whether a follow camera is pulled in when this comes between it and its subject. Off for what is dithered away
+        /// instead, a tree say, and for anything too thin to hide much.
+        /// </summary>
+        public bool BlocksCamera { get; set; } = true;
+
+        /// <summary>
         /// True: sized to fit the model's visual bounds and meant to keep fitting them -- saved as "use visual
         /// bounds" and refitted when the model changes size, as it does while its parts load. False: a size of its
         /// own, loaded from a level, saved as that size. Null: made in the editor, so a save checks whether it

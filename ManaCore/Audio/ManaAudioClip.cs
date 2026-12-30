@@ -7,6 +7,8 @@ public sealed class ManaAudioClip
 {
     private readonly short[] samples;
     public ReadOnlyMemory<short> Samples => samples;
+    /// <summary>What to call it where playing sounds are listed: its path when loaded from one.</summary>
+    public string Name { get; set; } = "";
     public int Channels { get; }
     public int SampleRate { get; }
     public double Duration => (double)samples.Length / Channels / SampleRate;

@@ -79,6 +79,20 @@ public static class AudioChecks
         Reject("reject spatial stereo", () => audio.Play(new ManaAudioClip(new short[2], 2, 48000), new() { Position = Vector3.Zero }));
         Reject("reject invalid bus", () => audio.SetBusVolume((ManaAudioBus)10, 1));
         Reject("reject degenerate listener", () => audio.SetListener(Vector3.Zero, Vector3.UnitY, Vector3.UnitY));
+        var far = audio.Play(clip, new() { Loop = true, Position = new Vector3(50, 0, 0), ReferenceDistance = 10, MaxDistance = 110, Volume = 1 });
+        var full = backend.Gains[3];
+        audio.SetListener(new Vector3(-50, 0, 0), -Vector3.UnitZ, Vector3.UnitY);
+        var faded = backend.Gains[3];
+        audio.SetListener(new Vector3(-80, 0, 0), -Vector3.UnitZ, Vector3.UnitY);
+        check("a sound fades out to silence at its maximum distance", Math.Abs(full - 0.2f) < 1e-6f && Math.Abs(faded - 0.08f) < 1e-5f
+            && backend.Gains[3] == 0, $"{full}, {faded}, {backend.Gains[3]}");
+        audio.SetListener(new Vector3(30, 0, 0), -Vector3.UnitZ, Vector3.UnitY);
+        clip.Name = "Sounds/beep.wav";
+        var listed = audio.Playing().Single(sound => sound.Position != null);
+        check("playing sounds are listed with their place and loudness", listed is { Name: "Sounds/beep.wav", Loop: true, Distance: 20 }
+            && Math.Abs(listed.Loudness - 0.1f) < 1e-5f && listed.Progress is >= 0 and <= 1 && audio.Playing().Count == 3, $"{listed}");
+        far.Stop();
+        backend.StopCount = 0;
         first.Stop(); first.Stop();
         check("stop is idempotent and leaves other voices playing", backend.StopCount == 1 && second.IsPlaying, "");
         backend.Active.Remove(2); // Simulate natural completion in the mixer.

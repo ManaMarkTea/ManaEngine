@@ -147,6 +147,28 @@ public static class PawnCameraControlChecks
         Check("and comes in closer than its minimum length rather than going through the floor",
             steep > 0.15f, $"camera at y {steep}");
 
+        // A wall halfway to the camera, which the probe stops at unless the wall says it does not block one.
+        (float Length, bool Shortened) CameraPastWall(bool blocks)
+        {
+            var context = CreateContext();
+            context.Physics = new ManaPhysics(context);
+            var arm = new ManaSpringArmComponent(new ManaSceneNode(context, Matrix4x4.Identity)) { ArmLength = 6.0f, PitchRadians = 0.0f };
+            arm.Evaluate(FrameSeconds);
+            var wall = new ManaSceneNode(context, Matrix4x4.CreateTranslation((arm.CameraPosition + arm.CameraTarget) * 0.5f));
+            wall.UpdateTransform();
+            context.Physics.AddBoxBody(wall, new Vector3(0.5f), Vector3.Zero);
+            foreach (var collision in context.Physics.PhysicsMap.Values)
+            {
+                collision.BlocksCamera = blocks;
+            }
+            arm.Evaluate(FrameSeconds);
+            return (Vector3.Distance(arm.CameraPosition, arm.CameraTarget), arm.IsProbeShortened);
+        }
+        var blocked = CameraPastWall(true);
+        var passed = CameraPastWall(false);
+        Check("a wall brings the camera in, and one marked as not blocking it does not",
+            blocked.Shortened && blocked.Length < 4.0f && !passed.Shortened && passed.Length > 5.5f, $"{blocked}, {passed}");
+
         Vector3 FollowAtRate(int fps, float? verticalSpeed)
         {
             var (pawn, arm) = CreateLagRig();

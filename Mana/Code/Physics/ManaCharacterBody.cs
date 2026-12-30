@@ -11,14 +11,18 @@ namespace Mana.Code
     public struct ExcludeBodyRayHandler : IRayHitHandler
     {
         private readonly int excludedBodyHandle;
+        private readonly ManaPhysics? cameraIn;
 
         public bool Hit;
         public float Distance;
         public Vector3 Normal;
         public CollidableReference Collidable;
 
-        public ExcludeBodyRayHandler(BodyHandle excluded)
+        /// <param name="excluded">The body the ray passes through.</param>
+        /// <param name="cameraIn">For a camera's ray: it also passes what does not block one (<see cref="Components.ManaCollisionComponent.BlocksCamera"/>).</param>
+        public ExcludeBodyRayHandler(BodyHandle excluded, ManaPhysics? cameraIn = null)
         {
+            this.cameraIn = cameraIn;
             excludedBodyHandle = excluded.Value;
             Hit = false;
             Distance = float.MaxValue;
@@ -31,7 +35,15 @@ namespace Mana.Code
         {
             // BodyHandle is only meaningful for non-static collidables; reading it on a static is
             // undefined, hence the mobility check first.
-            return collidable.Mobility == CollidableMobility.Static || collidable.BodyHandle.Value != excludedBodyHandle;
+            if (collidable.Mobility == CollidableMobility.Static)
+            {
+                return true;
+            }
+            if (collidable.BodyHandle.Value == excludedBodyHandle)
+            {
+                return false;
+            }
+            return cameraIn == null || !cameraIn.PhysicsMap.TryGetValue(collidable.BodyHandle, out var collision) || collision.BlocksCamera;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

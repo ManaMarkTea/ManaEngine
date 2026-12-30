@@ -18,6 +18,10 @@ public sealed class ManaAudioSystem : IManaAudio
     private float masterVolume = 1;
     private bool disposed;
     public const int MaxVoices = 64;
+    /// <summary>A sound fades out over this last share of the way to its maximum distance.</summary>
+    public const float FadeShare = 0.25f;
+    private Vector3 listener;
+    private long updatedAt = System.Diagnostics.Stopwatch.GetTimestamp();
 
     public ManaAudioSystem(IManaAudioBackend backend) => this.backend = backend;
     public string OutputDeviceName { get { lock (gate) { return backend.OutputDeviceName; } } }
@@ -74,7 +78,9 @@ public sealed class ManaAudioSystem : IManaAudio
         {
             throw new InvalidDataException("Sound file exceeds the buffered clip size limit (65 MiB).");
         }
-        return ManaAudioClip.FromBytes(await File.ReadAllBytesAsync(local));
+        var clip = ManaAudioClip.FromBytes(await File.ReadAllBytesAsync(local));
+        clip.Name = path;
+        return clip;
     }
 
     public IManaAudioVoice Play(ManaAudioClip clip, ManaAudioPlayOptions? options = null)
@@ -89,10 +95,11 @@ public sealed class ManaAudioSystem : IManaAudio
             if (voices.Count >= MaxVoices)
             {
                 // A bounded drop policy avoids an unbounded backlog (especially before browser unlock).
-                return new Voice(this, 0, options);
+                return new Voice(this, 0, clip, options);
             }
-            int id = backend.Play(clip, options with { Volume = EffectiveVolume(options.Volume, options.Bus) });
-            var voice = new Voice(this, id, options);
+            var voice = new Voice(this, 0, clip, options);
+            int id = backend.Play(clip, options with { Volume = Gain(voice) });
+            voice.Id = id;
             if (id != 0)
             {
                 voices.Add(voice);
@@ -129,6 +136,17 @@ public sealed class ManaAudioSystem : IManaAudio
         {
             ThrowIfDisposed();
             backend.SetListener(position, forward, up);
+            if (position != listener)
+            {
+                listener = position;
+                foreach (var voice in voices)
+                {
+                    if (voice.position != null)
+                    {
+                        Configure(voice);
+                    }
+                }
+            }
         }
     }
 
@@ -137,6 +155,13 @@ public sealed class ManaAudioSystem : IManaAudio
         lock (gate)
         {
             ThrowIfDisposed();
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            var passed = System.Diagnostics.Stopwatch.GetElapsedTime(updatedAt, now).TotalSeconds;
+            updatedAt = now;
+            foreach (var voice in voices)
+            {
+                voice.Seconds += passed * voice.pitch;
+            }
             for (int i = voices.Count - 1; i >= 0; i--)
             {
                 if (!backend.IsPlaying(voices[i].Id))
@@ -144,6 +169,35 @@ public sealed class ManaAudioSystem : IManaAudio
                     StopVoice(voices[i]);
                 }
             }
+        }
+    }
+
+    public IReadOnlyList<ManaPlayingSound> Playing()
+    {
+        lock (gate)
+        {
+            var playing = new List<ManaPlayingSound>(voices.Count);
+            foreach (var voice in voices)
+            {
+                var distance = 0.0f;
+                var loudness = Gain(voice);
+                if (voice.position is { } at)
+                {
+                    distance = Vector3.Distance(at, listener);
+                    var near = voice.options.ReferenceDistance;
+                    var clamped = Math.Clamp(distance, near, voice.options.MaxDistance);
+                    loudness *= near / (near + voice.options.Rolloff * (clamped - near));
+                }
+                var seconds = voice.Seconds;
+                if (voice.options.Loop)
+                {
+                    seconds %= voice.clip.Duration;
+                }
+                playing.Add(new ManaPlayingSound(voice.clip.Name, voice.position, distance, voice.volume, loudness, voice.pitch,
+                    voice.options.Loop, Math.Min(seconds, voice.clip.Duration), voice.clip.Duration));
+            }
+            playing.Sort((a, b) => b.Loudness.CompareTo(a.Loudness));
+            return playing;
         }
     }
 
@@ -183,7 +237,29 @@ public sealed class ManaAudioSystem : IManaAudio
         }
     }
 
-    private float EffectiveVolume(float volume, ManaAudioBus bus) => volume * masterVolume * busVolumes[(int)bus];
+    private float Gain(Voice voice) => voice.volume * masterVolume * busVolumes[(int)voice.bus] * Reach(voice);
+
+    // The backends stop turning a sound down at its maximum distance, which leaves it faint everywhere beyond.
+    private float Reach(Voice voice)
+    {
+        var options = voice.options;
+        if (voice.position is not { } at || options.Rolloff <= 0)
+        {
+            return 1;
+        }
+        var fade = (options.MaxDistance - options.ReferenceDistance) * FadeShare;
+        var left = options.MaxDistance - Vector3.Distance(at, listener);
+        if (left <= 0)
+        {
+            return 0;
+        }
+        if (left >= fade)
+        {
+            return 1;
+        }
+        return left / fade;
+    }
+
     private void RefreshVolumes()
     {
         foreach (var voice in voices)
@@ -195,7 +271,7 @@ public sealed class ManaAudioSystem : IManaAudio
     {
         if (voice.Id != 0)
         {
-            backend.Configure(voice.Id, EffectiveVolume(voice.volume, voice.bus), voice.pitch, voice.position);
+            backend.Configure(voice.Id, Gain(voice), voice.pitch, voice.position);
         }
     }
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);
@@ -248,9 +324,12 @@ public sealed class ManaAudioSystem : IManaAudio
         }
     }
 
-    private sealed class Voice(ManaAudioSystem owner, int id, ManaAudioPlayOptions options) : IManaAudioVoice
+    private sealed class Voice(ManaAudioSystem owner, int id, ManaAudioClip clip, ManaAudioPlayOptions options) : IManaAudioVoice
     {
         internal int Id = id;
+        internal readonly ManaAudioClip clip = clip;
+        internal readonly ManaAudioPlayOptions options = options;
+        internal double Seconds;
         internal float volume = options.Volume;
         internal float pitch = options.Pitch;
         internal Vector3? position = options.Position;

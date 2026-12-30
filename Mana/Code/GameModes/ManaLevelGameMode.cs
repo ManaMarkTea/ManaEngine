@@ -385,6 +385,7 @@ namespace Mana.Code.GameModes
                     ManaCore.Diagnostics.ManaLog.WriteDiagnostic("Command file: net offline");
                 }
             });
+            session.Commands?.Register("sounds", command => UI.ManaUi.ManaSoundOverlay.Visible = command.Visible ?? !UI.ManaUi.ManaSoundOverlay.Visible);
             session.Commands?.Register("net_graph", command => session.ShowNetGraph = command.Visible ?? !session.ShowNetGraph);
             var weight = MathF.Max(modes.Sum(mode => mode.StartWeight), 0.001f);
             var from = 0.0f;
@@ -551,19 +552,49 @@ namespace Mana.Code.GameModes
             }
             SyncCanvases();
             SyncNetGraph();
-            ReadStatusBarKey();
+            ReadDebugKeys();
+            SyncSounds();
         }
 
         private bool _statusKeyWasDown;
+        private bool _soundsKeyWasDown;
+        private UI.ManaUi.ManaSoundOverlay? _sounds;
 
-        private void ReadStatusBarKey()
+        private void ReadDebugKeys()
         {
-            var down = _session?.Context.Input?.Keyboards.Any(keyboard => keyboard.IsKeyPressed(UI.ManaUi.ManaStatusBar.ToggleKey)) == true;
-            if (down && !_statusKeyWasDown)
+            if (Struck(UI.ManaUi.ManaStatusBar.ToggleKey, ref _statusKeyWasDown))
             {
                 UI.ManaUi.ManaStatusBar.Visible = !UI.ManaUi.ManaStatusBar.Visible;
             }
-            _statusKeyWasDown = down;
+            if (Struck(UI.ManaUi.ManaSoundOverlay.ToggleKey, ref _soundsKeyWasDown))
+            {
+                UI.ManaUi.ManaSoundOverlay.Visible = !UI.ManaUi.ManaSoundOverlay.Visible;
+            }
+        }
+
+        private bool Struck(Key key, ref bool wasDown)
+        {
+            var down = _session?.Context.Input?.Keyboards.Any(keyboard => keyboard.IsKeyPressed(key)) == true;
+            var struck = down && !wasDown;
+            wasDown = down;
+            return struck;
+        }
+
+        private void SyncSounds()
+        {
+            var shown = UI.ManaUi.ManaSoundOverlay.Visible && _session != null;
+            if (shown && _sounds == null)
+            {
+                _sounds = new UI.ManaUi.ManaSoundOverlay(_session!.Context);
+                _hudLayer.Children.Add(_sounds);
+            }
+            else if (!shown && _sounds != null)
+            {
+                _hudLayer.Children.Remove(_sounds);
+                _sounds = null;
+            }
+            // What it lists changes every frame, with nothing bound to say so.
+            _sounds?.InvalidateVisual();
         }
 
         private void SyncNetGraph()
@@ -625,6 +656,7 @@ namespace Mana.Code.GameModes
             _running.Clear();
             _hudLayer.Children.Clear();
             _netGraphView = null;
+            _sounds = null;
         }
     }
 }
