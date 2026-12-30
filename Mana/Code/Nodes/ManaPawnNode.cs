@@ -953,13 +953,13 @@ namespace Mana.Code.Nodes
             {
                 if (!heading.HasValue)
                 {
-                    // Counter the portion of next frame's gravity that lies along the ground plane.
+                    // Counter the portion of the coming frame's gravity that lies along the ground plane.
                     // The solver still receives the normal component, so the pawn remains planted
                     // without accumulating the tiny downhill step that causes idle slope creep.
                     velocity = ComputeIdleGroundSupportVelocity(
                         Context.Physics.Gravity,
                         body.GroundNormal,
-                        deltaSeconds);
+                        ManaPhysics.GravityLead(deltaSeconds));
 
                     // The support velocity is only the gravity counter; whatever speed is left from running
                     // is still being braked away and must not be discarded with it.
@@ -1026,7 +1026,7 @@ namespace Mana.Code.Nodes
             // Gravity is taken off the velocity before it moves the body, so it is put back here.
             var most = MathF.Max(ClimbSpeed, speed * 1.5f);
             var up = Math.Clamp(rise / deltaSeconds, -most, most);
-            velocity.Y = up - Context.Physics.Gravity.Y * deltaSeconds;
+            velocity.Y = up - Context.Physics.Gravity.Y * ManaPhysics.GravityLead(deltaSeconds);
             return true;
         }
 

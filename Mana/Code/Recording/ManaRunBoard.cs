@@ -75,9 +75,15 @@ namespace Mana.Code.Recording
             try
             {
                 var theirs = await _server.List(Board);
-                var have = theirs.Select(run => run.Id).ToHashSet(StringComparer.Ordinal);
+                // Those of the player's own that it has already, perhaps by another name, since drivers may be renamed or joined.
+                var mine = theirs.Where(run => run.Player == Player).ToList();
+                bool Has(ManaRun run) => mine.Any(kept => ManaRunStore.Same(kept, run));
                 lock (_sync)
                 {
+                    foreach (var known in _known.Values.Where(run => run.Player == Player && Has(run)).ToList())
+                    {
+                        _known.Remove(known.Id);
+                    }
                     foreach (var run in theirs)
                     {
                         _known[run.Id] = run;
@@ -86,7 +92,7 @@ namespace Mana.Code.Recording
                 Rank();
                 Connected = true;
                 Medals = await _server.Awards(ManaRun.GameOf(Board));
-                foreach (var missing in (_own?.List(Board) ?? []).Where(run => run.Player == Player && !have.Contains(run.Id)).Take(MaxCatchUp))
+                foreach (var missing in (_own?.List(Board) ?? []).Where(run => run.Player == Player && !Has(run)).Take(MaxCatchUp))
                 {
                     if (_own!.Get(Board, missing.Id) is { } run)
                     {

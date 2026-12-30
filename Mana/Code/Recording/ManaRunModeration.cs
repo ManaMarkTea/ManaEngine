@@ -58,6 +58,28 @@ namespace Mana.Code.Recording
             }
         }
 
+        public bool IsBlocked(string player)
+        {
+            lock (_sync)
+            {
+                return _blocked.ContainsKey(player);
+            }
+        }
+
+        /// <summary>A player has become another: a name chosen for them follows, unless one was chosen for the other too.</summary>
+        public void Reassign(string from, string to)
+        {
+            lock (_sync)
+            {
+                if (_names.Remove(from, out var name))
+                {
+                    _names.TryAdd(to, name);
+                    Save();
+                    _store.Rename(to, _names[to]);
+                }
+            }
+        }
+
         /// <summary>
         /// Keeps a run as <see cref="ManaRunStore.Add"/> does, under the name chosen for its driver if there is one. Null for a
         /// driver who is turned away.

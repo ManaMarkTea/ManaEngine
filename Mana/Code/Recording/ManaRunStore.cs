@@ -158,27 +158,39 @@ namespace Mana.Code.Recording
         }
 
         /// <summary>Puts another name on every run a player has, on every board. The runs' ids change with it.</summary>
-        public void Rename(string player, string name)
+        public void Rename(string player, string name) => Change(player, run => run with { Name = name });
+
+        /// <summary>Gives every run a player has to another, on every board, under the name the other last drove by.</summary>
+        public void Reassign(string from, string to)
+        {
+            lock (_sync)
+            {
+                var name = Boards().SelectMany(List).Where(run => run.Player == to).MaxBy(run => run.When)?.Name;
+                Change(from, run => run with { Player = to, Name = name ?? run.Name });
+            }
+        }
+
+        private void Change(string player, Func<ManaRun, ManaRun> change)
         {
             lock (_sync)
             {
                 foreach (var board in Boards())
                 {
-                    Renamed(board, Board(board), Kept);
-                    Renamed(board, Removed(board), Down);
+                    Changed(board, Board(board), Kept);
+                    Changed(board, Removed(board), Down);
                 }
             }
 
-            void Renamed(string board, List<ManaRun> runs, string ending)
+            void Changed(string board, List<ManaRun> runs, string ending)
             {
-                foreach (var old in runs.Where(run => run.Player == player && run.Name != name).ToList())
+                foreach (var old in runs.Where(run => run.Player == player && change(run) != run).ToList())
                 {
                     var before = Path.Combine(FolderOf(board), old.Id + ending);
                     if (ReadFile(before) is not { } run)
                     {
                         continue;
                     }
-                    run = (run with { Name = name }).Identified();
+                    run = change(run).Identified();
                     var bytes = run.ToBytes();
                     var after = Path.Combine(FolderOf(board), run.Id + ending);
                     File.WriteAllBytes(after + ".tmp", bytes);
@@ -193,7 +205,7 @@ namespace Mana.Code.Recording
         }
 
         /// <summary>The same drive, whatever its driver was called when it was sent.</summary>
-        private static bool Same(ManaRun a, ManaRun b) =>
+        internal static bool Same(ManaRun a, ManaRun b) =>
             a.Id == b.Id || (a.Player == b.Player && a.When == b.When && a.Seconds == b.Seconds && a.Splits.SequenceEqual(b.Splits));
 
         /// <summary>Every board there is.</summary>

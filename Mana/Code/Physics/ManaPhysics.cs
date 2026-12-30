@@ -339,6 +339,19 @@ namespace Mana.Code
             return affectedBodyCount;
         }
 
+        /// <summary>
+        /// Gravity for this long, added to a velocity set before a frame, comes out as none over the whole of it. Each of
+        /// the frame's steps adds its own gravity before it moves things, so it is not the length of the frame.
+        /// </summary>
+        public static float GravityLead(float frameSeconds)
+        {
+            var steps = StepsIn(frameSeconds);
+            return frameSeconds / steps * (steps + 1) * 0.5f;
+        }
+
+        // A slow frame is several steps, not one capped step: capping alone ran a phone at 15 fps at half speed.
+        private static int StepsIn(float frameSeconds) => Math.Max(1, (int)MathF.Ceiling(frameSeconds / MaxStepSeconds - 0.001f));
+
         public void Update()
         {
             var timestepDuration = ManaTime.GlobalTime.DeltaTime;
@@ -353,8 +366,7 @@ namespace Mana.Code
                 dtSeconds = Math.Clamp(dtSeconds, 1.0f / 240.0f, MaxFrameSeconds);
             }
 
-            // A slow frame is several steps, not one capped step: capping alone ran a phone at 15 fps at half speed.
-            var steps = Math.Max(1, (int)MathF.Ceiling(dtSeconds / MaxStepSeconds - 0.001f));
+            var steps = StepsIn(dtSeconds);
             var step = dtSeconds / steps;
             LastTimestep = dtSeconds;
             for (var i = 0; i < steps; i++)

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Numerics;
+using System.Text.Json.Nodes;
 using Mana.Code.Networking;
 using Mana.Code.Recording;
 using Mana.Code.Saving;
@@ -26,6 +27,7 @@ public static class RecordingChecks
             Seasons(Path.Combine(folder, "seasons"), check);
             Course(check);
             Saves(Path.Combine(folder, "saves"), check);
+            Profiles(Path.Combine(folder, "profiles"), check);
         }
         finally
         {
@@ -445,6 +447,205 @@ public static class RecordingChecks
         finally
         {
             Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>One player's devices kept alike through a server, linked by a code, and brought back by another.</summary>
+    private static void Profiles(string folder, Action<string, bool, string> check)
+    {
+        var now = 1000L;
+        var store = new ManaRunStore(Path.Combine(folder, "runs"));
+        var awards = new ManaRunAwards(store, Path.Combine(folder, "awards.json"));
+        var moderation = new ManaRunModeration(store, awards, Path.Combine(folder, "moderation.json"));
+        ManaProfileService Open() => new(Path.Combine(folder, "server"), store, awards, moderation, now: () => now);
+        var wire = new ProfileWire { Service = Open() };
+        // Coins are whoever's changed last, or the most when two become one; stages only ever grow.
+        static JsonObject Join(JsonObject here, JsonObject there, ManaProfileSide side)
+        {
+            int Of(JsonObject from, string key) => from[key]?.GetValue<int>() ?? 0;
+            var coins = side switch
+            {
+                ManaProfileSide.Here => Of(here, "coins"),
+                ManaProfileSide.There => Of(there, "coins"),
+                _ => Math.Max(Of(here, "coins"), Of(there, "coins")),
+            };
+            return new JsonObject { ["coins"] = coins, ["stages"] = Of(here, "stages") | Of(there, "stages") };
+        }
+        (ManaPlayerSave Save, ManaProfileSync Sync) Device(string name)
+        {
+            var save = new ManaPlayerSave("test", folder: Path.Combine(folder, name));
+            return (save, new ManaProfileSync(save, "http://test/runs", Join, ["volume"], new HttpClient(wire)));
+        }
+        void Settle(params ManaProfileSync[] syncs)
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                foreach (var sync in syncs)
+                {
+                    sync.Tick(0.2f);
+                }
+            }
+        }
+        void Do((ManaPlayerSave Save, ManaProfileSync Sync) device, int coins, int stages)
+        {
+            device.Save.Data["coins"] = coins;
+            device.Save.Data["stages"] = stages;
+            device.Save.Save();
+        }
+        static string Has(ManaPlayerSave save) => $"{save.Data["coins"]} {save.Data["stages"]}";
+
+        var phone = Device("phone");
+        var mac = Device("mac");
+        Settle(phone.Sync, mac.Sync);
+        check("a player who has done nothing leaves nothing on the server", !Directory.EnumerateFiles(Path.Combine(folder, "server"), "*", SearchOption.AllDirectories).Any(), "");
+        Do(phone, 5, 1);
+        phone.Save.Data["volume"] = 3;
+        Do(mac, 2, 2);
+        Settle(phone.Sync, mac.Sync);
+        var phoneKey = ManaRun.PlayerKey(phone.Save.Player);
+        var macSecret = mac.Save.Player;
+        var macKey = ManaRun.PlayerKey(macSecret);
+        store.Add(Finished(phoneKey, 70) with { Name = "Anna" });
+        store.Add(Finished(macKey, 60) with { Name = "Made Up 12" });
+
+        phone.Sync.AskCode();
+        Settle(phone.Sync);
+        var code = phone.Sync.Code ?? "";
+        check("a device is given a code to show", code.Length == 9 && code[4] == '-' && phone.Sync.CodeSeconds > 500, code);
+        mac.Sync.Enter("ZZZZ-ZZZZ");
+        Settle(mac.Sync);
+        check("a wrong code changes nothing", mac.Sync.News == ManaProfileNews.WrongCode && mac.Save.Player == macSecret && Has(mac.Save) == "2 2", $"{mac.Sync.News}");
+        var moved = "";
+        mac.Sync.Moved += (from, to) => moved = from + to;
+        // As people type it.
+        mac.Sync.Enter(" " + code.ToLowerInvariant().Replace('-', ' '));
+        Settle(mac.Sync);
+        check("the device that types it becomes that player, and is told", mac.Sync.News == ManaProfileNews.Linked && mac.Save.Player == phone.Save.Player && moved == macKey + phoneKey, $"{mac.Sync.News}");
+        check("with the best of both", Has(mac.Save) == "5 3" && mac.Save.Data["volume"] == null, Has(mac.Save));
+        var runs = store.List("test-stage");
+        check("and the runs of both are one driver's, by one name", runs.Count == 2 && runs.All(run => run.Player == phoneKey && run.Name == "Anna"), string.Join(",", runs.Select(run => run.Name)));
+        phone.Sync.Refresh();
+        Settle(phone.Sync);
+        check("the first device hears of it, and keeps what is its own", Has(phone.Save) == "5 3" && phone.Save.Data["volume"]!.GetValue<int>() == 3, Has(phone.Save));
+        var pc = Device("pc");
+        pc.Sync.Enter(code);
+        Settle(pc.Sync);
+        check("a code works once", pc.Sync.News == ManaProfileNews.WrongCode, $"{pc.Sync.News}");
+
+        Do(phone, 1, 3);
+        Settle(phone.Sync);
+        mac.Sync.Refresh();
+        Settle(mac.Sync);
+        check("something spent on one device is spent on the other", Has(mac.Save) == "1 3", Has(mac.Save));
+        var writes = wire.Writes;
+        for (var i = 0; i < 3; i++)
+        {
+            phone.Sync.Refresh();
+            mac.Sync.Refresh();
+            Settle(phone.Sync, mac.Sync);
+        }
+        phone.Save.Save();
+        Settle(phone.Sync);
+        check("two that are alike send nothing", wire.Writes == writes, $"{wire.Writes - writes} writes");
+
+        wire.Down = true;
+        Do(phone, 9, 7);
+        Settle(phone.Sync);
+        check("without a connection the player plays on", !phone.Sync.Connected && Has(phone.Save) == "9 7", "");
+        wire.Down = false;
+        Do(mac, 4, 11);
+        Settle(mac.Sync);
+        // The next time the game is started.
+        phone = (phone.Save, new ManaProfileSync(phone.Save, "http://test/runs", Join, ["volume"], new HttpClient(wire)));
+        Settle(phone.Sync);
+        mac.Sync.Refresh();
+        Settle(mac.Sync);
+        check("what both did apart is joined when they meet", Has(phone.Save) == "9 15" && Has(mac.Save) == "9 15", $"{Has(phone.Save)}, {Has(mac.Save)}");
+
+        phone.Sync.AskCode();
+        Settle(phone.Sync);
+        now += ManaProfileService.CodeSeconds + 1;
+        pc.Sync.Enter(phone.Sync.Code ?? "");
+        Settle(pc.Sync);
+        check("a code runs out", pc.Sync.News == ManaProfileNews.WrongCode, $"{pc.Sync.News}");
+
+        phone.Sync.AskCode(recovery: true);
+        Settle(phone.Sync);
+        var first = phone.Sync.Recovery ?? "";
+        phone.Sync.AskCode(recovery: true);
+        Settle(phone.Sync);
+        var recovery = phone.Sync.Recovery ?? "";
+        wire.Service = Open();
+        pc.Sync.Enter(first);
+        Settle(pc.Sync);
+        var stale = pc.Sync.News;
+        pc.Sync.Enter(recovery);
+        Settle(pc.Sync);
+        check("a recovery code brings a player back on a new device, after a restart too", recovery.Length == 24 && pc.Save.Player == phone.Save.Player && Has(pc.Save) == "9 15", $"{pc.Sync.News} {Has(pc.Save)}");
+        check("asking for another stops the one before", stale == ManaProfileNews.WrongCode && first != recovery, $"{stale}");
+
+        // A tablet that was the PC's player's other device, never told that the two became one.
+        var laptop = Device("laptop");
+        var tablet = Device("tablet");
+        tablet.Save.Data["player"] = laptop.Save.Player;
+        Do(laptop, 1, 32);
+        Settle(laptop.Sync);
+        Do(tablet, 1, 64);
+        Settle(tablet.Sync);
+        var old = laptop.Save.Player;
+        mac.Sync.AskCode();
+        Settle(mac.Sync);
+        laptop.Sync.Enter(mac.Sync.Code!);
+        Settle(laptop.Sync);
+        check("what a third device had put there comes along", Has(laptop.Save) == "9 111", Has(laptop.Save));
+        var service = new ManaRunService(store, moderation: moderation, current: wire.Service.Current);
+        service.Add("test-stage", Finished(old, 55).ToBytes());
+        check("a run sent under a player's old secret is the new one's", store.List("test-stage")[0] is { Seconds: 55 } fastest && fastest.Player == phoneKey, "");
+        Do(tablet, 2, 128);
+        Settle(tablet.Sync);
+        check("and it follows the next time it asks", tablet.Save.Player == phone.Save.Player && Has(tablet.Save) == "9 239", Has(tablet.Save));
+
+        var secrets = new[] { phone.Save.Player, old, macSecret, recovery.Replace("-", "") };
+        var kept = Directory.EnumerateFiles(Path.Combine(folder, "server"), "*", SearchOption.AllDirectories).Select(file => file + File.ReadAllText(file)).ToList();
+        check("no secret or recovery code lies open on the server", kept.Count > 3 && !kept.Any(text => secrets.Any(text.Contains)), $"{kept.Count} files");
+
+        moderation.Block(ManaRun.PlayerKey(pc.Save.Player));
+        var stranger = Device("stranger");
+        phone.Sync.AskCode();
+        Settle(phone.Sync);
+        stranger.Sync.Enter(phone.Sync.Code ?? "");
+        Settle(stranger.Sync);
+        check("someone turned away takes nobody along", stranger.Sync.News == ManaProfileNews.WrongCode && stranger.Save.Player != phone.Save.Player, $"{stranger.Sync.News}");
+
+        HttpStatusCode Try(string game, string call, string body) => wire.Service.Answer(game, call, System.Text.Encoding.UTF8.GetBytes(body)).Status;
+        var me = new string('m', 32);
+        check("nonsense is refused",
+            Try("test", "read", "") == HttpStatusCode.BadRequest && Try("test", "read", "[1]") == HttpStatusCode.BadRequest && Try("test", "read", "{\"secret\":\"short\"}") == HttpStatusCode.BadRequest
+            && Try("../x", "read", $"{{\"secret\":\"{me}\"}}") == HttpStatusCode.BadRequest && Try("test", "read", $"{{\"secret\":\"{me}\",\"secret\":\"{me}\"}}") == HttpStatusCode.BadRequest
+            && Try("test", "write", $"{{\"secret\":\"{me}\",\"data\":\"{new string('x', ManaProfileService.MaxDataLength + 1)}\"}}") == HttpStatusCode.BadRequest
+            && Try("test", "link", $"{{\"secret\":\"{me}\",\"code\":7}}") == HttpStatusCode.NotFound && Try("test", "erase", $"{{\"secret\":\"{me}\"}}") == HttpStatusCode.NotFound, "");
+    }
+
+    private sealed class ProfileWire : HttpMessageHandler
+    {
+        public required ManaProfileService Service { get; set; }
+        public bool Down { get; set; }
+        public int Writes { get; private set; }
+
+        // Answered at once, so that a test's frames need no waiting.
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop)
+        {
+            if (Down)
+            {
+                throw new HttpRequestException("no route");
+            }
+            var parts = request.RequestUri!.AbsolutePath.Trim('/').Split('/');
+            if (parts[3] == "write")
+            {
+                Writes++;
+            }
+            var (status, body) = Service.Answer(parts[1], parts[3], request.Content!.ReadAsByteArrayAsync(stop).Result);
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new ByteArrayContent(body) });
         }
     }
 

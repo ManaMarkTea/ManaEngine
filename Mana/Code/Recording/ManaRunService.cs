@@ -17,8 +17,9 @@ namespace Mana.Code.Recording
     /// <param name="awards">The finished weeks' winners, if they are kept.</param>
     /// <param name="refused">Told why a run was turned away.</param>
     /// <param name="moderation">What was decided about runs and drivers by hand, if anything is.</param>
+    /// <param name="current">The secret a player goes by now, given the game and the one sent: a linked device may not have heard yet.</param>
     public sealed class ManaRunService(ManaRunStore store, IReadOnlyDictionary<string, ManaRunCourse>? courses = null, ManaRunAwards? awards = null,
-        Action<string>? refused = null, ManaRunModeration? moderation = null)
+        Action<string>? refused = null, ManaRunModeration? moderation = null, Func<string, string, string>? current = null)
     {
         public const int MaxBodyBytes = ManaRun.MaxDataBytes + 8 * 1024;
         /// <summary>How far ahead of the server a player's clock may be.</summary>
@@ -99,7 +100,7 @@ namespace Mana.Code.Recording
                 return (HttpStatusCode.UnprocessableEntity, []);
             }
             // The secret goes no further than this line: only its key is kept or shown.
-            var player = ManaRun.PlayerKey(run.Player);
+            var player = ManaRun.PlayerKey(current?.Invoke(ManaRun.GameOf(board), run.Player) ?? run.Player);
             // Anyone may download a run to race it. Nobody else drives the same one to the last digit at every split.
             if (run.Splits.Length > 0 && store.List(board).Any(kept => kept.Player != player && kept.Seconds == run.Seconds && kept.Splits.SequenceEqual(run.Splits)))
             {

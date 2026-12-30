@@ -177,6 +177,22 @@ dotnet run --project ManaRelay -- --urls http://127.0.0.1:7777 --runs <folder> -
   `.removed` until its week is cleared, so it can be put back and its driver's game cannot send it again. A new name for a
   driver, or a block, goes by their player key and is kept in `moderation.json`. Someone blocked can still start a new profile.
 
+### Player profiles
+
+With `--profiles <folder>` the server keeps players' saves too (`ManaProfileService`; the game's side is `ManaProfileSync`).
+There are no accounts: a player is whoever holds the secret in their save.
+
+- `POST /runs/<game>/profile/read|write|code|link`, each with the caller's `secret` in a JSON body. A write names the version it
+  began from; if another device got in first it is answered 409 with that one, and the game joins the two and writes again.
+- `code` gives eight letters, good once and for ten minutes, held in memory only. `link` trades it for the secret of the
+  player who asked for it, and that player's runs, medals and given names take in the caller's. The caller's old secret leads to the new one from
+  then on, so a third device follows.
+- `code` with `recovery: true` gives 20 letters that work until another is made.
+- Secrets are stored only sealed (AES-GCM), by the code or the older secret that opens them. Files are named by hashes.
+- `code` and `link` are limited to 10 a minute for each sender and 300 for all.
+- A save is what its player says it is: never take times or medals from it for a board.
+- **Back up the folder**: progress of a player who lost their device exists nowhere else.
+
 ## 2D Sample co-op
 
 Open **2D Sample**, select **Co-op**, enter a name and choose **Create a new room**. Give the code to a

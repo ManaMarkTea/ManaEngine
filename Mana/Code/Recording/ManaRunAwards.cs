@@ -102,6 +102,32 @@ namespace Mana.Code.Recording
             }
         }
 
+        /// <summary>Gives a player's medals to another. For a week both won in, the better of the two is kept.</summary>
+        public void Reassign(string from, string to)
+        {
+            lock (_sync)
+            {
+                if (!_awards.Any(award => award.Player == from))
+                {
+                    return;
+                }
+                foreach (var theirs in _awards.Where(award => award.Player == from).ToList())
+                {
+                    _awards.Remove(theirs);
+                    var other = _awards.FindIndex(award => award.Player == to && award.Board == theirs.Board);
+                    if (other < 0)
+                    {
+                        _awards.Add(theirs with { Player = to });
+                    }
+                    else if (theirs.Place < _awards[other].Place)
+                    {
+                        _awards[other] = theirs with { Player = to };
+                    }
+                }
+                Save();
+            }
+        }
+
         private void Give(string board)
         {
             var place = 0;

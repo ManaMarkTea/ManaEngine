@@ -1,5 +1,6 @@
 using Mana.Code.Networking;
 using Mana.Code.Recording;
+using Mana.Code.Saving;
 
 // Asks for the admin page's password at this terminal and writes its hash to the file, then ends.
 if (args is ["--set-admin-password", var passwordFile])
@@ -82,7 +83,18 @@ if (builder.Configuration["runs"] is { Length: > 0 } folder)
         app.Logger.LogWarning("No --courses folder: every time sent is believed");
     }
     var moderation = new ManaRunModeration(store, awards, Path.Combine(folder, "moderation.json"));
-    var runs = new ManaRunService(store, courses, awards, problem => app.Logger.LogInformation("{Problem}", problem), moderation);
+    // Players' saves, for going on from another device: with --profiles <folder>, under /runs/<game>/profile/.
+    ManaProfileService? profiles = null;
+    if (builder.Configuration["profiles"] is { Length: > 0 } profileFolder)
+    {
+        profiles = new ManaProfileService(profileFolder, store, awards, moderation);
+    }
+    Func<string, string, string>? current = null;
+    if (profiles != null)
+    {
+        current = profiles.Current;
+    }
+    var runs = new ManaRunService(store, courses, awards, problem => app.Logger.LogInformation("{Problem}", problem), moderation, current);
     // The page to look after the runs at, under /admin. Without a password file there is no such page.
     if (builder.Configuration["admin"] is { Length: > 0 } adminFile)
     {
@@ -139,6 +151,39 @@ if (builder.Configuration["runs"] is { Length: > 0 } folder)
     app.MapGet("/runs/{board}", (HttpContext context, string board) => Answer(context, runs.List(board)));
     app.MapGet("/runs/{game}/awards", (HttpContext context, string game) => Answer(context, runs.Awards(game)));
     app.MapGet("/runs/{board}/{id}", (HttpContext context, string board, string id) => Answer(context, runs.Get(board, id)));
+    if (profiles != null)
+    {
+        // Few enough that no code is found by trying: there are 500 billion, each good for ten minutes.
+        var codes = System.Threading.RateLimiting.PartitionedRateLimiter.CreateChained(
+            System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(Sender(context), _ => new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })),
+            System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(_ =>
+                System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter("", _ => new() { PermitLimit = 300, Window = TimeSpan.FromMinutes(1) })));
+        app.MapPost("/runs/{game}/profile/{call}", async (HttpContext context, string game, string call) =>
+        {
+            // An answer may hold a player's secret.
+            context.Response.Headers.CacheControl = "no-store";
+            var limiter = uploads;
+            if (call is "code" or "link")
+            {
+                limiter = codes;
+            }
+            using var permit = limiter.AttemptAcquire(context);
+            if (!permit.IsAcquired)
+            {
+                await Answer(context, (System.Net.HttpStatusCode.TooManyRequests, []));
+                return;
+            }
+            if (context.Request.ContentLength is not (> 0 and <= ManaProfileService.MaxBodyBytes))
+            {
+                await Answer(context, (System.Net.HttpStatusCode.RequestEntityTooLarge, []));
+                return;
+            }
+            var body = new byte[(int)context.Request.ContentLength];
+            await context.Request.Body.ReadExactlyAsync(body, context.RequestAborted);
+            await Answer(context, profiles.Answer(game, call, body));
+        });
+    }
     app.MapPost("/runs/{board}", async (HttpContext context, string board) =>
     {
         using var permit = uploads.AttemptAcquire(context);

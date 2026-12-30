@@ -461,7 +461,8 @@ are baked from; the live editor draws new ones with the GPU instead.
   `--courses <folder>` refuses impossible ones, and weekly boards (`ManaRunSeason`) end in medals (`ManaRunAwards`).
   `--admin <password file>` adds the page at `/admin` to take runs down and rename or block drivers (`ManaRunModeration`).
   Ghosts fade by dithering and set `MeshRendererComponent.CastsShadows` false. `Saving/ManaPlayerSave` keeps a player's
-  progress and their secret.
+  progress and their secret; `ManaProfileSync` keeps it alike on all their devices, linked by a code, through
+  `ManaRelay --profiles <folder>` (`ManaProfileService`).
 - **Render loop:** `BaseGameMode` drives update + render. `ManaGameModeGraphicsBridge` finalizes material texture data for WebGPU. `ManaWorld.CreateRenderScene()` collects mesh instances each frame.
 - **WebGPU frame:** `ManaWebGpuContext` owns the frame skeleton and shutdown order; `ManaWebGpuNativeDevice` the native
   handles and their (desktop or browser) bring-up, `ManaWebGpuWindowSurface` the swap chain

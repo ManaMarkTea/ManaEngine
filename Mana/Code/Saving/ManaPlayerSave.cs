@@ -42,6 +42,11 @@ namespace Mana.Code.Saving
 
         public JsonObject Data { get; }
 
+        public string Game => _game;
+
+        /// <summary>How often <see cref="Save"/> was called: whether anything may have changed since.</summary>
+        public int Changes { get; private set; }
+
         /// <summary>This player's secret, made with the save. Never shown: others see <see cref="Recording.ManaRun.PlayerKey"/> of it.</summary>
         public string Player => Text(PlayerKey)!;
 
@@ -94,6 +99,7 @@ namespace Mana.Code.Saving
 
         public void Save()
         {
+            Changes++;
             var text = Data.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
             if (!_keep)
             {

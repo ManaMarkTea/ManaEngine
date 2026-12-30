@@ -67,6 +67,73 @@ public static class PawnLandingChecks
         }
         LongFrame(check);
         Steps(check);
+        Standing(check);
+    }
+
+    /// <summary>
+    /// Left alone on a hill, at any frame rate, a character stays where it stands. The ground is a mesh of triangles,
+    /// as a terrain's is.
+    /// </summary>
+    private static void Standing(Action<string, bool, string> check)
+    {
+        foreach (var degrees in new[] { 5.0f, 12.0f, 20.0f, 30.0f })
+        {
+            var moved = new List<string>();
+            var worst = 0.0f;
+            foreach (var rate in new[] { 240.0f, 120.0f, 60.0f, 50.0f, 33.0f, 29.0f, 20.0f, 15.0f, 10.0f, 0.0f })
+            {
+                var uphill = StandOn(degrees, rate);
+                moved.Add($"{rate:0} fps {uphill * 100.0f:0.0}");
+                worst = MathF.Max(worst, MathF.Abs(uphill));
+            }
+            check($"a character left standing on a slope of {degrees} degrees stays there", worst < 0.02f, $"uphill in ten seconds, cm: {string.Join(", ", moved)}");
+        }
+    }
+
+    // How far up the slope it went in ten seconds, once it had settled. A rate of nothing is an uneven one.
+    private static float StandOn(float degrees, float rate)
+    {
+        var world = new ManaWorld();
+        var context = new ManaContext(null!, null!, world) { DeferGpuUploads = true };
+        world.Context = context;
+        var physics = new ManaPhysics(context);
+        context.Physics = physics;
+        var rise = MathF.Tan(degrees * MathF.PI / 180.0f);
+        var ground = new List<Vector3>();
+        Vector3 Point(int x, int z) => new(x * 2.0f, x * 2.0f * rise, z * 2.0f);
+        for (var x = -10; x < 10; x++)
+        {
+            for (var z = -10; z < 10; z++)
+            {
+                ground.AddRange([Point(x, z), Point(x, z + 1), Point(x + 1, z), Point(x + 1, z), Point(x, z + 1), Point(x + 1, z + 1)]);
+            }
+        }
+        var node = new ManaSceneNode(context, Matrix4x4.Identity);
+        node.UpdateTransform();
+        physics.AddTriangleMeshBody(node, ground.ToArray());
+        var pawn = new ManaPawnNode(context, Matrix4x4.Identity) { SkinningEnabled = false };
+        pawn.Position = new Vector3(0.3f, 0.3f * rise + 0.05f, 0.3f);
+        pawn.EnablePhysics(radius: 0.18f, height: 1.0f);
+        var random = new Random(1);
+        var seconds = 0.0;
+        float? from = null;
+        while (seconds < 11.0)
+        {
+            var frame = 1.0 / rate;
+            if (rate <= 0.0f)
+            {
+                frame = 0.008 + random.NextDouble() * 0.04;
+            }
+            ManaTime.GlobalTime.DeltaTime = TimeSpan.FromSeconds(frame);
+            pawn.UpdateTransform();
+            physics.Update();
+            seconds += frame;
+            if (seconds > 1.0)
+            {
+                from ??= pawn.Body!.FootPosition.X;
+            }
+        }
+        return pawn.Body!.FootPosition.X - from!.Value;
     }
 
     /// <summary>
