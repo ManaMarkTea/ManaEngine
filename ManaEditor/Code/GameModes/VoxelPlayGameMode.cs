@@ -91,6 +91,27 @@ namespace Mana.Code.GameModes
 
         private UiRoot? _uiRoot;
 
+        /// <summary>
+        /// The control being typed in, as a share of the screen (0 to 1 across and down), or null while none is: a phone
+        /// brings up its keyboard for it and keeps it in sight.
+        /// </summary>
+        public UiRect? TypingIn
+        {
+            get
+            {
+                if (_uiRoot is not { } root || root.Size.X <= 0.0f || root.Size.Y <= 0.0f
+                    || root.FocusManager.Focused is not { WantsAllKeyboardInput: true } box)
+                {
+                    return null;
+                }
+                var bounds = box.Bounds;
+                return new UiRect(bounds.X / root.Size.X, bounds.Y / root.Size.Y, bounds.Width / root.Size.X, bounds.Height / root.Size.Y);
+            }
+        }
+
+        /// <summary>Leaves the control being typed in.</summary>
+        public void StopTyping() => _uiRoot?.FocusManager.Focus(null);
+
         /// <summary>Music looped while the start screen is up (a path under the working folder), or null for none.</summary>
         public string? MenuMusic { get; set; }
 

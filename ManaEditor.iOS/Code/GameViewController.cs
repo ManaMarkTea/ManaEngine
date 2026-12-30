@@ -17,6 +17,7 @@ public sealed class GameViewController : UIViewController
     private readonly IosInput _input = new();
     private IosWindow? _window;
     private TouchControlsView? _controls;
+    private IosTextEntry? _textEntry;
     private VoxelPlayGameMode? _game;
     private NSObject[] _observers = Array.Empty<NSObject>();
     private readonly MetalView _metal = new();
@@ -37,6 +38,8 @@ public sealed class GameViewController : UIViewController
         IosHaptics.Install(View);
         _controls = new TouchControlsView(_input) { Frame = View.Bounds, AutoresizingMask = UIViewAutoresizing.FlexibleDimensions };
         View.AddSubview(_controls);
+        _textEntry = new IosTextEntry(_input);
+        View.AddSubview(_textEntry);
 
         _observers = new[]
         {
@@ -60,11 +63,24 @@ public sealed class GameViewController : UIViewController
     public override void ViewDidLayoutSubviews()
     {
         base.ViewDidLayoutSubviews();
-        if (View != null)
-        {
-            _metal.Frame = View.Bounds;
-        }
+        PlaceGame();
         _window?.RefreshSize();
+    }
+
+    /// <summary>The game fills the screen, moved up while the keyboard would cover what is being typed in.</summary>
+    private void PlaceGame()
+    {
+        if (View == null)
+        {
+            return;
+        }
+        var frame = View.Bounds;
+        frame.Y -= _textEntry?.Lift ?? 0;
+        _metal.Frame = frame;
+        if (_controls != null)
+        {
+            _controls.Frame = frame;
+        }
     }
 
     public override void ViewDidAppear(bool animated)
@@ -86,8 +102,9 @@ public sealed class GameViewController : UIViewController
             {
                 OffersLevelSelect = true,
                 MenuMusic = "Assets/Audio/Music/Monkeys Spinning Monkeys.wav",
-                SafeArea = () => new ManaUI.Thickness((float)_metal.SafeAreaInsets.Left, (float)_metal.SafeAreaInsets.Top,
-                    (float)_metal.SafeAreaInsets.Right, (float)_metal.SafeAreaInsets.Bottom),
+                // The screen's own, which stay as they are while the game is moved up for the keyboard.
+                SafeArea = () => new ManaUI.Thickness((float)View.SafeAreaInsets.Left, (float)View.SafeAreaInsets.Top,
+                    (float)View.SafeAreaInsets.Right, (float)View.SafeAreaInsets.Bottom),
                 // The controls explain themselves on screen: no hint bar.
                 ControlsHint = string.Empty,
                 CommandFilePath = CommandScript(),
@@ -110,6 +127,23 @@ public sealed class GameViewController : UIViewController
             };
             _controls.SideOn = () => level.SideOn;
             _window.Render += _ => _controls.Refresh();
+            _textEntry!.Box = () =>
+            {
+                if (game.TypingIn is not { } box)
+                {
+                    return null;
+                }
+                var screen = _metal.Bounds;
+                return new CoreGraphics.CGRect(box.X * screen.Width, box.Y * screen.Height, box.Width * screen.Width, box.Height * screen.Height);
+            };
+            _textEntry.Finished = game.StopTyping;
+            _window.Render += _ =>
+            {
+                if (_textEntry.Refresh())
+                {
+                    UIView.Animate(0.2, PlaceGame);
+                }
+            };
             // The runtime's limits once, then the heap every 10 s: the phone's .NET ran out of memory well short of its RAM.
             foreach (var (name, value) in GC.GetConfigurationVariables().Where(pair => pair.Key.Contains("Heap") || pair.Key.Contains("Region")))
             {
