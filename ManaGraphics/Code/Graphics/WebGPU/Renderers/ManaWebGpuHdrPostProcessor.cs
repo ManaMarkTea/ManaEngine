@@ -40,6 +40,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private readonly RenderPipeline* _brightPipeline;
         private readonly RenderPipeline* _blurHPipeline;
         private readonly RenderPipeline* _blurVPipeline;
+        private readonly RenderPipeline* _shrinkPipeline;
+        private readonly RenderPipeline* _gatherPipeline;
         private readonly RenderPipeline* _combinePipeline;
         private readonly RenderPipeline* _plainPipeline;
         // SMAA's input: the tone map alone, into a texture of the window's format (made on first use).
@@ -63,10 +65,19 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private Texture* _bloomTextureB;
         private TextureView* _bloomViewB;
 
+        // The wide halo's small picture: as many rows whatever the window's size, so the halo is the same share of the screen.
+        private const int WideBloomRows = 72;
+        private Texture* _wideTextureA;
+        private TextureView* _wideViewA;
+        private Texture* _wideTextureB;
+        private TextureView* _wideViewB;
+
         // Bind Groups
         private BindGroup* _brightBindGroup;
         private BindGroup* _blurHBindGroup;
         private BindGroup* _blurVBindGroup;
+        private BindGroup* _wideBlurHBindGroup;
+        private BindGroup* _wideBlurVBindGroup;
         private BindGroup* _combineBindGroup;
 
         public ManaWebGpuHdrPostProcessor(ManaWebGpuDevice gpu, TextureFormat surfaceFormat, string shaderPath)
@@ -90,6 +101,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _brightPipeline = CreatePipeline(_pipelineLayout, "fs_bright", _sceneFormat);
             _blurHPipeline = CreatePipeline(_pipelineLayout, "fs_blur_h", _sceneFormat);
             _blurVPipeline = CreatePipeline(_pipelineLayout, "fs_blur_v", _sceneFormat);
+            _shrinkPipeline = CreatePipeline(_pipelineLayout, "fs_shrink", _sceneFormat);
+            _gatherPipeline = CreatePipeline(_pipelineLayout, "fs_gather", _sceneFormat);
             _combinePipeline = CreatePipeline(_pipelineLayout, "fs_main", _surfaceFormat);
             _plainPipeline = CreatePipeline(_pipelineLayout, "fs_plain", _surfaceFormat);
         }
@@ -144,76 +157,33 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 return;
             }
 
-            var clearColor = new Color { R = 0.0, G = 0.0, B = 0.0, A = 1.0 };
+            EncodeBloomPass(commandEncoder, _bloomViewA, _brightPipeline, _brightBindGroup);
+            // The wide halo, made small: cheap however far it reaches.
+            EncodeBloomPass(commandEncoder, _wideViewA, _shrinkPipeline, _blurHBindGroup);
+            EncodeBloomPass(commandEncoder, _wideViewB, _blurHPipeline, _wideBlurHBindGroup);
+            EncodeBloomPass(commandEncoder, _wideViewA, _blurVPipeline, _wideBlurVBindGroup);
+            // The tight one, taking the wide one in as it finishes.
+            EncodeBloomPass(commandEncoder, _bloomViewB, _blurHPipeline, _blurHBindGroup);
+            EncodeBloomPass(commandEncoder, _bloomViewA, _gatherPipeline, _blurVBindGroup);
+        }
 
-            // Pass 1: Bright Pass -> Bloom A
+        private void EncodeBloomPass(CommandEncoder* encoder, TextureView* target, RenderPipeline* pipeline, BindGroup* source)
+        {
+            var colorAttachment = new RenderPassColorAttachment
             {
-                var colorAttachment = new RenderPassColorAttachment
-                {
-                    View = _bloomViewA,
-                    LoadOp = LoadOp.Clear,
-                    StoreOp = StoreOp.Store,
-                    ClearValue = clearColor
-                };
-                var passDescriptor = new RenderPassDescriptor
-                {
-                    ColorAttachmentCount = 1,
-                    ColorAttachments = &colorAttachment
-                };
-                Gpu.PassTimer.Time("Bloom", &passDescriptor);
-                var pass = Api.CommandEncoderBeginRenderPass(commandEncoder, &passDescriptor);
-                Api.RenderPassEncoderSetPipeline(pass, _brightPipeline);
-                Api.RenderPassEncoderSetBindGroup(pass, 0, _brightBindGroup, 0, null);
-                Api.RenderPassEncoderDraw(pass, 3, 1, 0, 0);
-                Api.RenderPassEncoderEnd(pass);
-                Api.RenderPassEncoderRelease(pass);
-            }
-
-            // Pass 2: Blur H -> Bloom B
-            {
-                var colorAttachment = new RenderPassColorAttachment
-                {
-                    View = _bloomViewB,
-                    LoadOp = LoadOp.Clear,
-                    StoreOp = StoreOp.Store,
-                    ClearValue = clearColor
-                };
-                var passDescriptor = new RenderPassDescriptor
-                {
-                    ColorAttachmentCount = 1,
-                    ColorAttachments = &colorAttachment
-                };
-                Gpu.PassTimer.Time("Bloom", &passDescriptor);
-                var pass = Api.CommandEncoderBeginRenderPass(commandEncoder, &passDescriptor);
-                Api.RenderPassEncoderSetPipeline(pass, _blurHPipeline);
-                Api.RenderPassEncoderSetBindGroup(pass, 0, _blurHBindGroup, 0, null);
-                Api.RenderPassEncoderDraw(pass, 3, 1, 0, 0);
-                Api.RenderPassEncoderEnd(pass);
-                Api.RenderPassEncoderRelease(pass);
-            }
-
-            // Pass 3: Blur V -> Bloom A
-            {
-                var colorAttachment = new RenderPassColorAttachment
-                {
-                    View = _bloomViewA,
-                    LoadOp = LoadOp.Clear,
-                    StoreOp = StoreOp.Store,
-                    ClearValue = clearColor
-                };
-                var passDescriptor = new RenderPassDescriptor
-                {
-                    ColorAttachmentCount = 1,
-                    ColorAttachments = &colorAttachment
-                };
-                Gpu.PassTimer.Time("Bloom", &passDescriptor);
-                var pass = Api.CommandEncoderBeginRenderPass(commandEncoder, &passDescriptor);
-                Api.RenderPassEncoderSetPipeline(pass, _blurVPipeline);
-                Api.RenderPassEncoderSetBindGroup(pass, 0, _blurVBindGroup, 0, null);
-                Api.RenderPassEncoderDraw(pass, 3, 1, 0, 0);
-                Api.RenderPassEncoderEnd(pass);
-                Api.RenderPassEncoderRelease(pass);
-            }
+                View = target,
+                LoadOp = LoadOp.Clear,
+                StoreOp = StoreOp.Store,
+                ClearValue = new Color { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }
+            };
+            var passDescriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &colorAttachment };
+            Gpu.PassTimer.Time("Bloom", &passDescriptor);
+            var pass = Api.CommandEncoderBeginRenderPass(encoder, &passDescriptor);
+            Api.RenderPassEncoderSetPipeline(pass, pipeline);
+            Api.RenderPassEncoderSetBindGroup(pass, 0, source, 0, null);
+            Api.RenderPassEncoderDraw(pass, 3, 1, 0, 0);
+            Api.RenderPassEncoderEnd(pass);
+            Api.RenderPassEncoderRelease(pass);
         }
 
         /// <summary>The tone-mapped scene, bloom and all, into <paramref name="target"/> (the window's format): SMAA's input.</summary>
@@ -364,6 +334,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (_plainPipeline != null) Api.RenderPipelineRelease(_plainPipeline);
             if (_tonemapPipeline != null) Api.RenderPipelineRelease(_tonemapPipeline);
             if (_enlargePipeline != null) Api.RenderPipelineRelease(_enlargePipeline);
+            if (_gatherPipeline != null) Api.RenderPipelineRelease(_gatherPipeline);
+            if (_shrinkPipeline != null) Api.RenderPipelineRelease(_shrinkPipeline);
             if (_blurVPipeline != null) Api.RenderPipelineRelease(_blurVPipeline);
             if (_blurHPipeline != null) Api.RenderPipelineRelease(_blurHPipeline);
             if (_brightPipeline != null) Api.RenderPipelineRelease(_brightPipeline);
@@ -473,6 +445,26 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 throw new InvalidOperationException("Failed to create WebGPU bloom view B.");
             }
+
+            var wideRows = Math.Min(WideBloomRows, bloomHeight);
+            bloomDescriptor.Size = new Extent3D
+            {
+                Width = (uint)Math.Max(1, (int)MathF.Round(framebufferSize.X * (float)wideRows / framebufferSize.Y)),
+                Height = wideRows,
+                DepthOrArrayLayers = 1
+            };
+            _wideTextureA = Api.DeviceCreateTexture(Device, &bloomDescriptor);
+            _wideTextureB = Api.DeviceCreateTexture(Device, &bloomDescriptor);
+            if (_wideTextureA == null || _wideTextureB == null)
+            {
+                throw new InvalidOperationException("Failed to create the WebGPU wide bloom textures.");
+            }
+            _wideViewA = Api.TextureCreateView(_wideTextureA, &viewDescriptor);
+            _wideViewB = Api.TextureCreateView(_wideTextureB, &viewDescriptor);
+            if (_wideViewA == null || _wideViewB == null)
+            {
+                throw new InvalidOperationException("Failed to create the WebGPU wide bloom views.");
+            }
         }
 
         private void ReleaseSceneTarget()
@@ -490,6 +482,30 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 Api.TextureRelease(_outlineMaskTexture);
                 _outlineMaskTexture = null;
+            }
+
+            if (_wideViewB != null)
+            {
+                Api.TextureViewRelease(_wideViewB);
+                _wideViewB = null;
+            }
+
+            if (_wideViewA != null)
+            {
+                Api.TextureViewRelease(_wideViewA);
+                _wideViewA = null;
+            }
+
+            if (_wideTextureB != null)
+            {
+                Api.TextureRelease(_wideTextureB);
+                _wideTextureB = null;
+            }
+
+            if (_wideTextureA != null)
+            {
+                Api.TextureRelease(_wideTextureA);
+                _wideTextureA = null;
             }
 
             if (_bloomViewB != null)
@@ -760,60 +776,32 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
         private void CreateBindGroups()
         {
-            if (_sceneTextureView == null || _bloomViewA == null || _bloomViewB == null || _outlineMaskView == null)
+            if (_sceneTextureView == null || _bloomViewA == null || _bloomViewB == null || _wideViewA == null || _wideViewB == null || _outlineMaskView == null)
             {
                 return;
             }
 
             ReleaseBindGroups();
 
-            // 1. Bright Bind Group (samples _sceneTextureView)
-            {
-                var entries = stackalloc BindGroupEntry[5];
-                entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
-                entries[1] = new BindGroupEntry { Binding = 1, TextureView = _sceneTextureView };
-                entries[2] = new BindGroupEntry { Binding = 2, TextureView = _sceneTextureView }; // dummy
-                entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
-                _brightBindGroup = CreateLabeledBindGroup("HDR bloom extraction", &desc);
-            }
+            _brightBindGroup = CreateReadGroup("HDR bloom extraction", _sceneTextureView, _sceneTextureView);
+            _blurHBindGroup = CreateReadGroup("HDR bloom horizontal blur", _bloomViewA, _bloomViewA);
+            _blurVBindGroup = CreateReadGroup("HDR bloom vertical blur", _bloomViewB, _wideViewA);
+            _wideBlurHBindGroup = CreateReadGroup("HDR wide bloom horizontal blur", _wideViewA, _wideViewA);
+            _wideBlurVBindGroup = CreateReadGroup("HDR wide bloom vertical blur", _wideViewB, _wideViewB);
+            _combineBindGroup = CreateReadGroup("HDR tone map and FXAA", _sceneTextureView, _bloomViewA);
+        }
 
-            // 2. Blur H Bind Group (samples _bloomViewA)
-            {
-                var entries = stackalloc BindGroupEntry[5];
-                entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
-                entries[1] = new BindGroupEntry { Binding = 1, TextureView = _bloomViewA };
-                entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewA }; // dummy
-                entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
-                _blurHBindGroup = CreateLabeledBindGroup("HDR bloom horizontal blur", &desc);
-            }
-
-            // 3. Blur V Bind Group (samples _bloomViewB)
-            {
-                var entries = stackalloc BindGroupEntry[5];
-                entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
-                entries[1] = new BindGroupEntry { Binding = 1, TextureView = _bloomViewB };
-                entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewB }; // dummy
-                entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
-                _blurVBindGroup = CreateLabeledBindGroup("HDR bloom vertical blur", &desc);
-            }
-
-            // 4. Combine Bind Group (samples _sceneTextureView and _bloomViewA)
-            {
-                var entries = stackalloc BindGroupEntry[5];
-                entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
-                entries[1] = new BindGroupEntry { Binding = 1, TextureView = _sceneTextureView };
-                entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewA };
-                entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
-                entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
-                var desc = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
-                _combineBindGroup = CreateLabeledBindGroup("HDR tone map and FXAA", &desc);
-            }
+        /// <summary>What a pass reads: <paramref name="picture"/>, and <paramref name="bloom"/> where it takes a second one (else the same again).</summary>
+        private BindGroup* CreateReadGroup(string name, TextureView* picture, TextureView* bloom)
+        {
+            var entries = stackalloc BindGroupEntry[5];
+            entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
+            entries[1] = new BindGroupEntry { Binding = 1, TextureView = picture };
+            entries[2] = new BindGroupEntry { Binding = 2, TextureView = bloom };
+            entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
+            entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
+            var descriptor = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
+            return CreateLabeledBindGroup(name, &descriptor);
         }
 
         private BindGroup* CreateLabeledBindGroup(string name, BindGroupDescriptor* descriptor)
@@ -836,6 +824,18 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 Api.BindGroupRelease(_combineBindGroup);
                 _combineBindGroup = null;
+            }
+
+            if (_wideBlurVBindGroup != null)
+            {
+                Api.BindGroupRelease(_wideBlurVBindGroup);
+                _wideBlurVBindGroup = null;
+            }
+
+            if (_wideBlurHBindGroup != null)
+            {
+                Api.BindGroupRelease(_wideBlurHBindGroup);
+                _wideBlurHBindGroup = null;
             }
 
             if (_blurVBindGroup != null)

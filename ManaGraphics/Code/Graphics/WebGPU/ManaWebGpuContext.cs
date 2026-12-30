@@ -1090,10 +1090,31 @@ namespace ManaGraphics.Code.Graphics
                     toneMapPass = _api.CommandEncoderBeginRenderPass(encoder, &toneMapDescriptor);
                 }
 
+                // A clean screenshot is copied here, before the UI goes on top, so the window never loses its UI. A story
+                // overlay belongs in the picture and draws last, so with one the UI is left out of the frame instead.
+                var leaveUiOut = false;
+                if (_frameCapture is { WithoutUi: true } capture)
+                {
+                    if (OverlayRoot != null)
+                    {
+                        leaveUiOut = true;
+                    }
+                    else
+                    {
+                        _api.RenderPassEncoderEnd(toneMapPass);
+                        _api.RenderPassEncoderRelease(toneMapPass);
+                        toneMapPass = null;
+                        copies = capture.Encode(encoder, surfaceTexture, size, _environment?.Map);
+
+                        surfaceAttachment.LoadOp = LoadOp.Load;
+                        _gpu.PassTimer.Time("Tone Map + UI", &toneMapDescriptor);
+                        toneMapPass = _api.CommandEncoderBeginRenderPass(encoder, &toneMapDescriptor);
+                    }
+                }
+
                 using (ManaFrameProfiler.Measure("GPU: Draw ManaUI"))
                 {
-                    // Left out of a clean screenshot: the scene across the whole window.
-                    if (UiRoot is { } root && _frameCapture?.WithoutUi != true && !_ui!.Draw(toneMapPass, root, size))
+                    if (UiRoot is { } root && !leaveUiOut && !_ui!.Draw(toneMapPass, root, size))
                     {
                         UiRoot = null;
                     }
@@ -1116,7 +1137,7 @@ namespace ManaGraphics.Code.Graphics
                 }
 
                 _api.RenderPassEncoderEnd(toneMapPass);
-                copies = _frameCapture?.Encode(encoder, surfaceTexture, size, _environment?.Map);
+                copies ??= _frameCapture?.Encode(encoder, surfaceTexture, size, _environment?.Map);
                 _gpu.PassTimer.Resolve(encoder);
 
                 var submitStopwatch = Stopwatch.StartNew();

@@ -32,7 +32,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _readbacks = readbacks;
         }
 
-        /// <summary>Whether the next frame should leave ManaUI out: the scene across the whole window.</summary>
+        /// <summary>Whether the waiting screenshot is of the scene alone, without ManaUI.</summary>
         public bool WithoutUi => _pendingScreenshot is { WithoutUi: true };
 
         public Task CaptureFrameAsync(string path, bool withoutUi)
@@ -61,7 +61,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
         }
 
         /// <summary>
-        /// Encodes the copies just before the frame finishes. Hand the result to <see cref="Finish"/> after submit, or to
+        /// Encodes the copies: just before the frame finishes, or before the UI is drawn for a clean screenshot. Hand the result to <see cref="Finish"/> after submit, or to
         /// <see cref="Abandon"/> if the frame fails first.
         /// </summary>
         public EncodedCopies? Encode(CommandEncoder* encoder, Texture* frame, Vector2D<int> framebufferSize, ManaWebGpuEnvironmentReflectionMap? environment)

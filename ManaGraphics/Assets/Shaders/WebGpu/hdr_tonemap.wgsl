@@ -34,26 +34,52 @@ fn vs_main(@builtin(vertex_index) vertex_index : u32) -> VertexOutput {
     return output;
 }
 
-// 1. Extract bright colors
+// ---- Bloom: what is bright, shrunk to a small picture for the wide halo, and blurred at both sizes. ----
+// Brightest a pixel counts as: keeps fireflies and explosive blooming out.
+const BloomMost = 8.0;
+const BloomThreshold = 1.0;
+// A coloured light counts by this share of its strongest channel. The eye's own weights alone give a pure blue 7% and a
+// red 21%, so police lights and neon never bloomed; at a half, sunlit paint (under 2) still does not.
+const BloomColourShare = 0.5;
+// How much of the wide halo joins the tight one.
+const BloomWide = 1.0;
+
+fn bright(uv : vec2<f32>) -> vec3<f32> {
+    var color = max(textureSampleLevel(hdr_color, color_sampler, uv, 0.0).rgb, vec3<f32>(0.0));
+    let most = max(color.r, max(color.g, color.b));
+    // Scaled down as a whole, so a hot red stays red.
+    color = color * min(1.0, BloomMost / max(most, 0.0001));
+
+    let luma = max(dot(color, vec3<f32>(0.2126, 0.7152, 0.0722)), min(most, BloomMost) * BloomColourShare);
+
+    // Smooth threshold extraction to prevent hard-edges
+    let knee = 0.1;
+    let soft = clamp(luma - BloomThreshold + knee, 0.0, 2.0 * knee);
+    let rq = soft * soft / (4.0 * knee + 0.0001);
+    return color * max(rq, luma - BloomThreshold) / max(luma, 0.0001);
+}
+
+// 1. Extract bright colors. Four reads cover the 4x4 pixels each one stands for, so a small lamp does not flicker.
 @fragment
 fn fs_bright(input : VertexOutput) -> @location(0) vec4<f32> {
-    let raw_color = textureSample(hdr_color, color_sampler, input.uv).rgb;
-    
-    // Clamp maximum bloom input brightness to prevent fireflies and explosive blooming
-    let color = clamp(raw_color, vec3<f32>(0.0), vec3<f32>(8.0));
-    
-    // Calculate relative luminance
-    let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
-    
-    // Smooth threshold extraction to prevent hard-edges
-    let threshold = 1.0;
-    let knee = 0.1;
-    let soft = luma - threshold + knee;
-    let soft_clamp = clamp(soft, 0.0, 2.0 * knee);
-    let rq = soft_clamp * soft_clamp / (4.0 * knee + 0.0001);
-    let br = max(rq, luma - threshold) / max(luma, 0.0001);
-    
-    return vec4<f32>(color * br, 1.0);
+    let texel = 1.0 / vec2<f32>(textureDimensions(hdr_color, 0u));
+    let sum = bright(input.uv + texel * vec2<f32>(-1.0, -1.0)) + bright(input.uv + texel * vec2<f32>(1.0, -1.0))
+        + bright(input.uv + texel * vec2<f32>(-1.0, 1.0)) + bright(input.uv + texel * vec2<f32>(1.0, 1.0));
+    return vec4<f32>(sum * 0.25, 1.0);
+}
+
+// The bright picture shrunk for the wide halo: sixteen reads spread over what each pixel stands for.
+@fragment
+fn fs_shrink(input : VertexOutput) -> @location(0) vec4<f32> {
+    let size = vec2<f32>(abs(dpdx(input.uv.x)), abs(dpdy(input.uv.y)));
+    var sum = vec3<f32>(0.0);
+    for (var y = 0; y < 4; y = y + 1) {
+        for (var x = 0; x < 4; x = x + 1) {
+            let offset = (vec2<f32>(f32(x), f32(y)) - 1.5) * 0.25;
+            sum = sum + textureSampleLevel(hdr_color, color_sampler, input.uv + offset * size, 0.0).rgb;
+        }
+    }
+    return vec4<f32>(sum / 16.0, 1.0);
 }
 
 // 2. Horizontal Gaussian Blur (9-tap)
@@ -74,20 +100,31 @@ fn fs_blur_h(input : VertexOutput) -> @location(0) vec4<f32> {
 }
 
 // 3. Vertical Gaussian Blur (9-tap)
-@fragment
-fn fs_blur_v(input : VertexOutput) -> @location(0) vec4<f32> {
+fn blur_v(uv : vec2<f32>) -> vec3<f32> {
     var tex_offset = 1.0 / vec2<f32>(textureDimensions(hdr_color, 0u));
     var weights = array<f32, 5>(0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
     
-    var result = textureSample(hdr_color, color_sampler, input.uv).rgb * weights[0];
+    var result = textureSample(hdr_color, color_sampler, uv).rgb * weights[0];
     
     for (var i = 1u; i < 5u; i = i + 1u) {
         let offset = vec2<f32>(0.0, f32(i) * tex_offset.y);
-        result = result + textureSample(hdr_color, color_sampler, input.uv + offset).rgb * weights[i];
-        result = result + textureSample(hdr_color, color_sampler, input.uv - offset).rgb * weights[i];
+        result = result + textureSample(hdr_color, color_sampler, uv + offset).rgb * weights[i];
+        result = result + textureSample(hdr_color, color_sampler, uv - offset).rgb * weights[i];
     }
     
-    return vec4<f32>(result, 1.0);
+    return result;
+}
+
+@fragment
+fn fs_blur_v(input : VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(blur_v(input.uv), 1.0);
+}
+
+// 4. The last blur of the tight halo, with the wide one (bloom_color) added.
+@fragment
+fn fs_gather(input : VertexOutput) -> @location(0) vec4<f32> {
+    let wide = textureSampleLevel(bloom_color, color_sampler, input.uv, 0.0).rgb;
+    return vec4<f32>(blur_v(input.uv) + wide * BloomWide, 1.0);
 }
 
 fn scene_color(uv : vec2<f32>) -> vec3<f32> {
