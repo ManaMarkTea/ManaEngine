@@ -1,6 +1,7 @@
 using Mana;
 using Mana.Code;
 using Mana.Code.Animation;
+using Mana.Code.Components;
 using Mana.Code.Nodes;
 using System.IO.Compression;
 
@@ -200,7 +201,12 @@ namespace ManaEditor.Code.Services
             {
                 try
                 {
-                    return Kit.Build(character, this, world, into);
+                    var mixed = Kit.Build(character, this, world, into);
+                    if (mixed != null)
+                    {
+                        TakeLight(mixed);
+                    }
+                    return mixed;
                 }
                 catch (Exception exception)
                 {
@@ -240,9 +246,45 @@ namespace ManaEditor.Code.Services
             if (world.LoadFromGltfMemory(memory.ToArray(), entry.FullName, resolve, into: scene) is ManaSkeletalActorNode actor)
             {
                 actor.Scale = scale;
+                TakeLight(actor);
                 return actor;
             }
             return null;
+        }
+
+        // ---- Tuning ----
+        /// <summary>A white glow up to this strength is a fill light made for film sets; stronger ones (a visor) are lamps.</summary>
+        private const double FillGlow = 0.5;
+
+        /// <summary>
+        /// Makes a character take the level's light and shadow like all around it: some packs ask to be shown unlit, and
+        /// people made for films carry a glow of their own. On each part's own copy: the prefab keeps its glow.
+        /// </summary>
+        private static void TakeLight(ManaSceneNode part)
+        {
+            foreach (var renderer in part.GetComponents<MeshRendererComponent>())
+            {
+                var from = renderer.Material;
+                var tint = from.Emission.Value;
+                var fill = from.EmissionStrength > 0.0 && from.EmissionStrength <= FillGlow && from.Emission.TextureValue == null
+                    && tint.X >= 0.99f && tint.Y >= 0.99f && tint.Z >= 0.99f;
+                if (from.Unlit)
+                {
+                    var lit = renderer.DynamicMaterial;
+                    lit.Unlit = false;
+                    // An unlit material leaves these unsaid, which would read as bare metal.
+                    lit.Metallic.Value = 0.0f;
+                    lit.Roughness.Value = 1.0f;
+                }
+                if (fill)
+                {
+                    renderer.DynamicMaterial.EmissionStrength = 0.0;
+                }
+            }
+            foreach (var child in part.Children)
+            {
+                TakeLight(child);
+            }
         }
 
         public ManaPawnNode? Spawn(
@@ -282,6 +324,7 @@ namespace ManaEditor.Code.Services
                     return null;
                 }
 
+                TakeLight(pawn);
                 pawn.Components.Add(new Mana.Code.Components.ManaPawnAudioComponent(pawn));
                 pawn.Name = asset.DisplayName;
                 pawn.SourcePackName = asset.PackName;

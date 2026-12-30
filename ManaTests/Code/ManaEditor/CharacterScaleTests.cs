@@ -103,6 +103,15 @@ public static class CharacterScaleChecks
 
         Check("at least one character was spawned", checkedAny);
 
+        // Lit by the level like all around it, whatever its file or prefab says.
+        static IEnumerable<Mana.Code.Materials.ManaMaterial> Worn(ManaSceneNode node) => node.GetComponents<MeshRendererComponent>()
+            .Select(renderer => renderer.Material).Concat(node.Children.SelectMany(Worn));
+        static bool Shaded(ManaSceneNode node) => Worn(node).Any() && Worn(node).All(material => !material.Unlit && material.Metallic.Value < 0.5f);
+        var bright = service.Characters.Where(character => !Shaded(service.Load(character, world, new ManaScene(context))!)).ToList();
+        Check("every character takes light and shadow", bright.Count == 0, string.Join(", ", bright));
+        var walking = service.Spawn(service.Catalog.First(a => a.PackName.Contains("blocky")), world, Vector3.Zero, null, usePhysics: false)!;
+        Check("so does the one a player starts as", Shaded(walking));
+
         // The mini-dungeon hero is under a metre tall; a level built for two units asks for him at two.
         var heroIndex = service.IndexOf("kenney_mini-dungeon", "character-human");
         if (heroIndex >= 0)
