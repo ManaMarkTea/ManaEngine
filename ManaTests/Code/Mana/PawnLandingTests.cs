@@ -68,6 +68,92 @@ public static class PawnLandingChecks
         LongFrame(check);
         Steps(check);
         Standing(check);
+        Edges(check);
+        HeldStill(check);
+    }
+
+    private static (ManaPawnNode Pawn, Action Step) OnStep(Vector3 from, float ledge)
+    {
+        var world = new ManaWorld();
+        var context = new ManaContext(null!, null!, world) { DeferGpuUploads = true };
+        world.Context = context;
+        var physics = new ManaPhysics(context);
+        context.Physics = physics;
+        void Box(Vector3 size, Vector3 middle)
+        {
+            var node = new ManaSceneNode(context, Matrix4x4.Identity);
+            node.UpdateTransform();
+            physics.AddBoxBody(node, size, middle);
+        }
+        Box(new Vector3(100.0f, 1.0f, 100.0f), new Vector3(0.0f, -0.5f, 0.0f));
+        Box(new Vector3(10.0f, ledge, 10.0f), new Vector3(5.0f, ledge * 0.5f, 0.0f));
+        var pawn = new ManaPawnNode(context, Matrix4x4.Identity) { SkinningEnabled = false };
+        pawn.Position = from;
+        pawn.EnablePhysics(radius: 0.18f, height: 1.0f);
+        return (pawn, () =>
+        {
+            ManaTime.GlobalTime.DeltaTime = TimeSpan.FromSeconds(1.0 / 60.0);
+            pawn.UpdateTransform();
+            physics.Update();
+        });
+    }
+
+    /// <summary>
+    /// Come down on the edge of a step, its round end resting there with its middle past it, a character stands: it was
+    /// left in its jump for as long as it stayed.
+    /// </summary>
+    private static void Edges(Action<string, bool, string> check)
+    {
+        foreach (var ledge in new[] { 0.12f, 0.22f, 1.0f })
+        {
+            var stuck = new List<string>();
+            for (var past = 0.0f; past < 0.2f; past += 0.02f)
+            {
+                var (pawn, step) = OnStep(new Vector3(-past, ledge + 0.5f, 0.0f), ledge);
+                var landed = 0;
+                for (var frame = 0; frame < 180; frame++)
+                {
+                    step();
+                    if (frame >= 120 && pawn.IsGrounded)
+                    {
+                        landed++;
+                    }
+                }
+                if (landed < 60)
+                {
+                    stuck.Add($"{past:0.00} m past: standing {landed} of 60 frames, feet at {pawn.Body!.FootPosition.Y:0.000}");
+                }
+            }
+            check($"a character that lands on the edge of a {ledge} m step stands there", stuck.Count == 0, string.Join("; ", stuck));
+        }
+    }
+
+    /// <summary>Held still by a menu or a cutscene in the middle of a hop, it comes down and stands; one in the air is still in it.</summary>
+    private static void HeldStill(Action<string, bool, string> check)
+    {
+        var (pawn, step) = OnStep(new Vector3(-3.0f, 0.02f, 0.0f), 0.2f);
+        for (var frame = 0; frame < 20; frame++)
+        {
+            step();
+        }
+        pawn.PressJump();
+        for (var frame = 0; frame < 12; frame++)
+        {
+            step();
+        }
+        pawn.LocomotionEnabled = false;
+        step();
+        var up = pawn.Body!.FootPosition.Y;
+        var inAir = !pawn.IsGrounded;
+        for (var frame = 0; frame < 180; frame++)
+        {
+            step();
+        }
+        check("a character held still in the middle of a jump is in the air until it comes down, and then stands", up > 0.3f && inAir && pawn.IsGrounded,
+            $"held at {up:0.00} m, in the air {inAir}, afterwards feet at {pawn.Body!.FootPosition.Y:0.00} and standing {pawn.IsGrounded}");
+        pawn.LocomotionEnabled = true;
+        step();
+        check("and carries on standing when let go", pawn.IsGrounded, "");
     }
 
     /// <summary>

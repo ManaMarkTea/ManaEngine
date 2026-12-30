@@ -253,7 +253,7 @@ namespace Mana.Code.GameModes
             if (OffersLevelSelect)
             {
                 var theme = host.Root.Theme;
-                hud.Children.Add(ManaUiPlayMenus.Pause(theme, () => _levelPath != null && _pendingLevel == null && !_levelSelectOpen && !IsLoading, () => _paused,
+                hud.Children.Add(ManaUiPlayMenus.Pause(theme, () => _levelPath != null && _pendingLevel == null && !_levelSelectOpen && !IsLoading && !_gameModes.HasPauseMenu, () => _paused,
                     () => _paused = true, () => _paused = false, () => { _paused = false; Restart(); }, ShowLevelSelect));
                 layer.Children.Add(ManaUiPlayMenus.LevelSelect(theme, ManaPlayableLevels.List().Where(level => ManaGameApp.Offers(level.Path)).ToList(), level => ChooseLevel(level.Path),
                     () => _levelSelectOpen && _pendingLevel == null, SafeArea));

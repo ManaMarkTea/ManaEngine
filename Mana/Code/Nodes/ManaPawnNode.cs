@@ -521,6 +521,12 @@ namespace Mana.Code.Nodes
                 // Reported as stationary so the clip below settles into idle rather than running on the
                 // spot at whatever speed the pawn was last moving under its own power.
                 CurrentSpeed = 0.0f;
+                // Held in the middle of a hop, it still comes down: without this it stood there in its jump until let go.
+                if (Body is { Exists: true } held && !isGrounded)
+                {
+                    held.RefreshGroundState();
+                    isGrounded = held.IsGrounded && ReachesGround(held, MathF.Min(deltaSeconds, ManaPhysics.MaxFrameSeconds));
+                }
             }
             else if (Body != null)
             {
@@ -851,8 +857,7 @@ namespace Mana.Code.Nodes
             // The probe reaches a quarter unit below the feet, to hold a walking pawn to ground that falls away. One that
             // is falling lands when it gets there: standing as soon as the floor came in reach yanked it down the rest.
             var gap = body.GroundDistance - RestingGap(body);
-            var fallThisFrame = MathF.Max(-body.Velocity.Y, 0.0f) * deltaSeconds;
-            var grounded = body.IsGrounded && jumpLockoutTimer <= 0.0f && (wasGrounded || gap <= GroundSnapSlop + fallThisFrame);
+            var grounded = body.IsGrounded && jumpLockoutTimer <= 0.0f && (wasGrounded || ReachesGround(body, deltaSeconds));
             climbing &= jumpLockoutTimer <= 0.0f;
             grounded |= climbing;
             isGrounded = grounded;
@@ -1063,6 +1068,13 @@ namespace Mana.Code.Nodes
         private static float RiseAlong(Vector3 groundNormal, Vector3 horizontal)
         {
             return -(groundNormal.X * horizontal.X + groundNormal.Z * horizontal.Z) / MathF.Max(groundNormal.Y, 0.5f);
+        }
+
+        // Whether the feet are on the ground below, or get there in this frame's fall.
+        private static bool ReachesGround(ManaCharacterBody body, float deltaSeconds)
+        {
+            var fall = MathF.Max(-body.Velocity.Y, 0.0f) * deltaSeconds;
+            return body.GroundDistance - RestingGap(body) <= GroundSnapSlop + fall;
         }
 
         // How far the capsule's lowest point rests above a slope: its round end touches uphill of the middle.
