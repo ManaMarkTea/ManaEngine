@@ -559,7 +559,7 @@ namespace ManaEditor.Code.Levels
                 .GetProperties(BindingFlags.Instance | BindingFlags.Public)
                 .Where(property =>
                     property.CanRead
-                    && property.CanWrite
+                    && property.SetMethod is { IsPublic: true }
                     && property.GetIndexParameters().Length == 0
                     && property.DeclaringType != typeof(ManaObject)
                     && property.DeclaringType != typeof(ManaComponent)
