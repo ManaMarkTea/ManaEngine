@@ -116,6 +116,9 @@ def main():
             if asset not in files:
                 files[asset] = source
         for pack in CHARACTER_PACK.findall(text):
+            # A game's own characters are files in its Content, bundled with it above.
+            if games and (games / "Games" / pack / "Content/Characters").is_dir():
+                continue
             asset, source = find_pack(pack + ".zip")
             files.setdefault(asset, source)
         for asset in CONTENT_FILE.findall(text):
