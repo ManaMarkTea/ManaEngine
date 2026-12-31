@@ -2,13 +2,14 @@ using Mana;
 using Mana.Code;
 using Mana.Code.Animation;
 using Mana.Code.Components;
+using Mana.Code.Content;
 using Mana.Code.Nodes;
 using System.IO.Compression;
 
 namespace ManaEditor.Code.Services
 {
-    // One rigged character model, addressed by the zip it lives in plus the entry inside it.
-    public sealed record CharacterAsset(string ZipPath, string EntryPath, string PackName, string DisplayName)
+    // One rigged character model: the zip it lives in plus the entry inside it, or a file of its own with no entry.
+    public sealed record CharacterAsset(string FilePath, string? EntryPath, string PackName, string DisplayName)
     {
         public override string ToString() => $"{PackName} / {DisplayName}";
     }
@@ -17,9 +18,12 @@ namespace ManaEditor.Code.Services
     // zips (no extraction step -- same approach as VoxelFileImportService's zip import).
     //
     // Discovery is by shape rather than by a hardcoded filename, so dropping another pack into Assets
-    // picks it up with no code change, as long as it ships GLBs in a "GLB format" folder.
+    // picks it up with no code change, as long as it ships GLBs in a "GLB format" folder. A game's own characters are
+    // the GLBs in its content's Characters folder, a set named after the game.
     public class CharacterSpawnService : IManaCharacterCast
     {
+        public const string FolderName = "Characters";
+
         private List<CharacterAsset>? _cachedCatalog;
         private int _nextCharacterIndex;
 
@@ -73,6 +77,16 @@ namespace ManaEditor.Code.Services
                     }
 
                     TryAddPack(catalog, fullPath);
+                }
+            }
+
+            foreach (var mount in ManaContentMounts.For(ManaEditor.Code.Assets.ManaContentLibrary.Root).Where(mount => !mount.IsMain))
+            {
+                var folder = Path.Combine(mount.Root, FolderName);
+                if (Directory.Exists(folder))
+                {
+                    catalog.AddRange(Directory.EnumerateFiles(folder, "*.glb")
+                        .Select(file => new CharacterAsset(file, null, mount.Name, Path.GetFileNameWithoutExtension(file))));
                 }
             }
 
@@ -234,7 +248,23 @@ namespace ManaEditor.Code.Services
         private static ManaSkeletalActorNode? CreateVisual(CharacterAsset asset, ManaWorld world, ManaScene scene, Vector3 scale)
         {
             // Resolve sidecars from the trusted character selected by the level. Never load a path from a peer.
-            using var archive = ZipFile.OpenRead(asset.ZipPath);
+            if (Read(asset, (bytes, name, resolve) => world.LoadFromGltfMemory(bytes, name, resolve, into: scene)) is ManaSkeletalActorNode actor)
+            {
+                actor.Scale = scale;
+                TakeLight(actor);
+                return actor;
+            }
+            return null;
+        }
+
+        /// <summary>Loads a character's model from its pack or its own file; null when the pack no longer has it.</summary>
+        private static ManaSceneNode? Read(CharacterAsset asset, Func<byte[], string, Func<string, byte[]?>, ManaSceneNode?> load)
+        {
+            if (asset.EntryPath == null)
+            {
+                return load(File.ReadAllBytes(asset.FilePath), asset.FilePath, _ => null);
+            }
+            using var archive = ZipFile.OpenRead(asset.FilePath);
             if (archive.GetEntry(asset.EntryPath) is not { } entry)
             {
                 return null;
@@ -242,14 +272,7 @@ namespace ManaEditor.Code.Services
             using var stream = entry.Open();
             using var memory = new MemoryStream();
             stream.CopyTo(memory);
-            var resolve = ZipModelSidecars.CreateZipSidecarResolver(archive, entry.FullName);
-            if (world.LoadFromGltfMemory(memory.ToArray(), entry.FullName, resolve, into: scene) is ManaSkeletalActorNode actor)
-            {
-                actor.Scale = scale;
-                TakeLight(actor);
-                return actor;
-            }
-            return null;
+            return load(memory.ToArray(), entry.FullName, ZipModelSidecars.CreateZipSidecarResolver(archive, entry.FullName));
         }
 
         // ---- Tuning ----
@@ -299,28 +322,15 @@ namespace ManaEditor.Code.Services
 
             try
             {
-                using var archive = ZipFile.OpenRead(asset.ZipPath);
-                var entry = archive.GetEntry(asset.EntryPath);
-                if (entry == null)
-                {
-                    LastError = $"'{asset.EntryPath}' is no longer inside '{asset.ZipPath}'.";
-                    return null;
-                }
-
-                using var entryStream = entry.Open();
-                using var memory = new MemoryStream();
-                entryStream.CopyTo(memory);
-
-                var sidecarResolver = ZipModelSidecars.CreateZipSidecarResolver(archive, entry.FullName);
-                var loaded = world.LoadFromGltfMemory(
-                    memory.ToArray(),
-                    entry.FullName,
-                    sidecarResolver,
-                    (context, localTransform) => new ManaPawnNode(context, localTransform));
+                var loaded = Read(asset, (bytes, name, resolve) => world.LoadFromGltfMemory(
+                    bytes,
+                    name,
+                    resolve,
+                    (context, localTransform) => new ManaPawnNode(context, localTransform)));
 
                 if (loaded is not ManaPawnNode pawn)
                 {
-                    LastError = $"'{entry.Name}' has no rig, so it cannot be spawned as a character.";
+                    LastError = $"'{asset}' is no longer in '{asset.FilePath}', or has no rig, so it cannot be spawned as a character.";
                     return null;
                 }
 
