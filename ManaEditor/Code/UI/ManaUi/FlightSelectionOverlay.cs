@@ -76,19 +76,23 @@ public sealed class FlightSelectionOverlay : Canvas
     /// <summary>The first planet in the world carrying flight traffic, if any.</summary>
     internal static (PlanetNode Planet, FlightTrafficComponent Traffic)? FindTraffic(ManaWorld world)
     {
-        foreach (var scene in world.Scenes)
+        // A level loading in the background adds and removes scenes while the panel looks.
+        lock (world.SceneLock)
         {
-            foreach (var child in scene.Children)
+            foreach (var scene in world.Scenes)
             {
-                if (child is not PlanetNode planet)
+                foreach (var child in scene.Children)
                 {
-                    continue;
-                }
-                foreach (var component in planet.Components)
-                {
-                    if (component is FlightTrafficComponent { Enabled: true } traffic)
+                    if (child is not PlanetNode planet)
                     {
-                        return (planet, traffic);
+                        continue;
+                    }
+                    foreach (var component in planet.Components)
+                    {
+                        if (component is FlightTrafficComponent { Enabled: true } traffic)
+                        {
+                            return (planet, traffic);
+                        }
                     }
                 }
             }
