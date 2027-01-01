@@ -238,6 +238,12 @@ namespace ManaEditor.Code.Levels
                 },
                 new()
                 {
+                    Type = "DepthOfField",
+                    ComponentType = typeof(Mana.Code.Components.ManaDepthOfFieldComponent),
+                    Create = node => new Mana.Code.Components.ManaDepthOfFieldComponent(node)
+                },
+                new()
+                {
                     Type = "RetroFilter",
                     ComponentType = typeof(Mana.Code.Components.ManaRetroFilterComponent),
                     Create = node => new Mana.Code.Components.ManaRetroFilterComponent(node)

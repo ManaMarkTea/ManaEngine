@@ -128,6 +128,7 @@ public static class TestRunner
         ("ManaCore", "profile report", ProfileReportChecks.Run),
         ("ManaCore", "clustered lights", LightClusterChecks.Run),
         ("ManaCore", "VR eye cameras", XrEyeChecks.Run),
+        ("ManaCore", "depth of field", DepthOfFieldChecks.Run),
         ("ManaCore", "mesh data", MeshDataChecks.Run),
         ("ManaCore", "voxel volume", VoxelVolumeChecks.Run),
         ("ManaCore", "sky clock", SkyClockChecks.Run),

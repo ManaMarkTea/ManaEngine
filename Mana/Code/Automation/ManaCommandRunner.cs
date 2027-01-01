@@ -743,6 +743,18 @@ namespace Mana.Code.Automation
                 Context.World.RetroFilterOverride = look;
             });
 
+            // value is the blur (share of the picture's height), radius the distance in focus; none focuses on the camera's subject.
+            Register("depth_of_field", command =>
+            {
+                if (command.Visible == false)
+                {
+                    Context.World.DepthOfFieldOverride = null;
+                    return;
+                }
+                var lens = new ManaCore.Graphics.ManaDepthOfFieldSettings();
+                Context.World.DepthOfFieldOverride = lens with { Blur = Math.Clamp(command.Value ?? lens.Blur, 0.0f, 0.05f), FocusDistance = MathF.Max(command.Radius ?? 0.0f, 0.0f) };
+            });
+
             Register("anti_aliasing", command =>
             {
                 if (!Enum.TryParse<ManaCore.Graphics.ManaAntiAliasing>(command.Name, true, out var mode))

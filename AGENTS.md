@@ -150,6 +150,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `wind` | `position` (speed m/s, direction degrees, gustiness) | Sets the world wind (`ManaWind`): 0 is a glassy pond, 2.5 the default breeze, 4 a fresh one, 12+ chop |
 | `gizmos` | `visible` | Editor helpers (axes, markers) on or off -- off for pictures |
 | `post_fx` | `visible` | The viewport's Post FX switch: screen effects (a RetroFilter...) while editing; toggles without `visible` |
+| `depth_of_field` | `value` (blur, share of the picture's height, 0.008), `radius` (metres in focus), `visible` | A lens's depth of field over whatever is open; without `radius` it focuses on the camera's subject; `visible: false` takes it off |
 | `wireframe` | `visible`, `name` | The View menu's wireframe overlay on or off (toggles without `visible`); `name: "normals"` does the vertex normals |
 | `record` / `stop_record` | `path` (folder), `frames` (fps, 30), `clean`, `visible` | Saves every frame as `<path>/00000.jpg..` at a fixed step (1/fps a frame, so a slow save never speeds the game up); `record` with no path changes `clean`, and `visible: false` holds capture without ending the take. `Tools/Automation/sizzle.py` joins the takes of `Content/Scripts/Sizzle Reel.json` into an MP4 |
 | `play` / `stop_play` | | Enters and leaves play mode (F5) |
@@ -639,6 +640,11 @@ dark when it casts shadows, which a click selects; the selected light's range as
   `graded`, binding 4): `temperature`, `tint`, `contrast`, `saturation`, `vibrance`, `shadows` (lift) and `highlights`
   (gain) colours, `bloom` (0.22 the engine's own), `vignette`, `exposure` in stops; applied after the tone map, so SMAA,
   FXAA and the retro filter all see it. Rally's Pine Forest has both on its `Atmosphere` node.
+- **Depth of field:** a `DepthOfField` script (`ManaDepthOfFieldComponent` -> `ManaRenderScene.DepthOfField` ->
+  `ManaWebGpuDepthOfField`, `depth_of_field.wgsl`) or the `depth_of_field` command (`value` the blur, `radius` the focus)
+  blurs the HDR scene before the bloom by its distance from `focusDistance` (0 follows the camera rig's `Subject`);
+  `blur` is the far distance's blur radius as a share of the picture's height. A 120-tap gather with no half-size step,
+  meant for filming: measure it before a game leaves it on. Off on phones and in extra views.
 - **Wind sway:** a mesh with `ManaRenderMeshInstance.Sway` above 0 bends in the world's wind in the PBR vertex shader
   (`mana_sway`: downwind with the breeze and gusts, rocking on a phase from where it stands); its vertex colour alpha is
   then the bend weight (0 foot, 1 top), so only opaque meshes can sway. Shadows and the AO prepass do not bend. Rally's

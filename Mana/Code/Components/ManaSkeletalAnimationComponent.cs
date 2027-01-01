@@ -32,6 +32,9 @@ namespace Mana
         public bool Looping { get; set; } = true;
         public bool IsPlaying { get; set; } = true;
 
+        /// <summary>Leaves every bone as it is, for whoever poses them from here on.</summary>
+        public bool Held { get; set; }
+
         // Cross-fade applied when the clip changes. Without it a switch snaps, which is most obvious
         // going from walk to idle: the Kenney idle clip animates only the torso, arms and head, so the
         // legs jump from mid-stride straight back to their rest pose.
@@ -205,7 +208,7 @@ namespace Mana
         // ones that get propagated into world space this frame.
         public void Advance(TimeSpan deltaTime)
         {
-            if (activeClip == null)
+            if (activeClip == null || Held)
             {
                 return;
             }

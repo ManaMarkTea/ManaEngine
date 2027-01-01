@@ -69,4 +69,38 @@ namespace ManaCore.Graphics
         /// <summary>Brightness in stops before the tone map: +1 twice as bright.</summary>
         public float Exposure { get; init; }
     }
+
+    /// <summary>
+    /// A lens's depth of field (the DepthOfField script, depth_of_field.wgsl): sharp at the focus, blurred nearer and
+    /// farther, bright points opening into discs.
+    /// </summary>
+    public sealed record ManaDepthOfFieldSettings
+    {
+        /// <summary>What is focused on when nothing says otherwise, metres.</summary>
+        private const float Unfocused = 10.0f;
+
+        /// <summary>How far off the picture is sharpest, metres; 0 focuses on the camera's subject (<see cref="ManaCameraData.Subject"/>).</summary>
+        public float FocusDistance { get; init; }
+
+        /// <summary>The blur's radius far beyond the focus, as a share of the picture's height.</summary>
+        public float Blur { get; init; } = 0.008f;
+
+        /// <summary>The largest radius anything blurs to, near the lens included, as a share of the picture's height.</summary>
+        public float MostBlur { get; init; } = 0.02f;
+
+        /// <summary>The distance to focus at, straight ahead of the camera, metres.</summary>
+        public float FocusFor(ManaCameraData camera)
+        {
+            if (FocusDistance > 0.0f)
+            {
+                return FocusDistance;
+            }
+            if (camera.Subject is { } subject)
+            {
+                // Along the lens, as the depth buffer measures it.
+                return MathF.Max(-Vector3.Transform(subject, camera.View).Z, 0.1f);
+            }
+            return Unfocused;
+        }
+    }
 }

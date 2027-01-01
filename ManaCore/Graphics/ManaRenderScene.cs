@@ -59,6 +59,9 @@ namespace ManaCore.Graphics
         /// <summary>The level's colour grade (a ColorGrade script); null shows the picture as drawn.</summary>
         public ManaColorGradeSettings? ColorGrade { get; init; }
 
+        /// <summary>The lens's depth of field (a DepthOfField script); null keeps everything sharp.</summary>
+        public ManaDepthOfFieldSettings? DepthOfField { get; init; }
+
         /// <summary>The post effects on this frame that cover only some meshes, a bit per slot: each gets a mask drawn.</summary>
         public byte ScopedPostEffects { get; init; }
 

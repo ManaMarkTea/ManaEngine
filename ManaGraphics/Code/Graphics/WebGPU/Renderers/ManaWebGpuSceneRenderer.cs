@@ -347,6 +347,15 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _enlarging = false;
             if (useHdr)
             {
+                // Two full-screen passes of many reads: more than a phone's GPU has to spare.
+                if (scene.DepthOfField is { Blur: > 0.0f } lens && !suspended && !ManaWebGpuDevice.UseMobileRendering)
+                {
+                    using (ManaFrameProfiler.Measure("GPU: Depth of Field"))
+                    {
+                        _depthOfField ??= new ManaWebGpuDepthOfField(Gpu, _hdr.SceneFormat);
+                        _depthOfField.Encode(encoder, lens, scene.Camera, hdrView, surface.Depth, frame.Width, frame.Height);
+                    }
+                }
                 using (ManaFrameProfiler.Measure("GPU: Outline + HDR Post"))
                 {
                     _hdr.Process(encoder, scene.ColorGrade);
@@ -379,6 +388,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             return !useHdr;
         }
 
+        private ManaWebGpuDepthOfField? _depthOfField;
         private ManaWebGpuTargetPreview? _preview;
 
         /// <summary>
@@ -529,6 +539,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             _passes.Clear();
             _preview?.Dispose();
             _preview = null;
+            _depthOfField?.Dispose();
             _hdr?.Dispose();
             _bindings?.Dispose();
             _bindings = null;

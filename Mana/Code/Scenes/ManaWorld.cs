@@ -456,6 +456,9 @@ namespace Mana
         /// </summary>
         public ManaRetroFilterSettings? RetroFilterOverride { get; set; }
 
+        /// <summary>The lens a script is filming with, over any DepthOfField script's; never saved.</summary>
+        public ManaDepthOfFieldSettings? DepthOfFieldOverride { get; set; }
+
         /// <summary>No retro filter at all while set, whatever the scripts say -- a game's intro fading its look away. Never saved.</summary>
         public bool SuppressRetroFilter { get; set; }
 
@@ -682,6 +685,7 @@ namespace Mana
                 ProbeVolume = FindProbeVolume(),
                 Fog = FindFirst<Mana.Code.Components.ManaFogComponent>(fog => fog.Enabled)?.Settings(),
                 ColorGrade = FindFirst<Mana.Code.Components.ManaColorGradeComponent>(grade => grade.Enabled)?.Settings(),
+                DepthOfField = DepthOfFieldOverride ?? FindFirst<Mana.Code.Components.ManaDepthOfFieldComponent>(lens => lens.Enabled)?.Settings(),
                 RetroFilter = retroFilter,
                 ScopedPostEffects = scopedPostEffects,
                 Views = CollectViews()
