@@ -20,8 +20,23 @@ public static class StaticRenderBatchChecks
             && first.MeshData.Indexes.SequenceEqual(new uint[] { 0, 1, 2, 3, 4, 5 })
             && first.MeshData.Positions[3] == new Vector3(10, 2, 3));
         Check("unchanged frames reuse geometry", ReferenceEquals(first, batcher.Build([a, b]).Single()));
-        var moved = batcher.Build([a, b with { WorldTransform = Matrix4x4.CreateTranslation(20, 0, 0) }]).Single();
-        Check("moving a part refreshes geometry", moved.MeshData.Positions[3].X == 20 && !ReferenceEquals(first, moved));
+        var turned = Matrix4x4.CreateRotationY(0.7f) * Matrix4x4.CreateTranslation(900, 3, 1200);
+        var carried = batcher.Build([a with { WorldTransform = a.WorldTransform * turned }, b with { WorldTransform = b.WorldTransform * turned }]).Single();
+        Check("a model moving as a whole keeps its mesh", ReferenceEquals(first.MeshData, carried.MeshData)
+            && carried.InstanceKey == first.InstanceKey && carried.MeshVersion == first.MeshVersion && carried.WorldTransform == turned);
+        Check("a change of look keeps its mesh", ReferenceEquals(first.MeshData, batcher.Build([a with { EmissionStrength = 2 }, b with { EmissionStrength = 2 }]).Single().MeshData));
+        var copy = batcher.Build([a, b, a with { StaticBatchKey = "copy", InstanceKey = "c", WorldTransform = a.WorldTransform * turned },
+            b with { StaticBatchKey = "copy", InstanceKey = "d", WorldTransform = b.WorldTransform * turned }]);
+        Check("copies of a model share one merged mesh", copy.Count == 2 && ReferenceEquals(copy[0].MeshData, copy[1].MeshData) && copy[0].InstanceKey != copy[1].InstanceKey);
+        batcher.Build([a, b]);
+        ManaRenderMeshInstance[] apart = [a, b with { WorldTransform = Matrix4x4.CreateTranslation(20, 0, 0) }];
+        Check("parts moving against one another are drawn one by one", batcher.Build(apart).Count == 2);
+        for (var frame = 0; frame < 100; frame++)
+        {
+            batcher.Build(apart);
+        }
+        var moved = batcher.Build(apart).Single();
+        Check("a part moved and left is joined where it is now", moved.MeshData.Positions[3].X == 20 && !ReferenceEquals(first.MeshData, moved.MeshData));
         Check("material edits split batches", batcher.Build([a, b with { Roughness = 0.2f }]).Count == 2);
         Check("selection stays separately outlined", batcher.Build([a, b with { OutlineEnabled = true }]).Count == 2);
         Check("transparent surfaces stay sortable", batcher.Build([a, b with { IsTransparent = true }]).Count == 2);

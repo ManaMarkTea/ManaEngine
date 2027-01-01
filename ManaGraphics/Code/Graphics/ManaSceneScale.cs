@@ -9,17 +9,20 @@ namespace ManaGraphics.Code.Graphics
     /// </summary>
     public static class ManaSceneScale
     {
+        /// <summary>Above 1 the scene is drawn finer than the window and averaged down, which steadies lines thinner than a pixel: for filming.</summary>
+        public const float Most = 2.0f;
+
         /// <summary>1 draws the scene at the window's own size. A platform sets it before its window reports a new size.</summary>
         public static float Value { get; set; } = FromEnvironment();
 
         /// <summary>The scene's size in a window of <paramref name="framebuffer"/> pixels.</summary>
         public static Vector2D<int> Of(Vector2D<int> framebuffer)
         {
-            var scale = Math.Clamp(Value, 0.1f, 1.0f);
+            var scale = Math.Clamp(Value, 0.1f, Most);
             return new Vector2D<int>(Math.Max(1, (int)MathF.Round(framebuffer.X * scale)), Math.Max(1, (int)MathF.Round(framebuffer.Y * scale)));
         }
 
-        // MANA_SCENE_SCALE=0.5 tries a phone's sharpness on a computer.
+        // MANA_SCENE_SCALE=0.5 tries a phone's sharpness on a computer; 2, with MSAA or FXAA, films without shimmer.
         private static float FromEnvironment()
         {
             if (float.TryParse(Environment.GetEnvironmentVariable("MANA_SCENE_SCALE"), System.Globalization.NumberStyles.Float,

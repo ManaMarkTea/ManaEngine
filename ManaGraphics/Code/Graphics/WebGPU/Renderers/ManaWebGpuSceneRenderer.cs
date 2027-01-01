@@ -378,7 +378,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                         _smaa.Encode(encoder, _hdr, frame.Width, frame.Height);
                     }
                 }
-                else if (ManaSceneScale.Value < 1.0f)
+                else if (ManaSceneScale.Value != 1.0f)
                 {
                     _hdr.EncodeFinished(encoder, _antiAliasing == ManaAntiAliasing.Fxaa);
                     _enlarging = true;
@@ -412,7 +412,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             return _preview.View;
         }
 
-        /// <summary>The scene is smaller than the window: its picture is finished already, at its own size.</summary>
+        /// <summary>The scene is not the window's size: its picture is finished already, at its own size.</summary>
         private bool _enlarging;
 
         /// <summary>Tone-maps the HDR scene into the surface pass the UI then draws over.</summary>

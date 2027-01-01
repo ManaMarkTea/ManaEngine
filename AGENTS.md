@@ -274,6 +274,8 @@ comparison, `-Capped` for the editor's normal pacing, `-Night` for the night lev
 `MANA_UNCAPPED=1` turns off vsync and the frame limiter (which otherwise paces to the display's refresh rate, 120 when unknown); `MANA_NO_BC=1` decodes DDS as a GPU without BC would.
 A Mesh node's `mergeParts` keeps the imported hierarchy editable while the renderer caches merged geometry per
 compatible opaque material (`ManaStaticMeshBatcher`); edits to imported parts are saved as `meshParts` overrides.
+It is merged in the model's own space, so one that moves as a whole (a `Motion`) keeps its mesh and copies share it; parts
+moving against one another are drawn singly. Hide such a model whole, never part by part: each change merges it again.
 
 DDS (`ManaDds`, `ManaCore/Imaging/`): BC1-5 and 32-bit RGBA, read with every mip. Where the device has
 `TextureCompressionBC` the texture cache uploads the blocks as they are (flipped in place, as decoded pictures are);
@@ -607,7 +609,7 @@ dark when it casts shadows, which a click selects; the selected light's range as
   phones. The earlier 16-sample hemisphere version cost about 0.9 ms a frame on Bistro; the bitmask is not timed yet.
   Debug views drop blended surfaces (glass): their -1 "leave alone" alpha would blend to black.
 - **Anti-aliasing:** `ManaIrradianceSettings.AntiAliasing` (Scene Inspector > Lighting; `anti_aliasing` command), not saved.
-  SMAA is the default (phones, whose profile `ManaWebGpuDevice.UseMobileRendering` now covers native iOS/Android too, get FXAA: SMAA cost the iPhone 25 -> 42 fps). `MANA_PHONE=1` draws with that profile on a computer. On an iPhone the scene is drawn at 1.5x and the UI at the screen's own 3x (`ManaSceneScale`; `MANA_SCENE_SCALE=0.5` tries it on a computer). FXAA runs in the tone map (`hdr_tonemap.wgsl`, `fs_main`; `fs_plain` without). SMAA 1x
+  SMAA is the default (phones, whose profile `ManaWebGpuDevice.UseMobileRendering` now covers native iOS/Android too, get FXAA: SMAA cost the iPhone 25 -> 42 fps). `MANA_PHONE=1` draws with that profile on a computer. On an iPhone the scene is drawn at 1.5x and the UI at the screen's own 3x (`ManaSceneScale`; `MANA_SCENE_SCALE=0.5` tries it on a computer; `2` with `anti_aliasing` `Msaa` films without the shimmer of lines thinner than a pixel). FXAA runs in the tone map (`hdr_tonemap.wgsl`, `fs_main`; `fs_plain` without). SMAA 1x
   (`ManaWebGpuSmaa`, `smaa.wgsl`, a port of the reference SMAA.hlsl at its HIGH preset without the diagonal search;
   its area and search tables are embedded from `ManaGraphics/Assets/Smaa/`, MIT): the tone map into a texture, luma
   edges, blend weights, and the neighbourhood blend drawn into the window in place of the tone map, with the outline

@@ -35,7 +35,7 @@ fn spread(away : f32) -> f32 {
 
 const GoldenAngle = 2.39996323;
 // Fireflies would open into solid discs: a sample counts as no brighter than this.
-const Brightest = 24.0;
+const Brightest = 12.0;
 
 fn picture_at(pixel : vec2<i32>) -> vec3<f32> {
     return min(max(textureLoad(picture, pixel, 0).rgb, vec3<f32>(0.0)), vec3<f32>(Brightest));
@@ -49,8 +49,21 @@ fn fs_gather(@builtin(position) position : vec4<f32>) -> @location(0) vec4<f32> 
     let own = spread(centre);
     var total = picture_at(here);
     var count = 1.0;
-    // Even cover at any size of blur: 120 steps out to the largest.
-    let step = lens.most * lens.most / 120.0;
+    // Only as far as some blur here reaches: steps spread over the largest would leave gaps in a slight one, and a glint
+    // would come out as dots.
+    var extent = own;
+    for (var i = 1; i <= 24; i++) {
+        let radius = sqrt(f32(i) / 24.0) * lens.most;
+        let turn = f32(i) * GoldenAngle;
+        let at = clamp(here + vec2<i32>(round(vec2<f32>(cos(turn), sin(turn)) * radius)), vec2<i32>(0), last);
+        let away = distance_at(at);
+        if (away < centre) {
+            let reach = spread(away);
+            extent = max(extent, select(0.0, reach, reach > radius * 0.7));
+        }
+    }
+    extent = clamp(extent + 1.0, 1.0, lens.most);
+    let step = extent * extent / 120.0;
     var angle = 0.0;
     for (var i = 1; i <= 120; i++) {
         let radius = sqrt(f32(i) * step);

@@ -365,6 +365,11 @@ namespace Mana.Code.Nodes
             CollectRenderMeshInstances(output, IncludeInEnvironmentCapture, null, null, postEffects);
         }
 
+        // A prefab's copies share their authored ids, so each node's batch has a name of its own.
+        private static long _nextBatchScope;
+        private string? _batchScope;
+        private string BatchScope => _batchScope ??= $"merge:{Interlocked.Increment(ref _nextBatchScope):x}";
+
         // `glow` is the nearest enabled Glow on this node or above it: it replaces the emission of every mesh
         // beneath (see ManaGlowComponent), leaving the shared materials untouched.
         private void CollectRenderMeshInstances(List<ManaRenderMeshInstance> output, bool includeInEnvironmentCapture, Components.ManaGlowComponent? glow, string? staticBatchKey, byte postEffects)
@@ -384,7 +389,10 @@ namespace Mana.Code.Nodes
             }
 
             // Editor helpers under a glowing node -- its trigger box, say -- are not the thing that glows.
-            if (LevelSource?.MergeParts == true) staticBatchKey = AuthoredId;
+            if (LevelSource?.MergeParts == true)
+            {
+                staticBatchKey = BatchScope;
+            }
             var glowing = includeInEnvironmentCapture ? glow : null;
             var glowStrength = glowing?.CurrentStrength() ?? 0.0f;
             foreach (var component in Components)
@@ -407,7 +415,7 @@ namespace Mana.Code.Nodes
                     {
                         StaticBatchKey = staticBatchKey,
                         InstanceKey = renderer.InstanceKey,
-                        HandoverGroup = renderer.HandoverGroup,
+                        HandoverGroup = renderer.HandoverGroup ?? staticBatchKey,
                         MeshKey = renderer.Mesh.RenderKey,
                         MeshVersion = renderer.Mesh.CpuDataVersion,
                         Name = string.IsNullOrWhiteSpace(Name) ? renderer.Mesh.Name : Name,

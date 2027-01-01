@@ -403,9 +403,10 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 throw new InvalidOperationException("Failed to create WebGPU outline mask texture view.");
             }
 
-            // 1/4 res bloom textures
-            var bloomWidth = (uint)Math.Max(1, framebufferSize.X / 4);
-            var bloomHeight = (uint)Math.Max(1, framebufferSize.Y / 4);
+            // A quarter of the window's size, so a scene drawn finer than it has halos as wide.
+            var shrink = 4.0f * MathF.Max(1.0f, ManaSceneScale.Value);
+            var bloomWidth = (uint)Math.Max(1, (int)(framebufferSize.X / shrink));
+            var bloomHeight = (uint)Math.Max(1, (int)(framebufferSize.Y / shrink));
 
             var bloomDescriptor = new TextureDescriptor
             {

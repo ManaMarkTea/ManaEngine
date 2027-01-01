@@ -59,13 +59,20 @@ fn bright(uv : vec2<f32>) -> vec3<f32> {
     return color * max(rq, luma - BloomThreshold) / max(luma, 0.0001);
 }
 
-// 1. Extract bright colors. Four reads cover the 4x4 pixels each one stands for, so a small lamp does not flicker.
+// 1. Extract bright colors. A read for every 2x2 pixels (four reads; more when the scene is finer than the window) covers
+// all that each one stands for, so a small lamp does not flicker.
 @fragment
 fn fs_bright(input : VertexOutput) -> @location(0) vec4<f32> {
     let texel = 1.0 / vec2<f32>(textureDimensions(hdr_color, 0u));
-    let sum = bright(input.uv + texel * vec2<f32>(-1.0, -1.0)) + bright(input.uv + texel * vec2<f32>(1.0, -1.0))
-        + bright(input.uv + texel * vec2<f32>(-1.0, 1.0)) + bright(input.uv + texel * vec2<f32>(1.0, 1.0));
-    return vec4<f32>(sum * 0.25, 1.0);
+    let reads = clamp(i32(round(abs(dpdx(input.uv.x)) / texel.x * 0.5)), 2, 4);
+    var sum = vec3<f32>(0.0);
+    for (var y = 0; y < reads; y = y + 1) {
+        for (var x = 0; x < reads; x = x + 1) {
+            let offset = vec2<f32>(f32(2 * x - reads + 1), f32(2 * y - reads + 1));
+            sum = sum + bright(input.uv + texel * offset);
+        }
+    }
+    return vec4<f32>(sum / f32(reads * reads), 1.0);
 }
 
 // The bright picture shrunk for the wide halo: sixteen reads spread over what each pixel stands for.
