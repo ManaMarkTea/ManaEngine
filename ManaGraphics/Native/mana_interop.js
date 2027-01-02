@@ -13,65 +13,35 @@ const renderingOverride = new URLSearchParams(globalThis.location?.search || '')
 const mobileRendering = renderingOverride === 'mobile' || (renderingOverride !== 'desktop' &&
     (globalThis.navigator?.userAgentData?.mobile === true ||
         ((globalThis.navigator?.maxTouchPoints || 0) > 0 && window.matchMedia?.('(pointer: coarse)').matches)));
-// An optional pixel budget for the backbuffer (?resolution=1080|720, the page's Resolution setting): a 4K screen is four
-// times the pixels of 1080p, more than a laptop's built-in graphics can shade, so the frame is drawn smaller and the
-// browser scales it up to fill the canvas. Full resolution unless asked.
-const resolutionOverride = new URLSearchParams(globalThis.location?.search || '').get('resolution');
+// An optional pixel budget for the scene (?resolution=1080|720, the page's Resolution setting): a 4K screen is four
+// times the pixels of 1080p, more than a laptop's built-in graphics can shade. Only the scene is drawn smaller and
+// scaled up; the canvas, and the UI on it, keep every pixel of the screen.
+const pageOptions = new URLSearchParams(globalThis.location?.search || '');
+const resolutionOverride = pageOptions.get('resolution');
 const pixelBudgets = { '1080': 1920 * 1080, '720': 1280 * 720 };
 const pixelBudget = pixelBudgets[resolutionOverride] ?? Infinity;
+// A phone's own 3 is more pixels than its GPU can shade a scene at; its text needs them all.
+const mobileSceneRatio = 1.5;
 
-// Automatic resolution, unless the Resolution setting says otherwise: when frames stay slow the frame is drawn
-// smaller (the browser scales it up), and it climbs back after a long run of quick ones. ?resolution=full keeps it full.
-const autoResolution = !resolutionOverride;
-const renderScales = [1, 0.75, 0.55, 0.4];
-let renderScaleStep = 0;
-let scaleSampleMs = 0;
-let scaleSampleFrames = 0;
-let scaleWarmupMs = 0;
-let quickWindows = 0;
-// Quick 2 s windows before climbing: soon at first, as loading may have caused the drop; slower once a climb has failed.
-let windowsToClimb = 2;
-let climbed = false;
-let lastCanvasSize = null;
-
-// RAF frame times, as the particle budget takes them: sustained slowness steps down, sustained headroom steps up.
-function updateRenderScale(milliseconds) {
-    if (!autoResolution || document.hidden || globalThis.ManaMenuOpen || milliseconds <= 0 || milliseconds > 900) {
-        // Frames near a second apart are a covered window the browser is holding back, or a load, not a slow machine.
-        scaleSampleMs = scaleSampleFrames = 0;
-        return;
-    }
-    // Loading and the first frames are always slow.
-    if (scaleWarmupMs < 4000) { scaleWarmupMs += milliseconds; return; }
-    scaleSampleMs += milliseconds;
-    scaleSampleFrames++;
-    if (scaleSampleMs < 2000 || scaleSampleFrames < 3) return;
-    const average = scaleSampleMs / scaleSampleFrames;
-    scaleSampleMs = scaleSampleFrames = 0;
-    if (average > 45 && renderScaleStep < renderScales.length - 1) {
-        if (climbed) { windowsToClimb = 10; }
-        climbed = false;
-        setRenderScaleStep(renderScaleStep + 1, average);
-        quickWindows = 0;
-    } else if (average < 20 && renderScaleStep > 0) {
-        if (++quickWindows >= windowsToClimb) {
-            climbed = true;
-            setRenderScaleStep(renderScaleStep - 1, average);
-            quickWindows = 0;
-        }
-    } else {
-        quickWindows = 0;
-    }
+// A resolution was asked for: slow frames do not lower it (ManaAutoQuality).
+export function isResolutionChosen() { return Boolean(resolutionOverride); }
+// ?quality=low|medium|high, the page's Quality setting; empty is automatic.
+export function getQualityOption() { return pageOptions.get('quality') || ''; }
+export function reportQuality(level, scale, averageMs) {
+    const share = `${Math.round(scale * 100)}%`;
+    console.log(`[Quality] ${level}, scene at ${share} resolution (frames averaged ${averageMs.toFixed(0)} ms).`);
+    window.dispatchEvent(new CustomEvent('mana-quality', { detail: { level, scale } }));
 }
 
-function setRenderScaleStep(step, averageMs) {
-    renderScaleStep = step;
-    console.log(`[Quality] Drawing at ${Math.round(renderScales[step] * 100)}% resolution (frames averaged ${averageMs.toFixed(0)} ms).`);
-    window.dispatchEvent(new CustomEvent('mana-render-scale', { detail: renderScales[step] }));
-    if (lastCanvasSize) {
-        applyCanvasSize(...lastCanvasSize);
+// The share of the canvas's resolution the scene starts from.
+function sceneShare(width, height) {
+    let share = 1;
+    if (mobileRendering) {
+        share = Math.min(1, mobileSceneRatio / getDevicePixelRatio());
     }
+    return Math.min(share, Math.sqrt(pixelBudget / (width * height)));
 }
+
 let particleBudget = 20000;
 let sampleMs = 0;
 let sampleFrames = 0;
@@ -82,11 +52,32 @@ export function isMobileRendering() { return Boolean(mobileRendering); }
 // A level changed in place: the address follows without a reload, so a reload or a shared link opens the same level.
 // With the path, or it would be taken from the page's <base>: the build's own folder, gone at the next deploy.
 export function replaceSearch(search) { history.replaceState(history.state, '', location.pathname + search); }
-export function gpuAdapter() { return globalThis.ManaGpuAdapter || ''; }
+let gpuName = '';
+export function gpuAdapter() { return gpuName; }
+// WebGPU gives a page only the maker and the family ("amd gcn-5"), the same for a big card and a laptop's built-in
+// graphics. WebGL's name for the card says which; it is taken only when it is the same maker's, as on a laptop with two
+// GPUs WebGL may be on the other.
+export function nameGpu(adapter, vendor) {
+    gpuName = adapter || 'unknown GPU';
+    try {
+        const gl = document.createElement('canvas').getContext('webgl');
+        const names = gl?.getExtension('WEBGL_debug_renderer_info');
+        const card = gl?.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '';
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
+        if (vendor && card.toLowerCase().includes(vendor.toLowerCase())) {
+            gpuName = `${gpuName}: ${card}`;
+        }
+    } catch {
+        // No WebGL: the family will do.
+    }
+    window.dispatchEvent(new CustomEvent('mana-gpu', { detail: gpuName }));
+    return gpuName;
+}
 // The sky shader: 0 simple gradients, 1 those plus the real star catalogue, 2 the full atmosphere. Phones start
 // simple; ?sky=simple|stars|full (or the page's Sky setting) picks one anywhere.
 const skyModes = { simple: 0, stars: 1, full: 2 };
 const skyOverride = new URLSearchParams(globalThis.location?.search || '').get('sky');
+export function isSkyChosen() { return skyOverride in skyModes; }
 export function getSkyMode() { return skyModes[skyOverride] ?? (mobileRendering ? 0 : 2); }
 export function getGpuParticleBudget() { return mobileRendering ? particleBudget : -1; }
 
@@ -166,8 +157,7 @@ export function gamepadName(slot) {
 }
 
 export function getDevicePixelRatio() {
-    // A phone's own 3 is more pixels than its GPU can shade; 1 left small text a blur. Slow phones step down from here.
-    return mobileRendering ? Math.min(1.5, window.devicePixelRatio || 1) : window.devicePixelRatio || 1;
+    return window.devicePixelRatio || 1;
 }
 
 // Reports both sizes, the way GLFW does on macOS: CSS pixels are the window size the UI lays out
@@ -176,15 +166,8 @@ export function getDevicePixelRatio() {
 function applyCanvasSize(cssWidth, cssHeight, deviceWidth, deviceHeight) {
     const logicalWidth = Math.max(1, Math.round(cssWidth));
     const logicalHeight = Math.max(1, Math.round(cssHeight));
-    lastCanvasSize = [cssWidth, cssHeight, deviceWidth, deviceHeight];
-    const scale = renderScales[renderScaleStep];
-    let width = Math.max(1, Math.floor(deviceWidth * scale));
-    let height = Math.max(1, Math.floor(deviceHeight * scale));
-    if (width * height > pixelBudget) {
-        const shrink = Math.sqrt(pixelBudget / (width * height));
-        width = Math.max(1, Math.floor(width * shrink));
-        height = Math.max(1, Math.floor(height * shrink));
-    }
+    const width = Math.max(1, Math.floor(deviceWidth));
+    const height = Math.max(1, Math.floor(deviceHeight));
     if (canvas.width === width && canvas.height === height &&
         lastLogicalWidth === logicalWidth && lastLogicalHeight === logicalHeight) return;
     if (canvas.width !== width) canvas.width = width;
@@ -192,7 +175,7 @@ function applyCanvasSize(cssWidth, cssHeight, deviceWidth, deviceHeight) {
     lastLogicalWidth = logicalWidth;
     lastLogicalHeight = logicalHeight;
     if (globalThis.ManaExports) {
-        globalThis.ManaExports.ManaGraphics.Code.Graphics.Browser.ManaBrowserInterop.OnResize(logicalWidth, logicalHeight, width, height);
+        globalThis.ManaExports.ManaGraphics.Code.Graphics.Browser.ManaBrowserInterop.OnResize(logicalWidth, logicalHeight, width, height, sceneShare(width, height));
     }
 }
 
@@ -231,7 +214,7 @@ export function observeResize() {
             const cssHeight = entry.contentRect.height;
             // Exact device pixels where the browser offers them (not Safari); rounding css * dpr
             // can land a pixel off and blur the whole frame by resampling.
-            const deviceBox = !mobileRendering && entry.devicePixelContentBoxSize && entry.devicePixelContentBoxSize[0];
+            const deviceBox = entry.devicePixelContentBoxSize && entry.devicePixelContentBoxSize[0];
             const width = deviceBox ? deviceBox.inlineSize : Math.round(cssWidth * dpr);
             const height = deviceBox ? deviceBox.blockSize : Math.round(cssHeight * dpr);
             applyCanvasSize(cssWidth, cssHeight, width, height);
@@ -453,9 +436,8 @@ export function startRenderLoop() {
         const dt = (now - last) / 1000.0;
         last = now;
         updateParticleBudget(dt * 1000);
-        updateRenderScale(dt * 1000);
         if (globalThis.ManaExports) {
-            globalThis.ManaExports.ManaGraphics.Code.Graphics.Browser.ManaBrowserInterop.OnFrame(dt);
+            globalThis.ManaExports.ManaGraphics.Code.Graphics.Browser.ManaBrowserInterop.OnFrame(dt, !document.hidden && !globalThis.ManaMenuOpen && !loadingShown);
             if (fpsLabel) {
                 fpsLabel.hidden = Boolean(document.hidden);
                 if (document.hidden || globalThis.ManaMenuOpen || dt <= 0 || dt > 5) {
@@ -503,11 +485,19 @@ export function failLoading(message) {
 }
 
 // Another level is coming, in the same page: a page with a loading screen for it shows that again.
+// Frames behind the loading screen are slow whatever the machine: they do not lower the quality.
+let loadingShown = Boolean(globalThis.ManaLoading);
+
 export function travelLoading(level) {
-    manaLoading()?.travel?.(level);
+    const loading = manaLoading();
+    if (loading?.travel) {
+        loadingShown = true;
+        loading.travel(level);
+    }
 }
 
 export function hideLoadingOverlay() {
+    loadingShown = false;
     const loading = manaLoading();
     if (loading) {
         loading.hide();

@@ -283,6 +283,19 @@ DDS (`ManaDds`, `ManaCore/Imaging/`): BC1-5 and 32-bit RGBA, read with every mip
 elsewhere -- the browser, phones, thumbnails -- `ManaImageCodec.Load` decodes level 0. Normal maps may be two-channel
 (BC5): `pbr_irradiance.wgsl` rebuilds z from x and y for every map.
 
+## Quality
+
+`ManaQuality` (ManaCore) is what the scene costs as one level, Low, Medium or High, read each frame: ambient occlusion,
+SMAA and depth of field (High only), the per-pixel sky, how far the sun's shadows reach (`ShadowShare`), and how far a
+game shows its scenery (`DrawShare`, which the game multiplies its own draw distance by). It starts from the GPU's name
+(`Detect`; phones keep their own profile and a `--command-file` run is always High), and a game's options screen or
+`MANA_QUALITY` sets `Choice`, which holds. In the browser `ManaAutoQuality` times the frames: over 45 ms for 2 s lowers the
+level, then the scene's resolution (75%, 55%, 40%); quick ones raise them; a lower resolution that did not help is given
+back, as the processor is what is slow. Changes are logged as `[Quality]` and shown on the page's GPU mark. Only the
+scene is scaled (`ManaSceneScale`): the canvas and the UI keep the screen's every pixel.
+
+To try a weak GPU on a PC that has built-in graphics as well: start Chrome with `--force_low_power_gpu`.
+
 ## Testing the web build
 
 GPU particle stress testing: `Tools/Automation/benchmark-gpu-particles.ps1` builds Release and sweeps the
@@ -304,9 +317,8 @@ from the catalog rather than a checkout, and files can be locked by Defender mid
 
 A slow machine: the console's `[WebGPU] adapter:` line says which GPU the page got (a laptop with two should get the fast
 one -- we ask for `high-performance` -- and "software fallback" means the CPU is drawing). The page's settings go lighter
-for weaker cards: Resolution 1080p/720p (`?resolution=`, a pixel budget the browser scales up). Full by default, and
-it lowers itself when frames stay slow (over 45 ms for 2 s: 75%, 55%, 40%; back up after 20 s of quick ones; logged as
-`[Quality]`, shown on the page's GPU mark; `?resolution=full` keeps it full),
+for weaker cards: Quality (`?quality=low|medium|high`; see "Quality"), Resolution 1080p/720p (`?resolution=`, a pixel
+budget for the scene; `full` keeps it full),
 Graphics Phone (`?rendering=mobile`), Sky Simple (`?sky=simple`). `[Hitch]` lines come at most every 30 frames, so a
 steady low frame rate shows as one line every few seconds.
 

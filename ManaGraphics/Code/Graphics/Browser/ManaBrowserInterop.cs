@@ -61,6 +61,26 @@ namespace ManaGraphics.Code.Graphics.Browser
         [JSImport("gpuAdapter", ModuleName)]
         internal static partial string GpuAdapter();
 
+        /// <summary>Names the GPU for the page from what WebGPU tells of it, more fully where WebGL knows the same one.</summary>
+        [JSImport("nameGpu", ModuleName)]
+        internal static partial string NameGpu(string adapter, string vendor);
+
+        /// <summary>The page asks for a resolution by its address, which slow frames then leave alone.</summary>
+        [JSImport("isResolutionChosen", ModuleName)]
+        internal static partial bool IsResolutionChosen();
+
+        /// <summary>The page's <c>?quality=</c>, or empty.</summary>
+        [JSImport("getQualityOption", ModuleName)]
+        internal static partial string GetQualityOption();
+
+        /// <summary>Tells the page (its console and its GPU mark) what the scene is drawn at.</summary>
+        [JSImport("reportQuality", ModuleName)]
+        internal static partial void ReportQuality(string level, double scale, double averageMilliseconds);
+
+        /// <summary>The page asks for a sky by its address (<c>?sky=</c>).</summary>
+        [JSImport("isSkyChosen", ModuleName)]
+        internal static partial bool IsSkyChosen();
+
         /// <summary>Sets the page address's query without reloading (<c>history.replaceState</c>).</summary>
         [JSImport("replaceSearch", ModuleName)]
         public static partial void ReplaceSearch(string search);
@@ -201,11 +221,11 @@ namespace ManaGraphics.Code.Graphics.Browser
         // globalThis (see main.js) rather than passing .NET delegates into the JSImport calls
         // above, which keeps the marshaling on both sides to plain primitives.
         [JSExport]
-        internal static void OnFrame(double deltaTimeSeconds)
+        internal static void OnFrame(double deltaTimeSeconds, bool counts)
         {
             // Pads have no events in the browser: read them fresh before the frame that uses them.
             ManaBrowserInputContext.Current?.PollGamepads();
-            ManaBrowserWindow.Current?.RaiseFrame(deltaTimeSeconds);
+            ManaBrowserWindow.Current?.RaiseFrame(deltaTimeSeconds, counts);
 
             // After the frame, not before: scroll is a one-frame delta in Silk.NET's model, so the
             // frame that just ran had to be the one that got to see it.
@@ -270,8 +290,9 @@ namespace ManaGraphics.Code.Graphics.Browser
         }
 
         [JSExport]
-        internal static void OnResize(int logicalWidth, int logicalHeight, int framebufferWidth, int framebufferHeight)
+        internal static void OnResize(int logicalWidth, int logicalHeight, int framebufferWidth, int framebufferHeight, double sceneShare)
         {
+            ManaSceneScale.Value = (float)sceneShare;
             ManaBrowserWindow.Current?.RaiseResize(logicalWidth, logicalHeight, framebufferWidth, framebufferHeight);
         }
     }

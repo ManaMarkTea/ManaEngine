@@ -13,6 +13,9 @@ namespace ManaGraphics.Code.Graphics.Pipelines
     {
         private ManaWebGpuSkybox? _skybox;
 
+        // The sky it was made for: a quality chosen in play makes another.
+        private int _skyboxMode;
+
         public ManaWebGpuSkyPass(ManaWebGpuDevice gpu)
             : base(gpu)
         {
@@ -26,11 +29,19 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         {
             get
             {
+                var mode = 2;
 #if MANA_BROWSER
-                return Browser.ManaBrowserInterop.GetSkyMode();
-#else
-                return 2;
+                mode = Browser.ManaBrowserInterop.GetSkyMode();
+                if (Browser.ManaBrowserInterop.IsSkyChosen())
+                {
+                    return mode;
+                }
 #endif
+                if (!ManaQuality.FullSky)
+                {
+                    return Math.Min(mode, 1);
+                }
+                return mode;
             }
         }
 
@@ -53,11 +64,18 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 return;
             }
 
+            var mode = Mode;
+            if (_skybox != null && _skyboxMode != mode)
+            {
+                _skybox.Dispose();
+                _skybox = null;
+            }
+            _skyboxMode = mode;
             _skybox ??= new ManaWebGpuSkybox(
                 Gpu, Gpu.DepthFormat,
                 ShaderPath,
                 moonPath: MoonTexturePath,
-                starCatalogue: Mode >= 1);
+                starCatalogue: mode >= 1);
 
             var scene = frame.Scene;
             _skybox.Draw(

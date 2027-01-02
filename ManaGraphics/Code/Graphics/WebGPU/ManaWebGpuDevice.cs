@@ -48,6 +48,9 @@ namespace ManaGraphics.Code.Graphics
             }
         }
 
+        /// <summary>Ambient occlusion, SMAA and depth of field are drawn: neither a phone nor a lower quality (<see cref="ManaCore.Graphics.ManaQuality"/>).</summary>
+        public static bool FullEffects => !UseMobileRendering && ManaCore.Graphics.ManaQuality.FullEffects;
+
         // MANA_PHONE=1: a computer draws with the phone profile, to see and measure what a phone will before it is on one.
         private static readonly bool AsPhone = Environment.GetEnvironmentVariable("MANA_PHONE") == "1";
 

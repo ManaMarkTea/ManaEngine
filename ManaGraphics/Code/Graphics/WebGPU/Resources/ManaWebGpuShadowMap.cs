@@ -74,7 +74,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             instance.CastsShadows && !instance.IsTransparent && !instance.AlwaysOnTop && instance.IncludeInEnvironmentCapture
             && instance.ShaderName != "ManaGridShader";
 
-        /// <summary>How far from the camera shadows reach this frame: <see cref="MaxShadowDistance"/>, or less in a small scene.</summary>
+        /// <summary>How far from the camera shadows reach this frame: <see cref="MaxShadowDistance"/>, or less in a small scene or at a lower quality.</summary>
         public float ShadowDistance { get; private set; } = MaxShadowDistance;
 
         private void Create(Device* device)
@@ -216,7 +216,7 @@ namespace ManaGraphics.Code.Graphics.Resources
             var hasFootprint = footprintMin.X <= footprintMax.X;
 
             // Rounded up to whole steps of 8 m, so the cascades do not breathe as the camera moves.
-            ShadowDistance = Math.Clamp(MathF.Ceiling((reach * 1.3f + 4.0f) / 8.0f) * 8.0f, 16.0f, MaxShadowDistance);
+            ShadowDistance = Math.Clamp(MathF.Ceiling((reach * 1.3f + 4.0f) / 8.0f) * 8.0f, 16.0f, MaxShadowDistance * ManaQuality.ShadowShare);
             var far = MathF.Min(camera.FarClipPlane, ShadowDistance);
             if (far <= near)
             {

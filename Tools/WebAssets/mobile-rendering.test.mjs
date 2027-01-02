@@ -21,7 +21,7 @@ function browser({ touch = 1, coarse = true, override = '' } = {}) {
             OnFrame() {}, OnResize: (...args) => sizes.push(args)
         } } } } } }
     };
-    runInNewContext(source + '\nglobalThis.api = { selectCanvas, observeResize, startRenderLoop, isMobileRendering, getDevicePixelRatio, getGpuParticleBudget };', context);
+    runInNewContext(source + '\nglobalThis.api = { selectCanvas, observeResize, startRenderLoop, isMobileRendering, isResolutionChosen, nameGpu, getDevicePixelRatio, getGpuParticleBudget };', context);
     const api = context.api;
     api.selectCanvas('#canvas'); api.observeResize(); api.startRenderLoop();
     resize([{ contentRect: { width: 402, height: 874 }, devicePixelContentBoxSize: [{ inlineSize: 1206, blockSize: 2622 }] }]);
@@ -32,8 +32,7 @@ function browser({ touch = 1, coarse = true, override = '' } = {}) {
 
 const mobile = browser();
 assert.equal(mobile.api.isMobileRendering(), true);
-assert.equal(mobile.api.getDevicePixelRatio(), 1);
-assert.deepEqual(mobile.sizes[0], [402, 874, 402, 874], 'exact physical size cannot bypass the mobile cap');
+assert.deepEqual(mobile.sizes[0], [402, 874, 1206, 2622, 0.5], 'a phone keeps every pixel for the UI and draws the scene at 1.5x');
 assert.equal(mobile.api.getGpuParticleBudget(), 20000);
 mobile.frames(100, 50);
 const reduced = mobile.api.getGpuParticleBudget();
@@ -56,14 +55,24 @@ for (const options of [{ touch: 0, coarse: false }, { touch: 10, coarse: false }
     const desktop = browser(options);
     assert.equal(desktop.api.isMobileRendering(), false);
     assert.equal(desktop.api.getDevicePixelRatio(), 3);
-    assert.deepEqual(desktop.sizes[0], [402, 874, 1206, 2622]);
+    assert.deepEqual(desktop.sizes[0], [402, 874, 1206, 2622, 1]);
     desktop.frames(100, 100);
     assert.equal(desktop.api.getGpuParticleBudget(), -1);
 }
 assert.equal(browser({ touch: 0, coarse: false, override: '?rendering=mobile' }).api.isMobileRendering(), true);
 const zoom = browser({ touch: 0, coarse: false });
 zoom.resize([{ contentRect: { width: 201, height: 437 }, devicePixelContentBoxSize: [{ inlineSize: 1206, blockSize: 2622 }] }]);
-assert.deepEqual(zoom.sizes.at(-1), [201, 437, 1206, 2622], 'logical resize is reported even when physical dimensions stay unchanged');
+assert.deepEqual(zoom.sizes.at(-1), [201, 437, 1206, 2622, 1], 'logical resize is reported even when physical dimensions stay unchanged');
+const budget = browser({ touch: 0, coarse: false, override: '?resolution=720' });
+assert.deepEqual(budget.sizes[0].slice(0, 4), [402, 874, 1206, 2622], 'a pixel budget leaves the canvas whole');
+assert.ok(Math.abs(1206 * 2622 * budget.sizes[0][4] ** 2 - 1280 * 720) < 1, 'and is what the scene is drawn with');
+assert.equal(budget.api.isResolutionChosen(), true);
+// WebGL's fuller name is taken for the same maker's card only.
+zoom.context.CustomEvent = class {};
+zoom.context.window.dispatchEvent = () => {};
+zoom.context.document.createElement = () => ({ getContext: () => ({ getExtension: () => null, getParameter: () => 'AMD Radeon Vega 8 Graphics' }) });
+assert.equal(zoom.api.nameGpu('amd gcn-5', 'amd'), 'amd gcn-5: AMD Radeon Vega 8 Graphics');
+assert.equal(zoom.api.nameGpu('nvidia lovelace', 'nvidia'), 'nvidia lovelace');
 const fps = browser();
 fps.frames(20, 50);
 assert.equal(fps.fpsLabel.textContent, '20.0 FPS', 'FPS measures delivered render frames');

@@ -966,6 +966,12 @@ namespace ManaGraphics.Code.Graphics
 
             CheckPendingEnvironmentMap();
 
+            // The quality was changed, by the player or by slow frames: the window is as it was, the scene another size.
+            if (surface.SceneSize != ManaSceneScale.Of(surface.Size))
+            {
+                Resize(surface.Size);
+            }
+
             // With the display's frames all in use this waits for one: time the frame spends doing nothing.
             var acquire = Stopwatch.StartNew();
             var acquired = surface.TryAcquire(out var surfaceTexture, out var surfaceView);

@@ -1,5 +1,6 @@
 #if MANA_BROWSER
 using System;
+using ManaCore.Graphics;
 using Silk.NET.Core.Contexts;
 using Silk.NET.Maths;
 using Silk.NET.Windowing;
@@ -78,15 +79,44 @@ namespace ManaGraphics.Code.Graphics.Browser
             FramebufferResize?.Invoke(_framebufferSize);
         }
 
-        internal void RaiseFrame(double deltaTimeSeconds)
+        internal void RaiseFrame(double deltaTimeSeconds, bool counts)
         {
             if (IsClosing)
             {
                 return;
             }
 
+            FitQuality((float)(deltaTimeSeconds * 1000.0), counts);
             Update?.Invoke(deltaTimeSeconds);
             Render?.Invoke(deltaTimeSeconds);
+        }
+
+        private ManaAutoQuality? _quality;
+        private ManaQualityLevel? _choice;
+
+        // The time between frames is the one measure that has the GPU's share in it; the browser tells nothing else.
+        private void FitQuality(float milliseconds, bool counts)
+        {
+            var changed = false;
+            if (_quality == null || _choice != ManaQuality.Choice)
+            {
+                if (_quality == null)
+                {
+                    ManaQuality.Choice ??= ManaQuality.Parse(ManaBrowserInterop.GetQualityOption());
+                }
+                _choice = ManaQuality.Choice;
+                var start = _choice ?? ManaQuality.Detected;
+                _quality ??= new ManaAutoQuality(start);
+                _quality.Restart(start, _choice != null, ManaBrowserInterop.IsResolutionChosen());
+                changed = true;
+            }
+            if (!_quality.Frame(milliseconds, counts) && !changed)
+            {
+                return;
+            }
+            ManaQuality.Automatic = _quality.Level;
+            ManaQuality.MeasuredSceneShare = _quality.Scale;
+            ManaBrowserInterop.ReportQuality(_quality.Level.ToString(), _quality.Scale * ManaSceneScale.Value, _quality.Average);
         }
 
         public void StartRenderLoop()

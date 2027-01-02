@@ -303,6 +303,11 @@ namespace ManaGraphics.Code.Graphics
                 _ => "unknown kind"
             };
             ManaCore.Diagnostics.ManaGpuInfo.Description = $"{name.Trim()} ({properties.BackendType}, {kind})";
+            // A scripted run draws the same whatever it runs on, and a phone has its own profile.
+            if (!ManaWebGpuDevice.DrawUnseen && !ManaWebGpuDevice.UseMobileRendering)
+            {
+                ManaCore.Graphics.ManaQuality.StartFor(ManaCore.Diagnostics.ManaGpuInfo.Description);
+            }
         }
 #endif
 
@@ -499,6 +504,29 @@ namespace ManaGraphics.Code.Graphics
             _deviceRequest?.TrySetCanceled();
         }
 
+        // The browser says no more than the maker and the family, unless it trusts the page; WebGL's name for the card
+        // is fuller, and is used when it is the same maker's.
+        private unsafe void DescribeAdapter()
+        {
+            var properties = new AdapterInfo();
+            _api.AdapterGetInfo(Adapter, &properties);
+            string[] words = [properties.Vendor.ToString(), properties.Architecture.ToString(), properties.Device.ToString(), properties.Description.ToString()];
+            var software = properties.AdapterType == AdapterType.CPU;
+            _api.AdapterInfoFreeMembers(properties);
+            var name = string.Join(" ", words.Where(word => !string.IsNullOrWhiteSpace(word)));
+            if (software)
+            {
+                name += " (software fallback)";
+            }
+            name = Browser.ManaBrowserInterop.NameGpu(name, words[0]);
+            ManaCore.Diagnostics.ManaGpuInfo.Description = name;
+            ManaConsole.WriteDiagnostic($"[WebGPU] adapter: {name}");
+            if (!ManaWebGpuDevice.UseMobileRendering)
+            {
+                ManaCore.Graphics.ManaQuality.StartFor(name);
+            }
+        }
+
         private unsafe bool OnAdapterResult(nint adapter)
         {
             if (_cancelled)
@@ -512,7 +540,7 @@ namespace ManaGraphics.Code.Graphics
             }
 
             Adapter = (Adapter*)adapter;
-            ManaCore.Diagnostics.ManaGpuInfo.Description = Browser.ManaBrowserInterop.GpuAdapter();
+            DescribeAdapter();
             _adapterRequest?.TrySetResult(true);
             return true;
         }

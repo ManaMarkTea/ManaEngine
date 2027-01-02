@@ -141,6 +141,7 @@ public static class TestRunner
         ("ManaEditor", "scene node editing", SceneNodeEditingChecks.Run),
         ("ManaEditor", "level downloads", LevelDownloadChecks.Run),
         ("ManaCore", "wind", WindChecks.Run),
+        ("ManaCore", "quality", QualityChecks.Run),
         ("ManaCore", "json formatting", JsonFormatChecks.Run),
         ("ManaCore", "asset catalog", AssetCatalogChecks.Run),
         ("Mana", "glTF support and camera framing", GltfSupportChecks.Run),

@@ -115,9 +115,10 @@ function installDownloadProgress() {
 }
 
 // --- Settings ----------------------------------------------------------------------------------------
-// Graphics choices live in the URL (?sky=, ?rendering=), which the engine reads once as it starts: changing one reloads
+// Graphics choices live in the URL (?quality=, ?sky=, ?rendering=), which the engine reads once as it starts: changing one reloads
 // the page with it, keeping the level. Unset means automatic -- phones get the light path, everything else the full one.
 const settings = [
+    { key: 'quality', label: 'Quality', options: [['', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] },
     { key: 'sky', label: 'Sky', options: [['', 'Automatic'], ['simple', 'Simple'], ['stars', 'Simple + real stars'], ['full', 'Full atmosphere']] },
     { key: 'rendering', label: 'Graphics', options: [['', 'Automatic'], ['mobile', 'Phone'], ['desktop', 'Desktop']] },
     { key: 'resolution', label: 'Resolution', options: [['', 'Full (lowers itself when slow)'], ['full', 'Full (never lower)'], ['1080', '1080p'], ['720', '720p']] }

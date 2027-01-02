@@ -404,7 +404,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
 
             // A quarter of the window's size, so a scene drawn finer than it has halos as wide.
-            var shrink = 4.0f * MathF.Max(1.0f, ManaSceneScale.Value);
+            var shrink = 4.0f * MathF.Max(1.0f, ManaSceneScale.Effective);
             var bloomWidth = (uint)Math.Max(1, (int)(framebufferSize.X / shrink));
             var bloomHeight = (uint)Math.Max(1, (int)(framebufferSize.Y / shrink));
 

@@ -179,7 +179,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             uniform.ProbeVolumeExtent = _probes.Volume.FrameExtent;
             // x on when the occlusion is drawn this frame (the pass decides the same way); zw the viewport to read it by.
             var occlusion = 0.0f;
-            if (scene.IrradianceSettings.AmbientOcclusion > 0.0f && !ManaWebGpuDevice.UseMobileRendering && !_drawingView)
+            if (scene.IrradianceSettings.AmbientOcclusion > 0.0f && ManaWebGpuDevice.FullEffects && !_drawingView)
             {
                 occlusion = 1.0f;
             }
@@ -238,8 +238,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (!_drawingView)
             {
                 _antiAliasing = scene.IrradianceSettings.AntiAliasing;
-                // SMAA is three more full-screen passes; on a phone's GPU FXAA, inside the tone map, costs nothing extra.
-                if (_antiAliasing == ManaAntiAliasing.Smaa && ManaWebGpuDevice.UseMobileRendering)
+                // SMAA is three more full-screen passes; on a phone's GPU, or a slow one, FXAA, inside the tone map, costs nothing extra.
+                if (_antiAliasing == ManaAntiAliasing.Smaa && !ManaWebGpuDevice.FullEffects)
                 {
                     _antiAliasing = ManaAntiAliasing.Fxaa;
                 }
@@ -348,7 +348,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (useHdr)
             {
                 // Two full-screen passes of many reads: more than a phone's GPU has to spare.
-                if (scene.DepthOfField is { Blur: > 0.0f } lens && !suspended && !ManaWebGpuDevice.UseMobileRendering)
+                if (scene.DepthOfField is { Blur: > 0.0f } lens && !suspended && ManaWebGpuDevice.FullEffects)
                 {
                     using (ManaFrameProfiler.Measure("GPU: Depth of Field"))
                     {
@@ -378,7 +378,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                         _smaa.Encode(encoder, _hdr, frame.Width, frame.Height);
                     }
                 }
-                else if (ManaSceneScale.Value != 1.0f)
+                else if (ManaSceneScale.Effective != 1.0f)
                 {
                     _hdr.EncodeFinished(encoder, _antiAliasing == ManaAntiAliasing.Fxaa);
                     _enlarging = true;

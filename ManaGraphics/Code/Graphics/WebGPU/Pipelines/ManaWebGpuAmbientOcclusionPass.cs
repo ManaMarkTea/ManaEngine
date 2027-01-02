@@ -103,7 +103,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 return;
             }
             var settings = frame.Scene.IrradianceSettings;
-            if (settings.AmbientOcclusion <= 0.0f || ManaWebGpuDevice.UseMobileRendering || frame.Width == 0 || frame.Height == 0)
+            if (settings.AmbientOcclusion <= 0.0f || !ManaWebGpuDevice.FullEffects || frame.Width == 0 || frame.Height == 0)
             {
                 if (_bound)
                 {
