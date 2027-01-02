@@ -1,6 +1,6 @@
 # ManaEngine
 
-ManaEngine is a C# renderer and game engine with a voxel-level editor. WebGPU is the graphics backend. The projects target .NET 10, Windows, and macOS (arm64).
+ManaEngine is a C# renderer and game engine with a voxel-level editor. WebGPU is the graphics backend. The projects target .NET 11, Windows, and macOS (arm64).
 
 ## Making a game
 
