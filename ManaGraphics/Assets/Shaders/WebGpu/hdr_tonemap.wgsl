@@ -184,14 +184,24 @@ fn scene_luma(color : vec3<f32>) -> f32 {
     return dot(sqrt(color), vec3<f32>(0.299, 0.587, 0.114));
 }
 
+// True when hdr_color is the tone-mapped picture already (fs_smooth), so each read of it is only a read.
+var<private> mapped_already : bool = false;
+
+fn picture(uv : vec2<f32>) -> vec3<f32> {
+    if (mapped_already) {
+        return textureSampleLevel(hdr_color, color_sampler, uv, 0.0).rgb;
+    }
+    return scene_color(uv);
+}
+
 fn fxaa(uv : vec2<f32>) -> vec3<f32> {
     let pixel_size = 1.0 / vec2<f32>(textureDimensions(hdr_color, 0u));
-    let center = scene_color(uv);
+    let center = picture(uv);
     let luma_center = scene_luma(center);
-    let nw = scene_luma(scene_color(uv + vec2<f32>(-1.0, -1.0) * pixel_size));
-    let ne = scene_luma(scene_color(uv + vec2<f32>(1.0, -1.0) * pixel_size));
-    let sw = scene_luma(scene_color(uv + vec2<f32>(-1.0, 1.0) * pixel_size));
-    let se = scene_luma(scene_color(uv + vec2<f32>(1.0, 1.0) * pixel_size));
+    let nw = scene_luma(picture(uv + vec2<f32>(-1.0, -1.0) * pixel_size));
+    let ne = scene_luma(picture(uv + vec2<f32>(1.0, -1.0) * pixel_size));
+    let sw = scene_luma(picture(uv + vec2<f32>(-1.0, 1.0) * pixel_size));
+    let se = scene_luma(picture(uv + vec2<f32>(1.0, 1.0) * pixel_size));
     let luma_min = min(luma_center, min(min(nw, ne), min(sw, se)));
     let luma_max = max(luma_center, max(max(nw, ne), max(sw, se)));
 
@@ -204,8 +214,8 @@ fn fxaa(uv : vec2<f32>) -> vec3<f32> {
     let reduction = max((nw + ne + sw + se) * (0.25 * 0.125), 1.0 / 128.0);
     let inverse_min = 1.0 / (min(abs(direction.x), abs(direction.y)) + reduction);
     direction = clamp(direction * inverse_min, vec2<f32>(-8.0), vec2<f32>(8.0)) * pixel_size;
-    let narrow = 0.5 * (scene_color(uv - direction / 6.0) + scene_color(uv + direction / 6.0));
-    let wide = narrow * 0.5 + 0.25 * (scene_color(uv - direction * 0.5) + scene_color(uv + direction * 0.5));
+    let narrow = 0.5 * (picture(uv - direction / 6.0) + picture(uv + direction / 6.0));
+    let wide = narrow * 0.5 + 0.25 * (picture(uv - direction * 0.5) + picture(uv + direction * 0.5));
     let luma_wide = scene_luma(wide);
     return select(wide, narrow, luma_wide < luma_min || luma_wide > luma_max);
 }
@@ -216,7 +226,15 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     return with_outline(fxaa(input.uv), input.uv);
 }
 
-// The tone-mapped scene alone, for SMAA to work on (it draws the outline itself, in its last pass).
+// The same over a picture fs_tonemap has made: FXAA reads five to nine points a pixel, and tone-mapping each of them was
+// most of its cost.
+@fragment
+fn fs_smooth(input : VertexOutput) -> @location(0) vec4<f32> {
+    mapped_already = true;
+    return with_outline(fxaa(input.uv), input.uv);
+}
+
+// The tone-mapped scene alone, for fs_smooth or SMAA to work on (each draws the outline itself, in its last pass).
 @fragment
 fn fs_tonemap(input : VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(scene_color(input.uv), 1.0);

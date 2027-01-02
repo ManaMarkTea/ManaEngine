@@ -181,6 +181,11 @@ namespace ManaGraphics.Code.Graphics
                 CompatibleSurface = Surface,
                 PowerPreference = PowerPreference.HighPerformance
             };
+            // MANA_GPU=integrated: a computer with two draws with its built-in one, to see and measure what a weak one will.
+            if (Environment.GetEnvironmentVariable("MANA_GPU") == "integrated")
+            {
+                options.PowerPreference = PowerPreference.LowPower;
+            }
 
             var self = GCHandle.Alloc(this);
             try

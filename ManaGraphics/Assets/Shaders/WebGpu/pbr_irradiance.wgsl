@@ -241,12 +241,18 @@ fn mana_perturb_normal(n : vec3<f32>, world_position : vec3<f32>, uv : vec2<f32>
     return normalize(mix(n, perturbed, saturate(strength)));
 }
 
+// By multiplying: pow() is several times dearer, and this runs for every light at every pixel.
+fn mana_fifth_power(value : f32) -> f32 {
+    let squared = value * value;
+    return squared * squared * value;
+}
+
 fn fresnel_schlick(cos_theta : f32, f0 : vec3<f32>) -> vec3<f32> {
-    return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - saturate(cos_theta), 5.0);
+    return f0 + (vec3<f32>(1.0) - f0) * mana_fifth_power(1.0 - saturate(cos_theta));
 }
 
 fn fresnel_schlick_roughness(cos_theta : f32, f0 : vec3<f32>, roughness : f32) -> vec3<f32> {
-    return f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * pow(1.0 - saturate(cos_theta), 5.0);
+    return f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * mana_fifth_power(1.0 - saturate(cos_theta));
 }
 
 fn distribution_ggx(n : vec3<f32>, h : vec3<f32>, roughness : f32) -> f32 {
@@ -412,20 +418,14 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     // shiny surface theirs were blobs in places the sky has nothing.
     var fill = vec3<f32>(0.0);
     for (var i = 0u; i < 4u; i = i + 1u) {
-        let light_pos = frame.light_positions[i].xyz;
-        let light_color = frame.light_colors[i].xyz;
-
-        let l = normalize(light_pos - input.world_position);
-        let h = normalize(v + l);
-        let distance = length(light_pos - input.world_position);
-        let attenuation = 1.0 / (distance * distance);
-        let radiance = light_color * attenuation;
-
-        let ndotl = max(dot(n, l), 0.0);
-        let f = fresnel_schlick(max(dot(h, v), 0.0), f0);
-        let kd = (vec3<f32>(1.0) - f) * (1.0 - metallic);
-        fill = fill + kd * vertex_albedo / PI * radiance * ndotl;
+        let to_light = frame.light_positions[i].xyz - input.world_position;
+        let attenuation = 1.0 / dot(to_light, to_light);
+        let l = to_light * sqrt(attenuation);
+        // dot(h, v) for the half vector h between two unit vectors, without building it.
+        let hdotv = sqrt(max(0.5 + 0.5 * dot(v, l), 0.0));
+        fill = fill + (vec3<f32>(1.0) - fresnel_schlick(hdotv, f0)) * frame.light_colors[i].xyz * (attenuation * max(dot(n, l), 0.0));
     }
+    fill = fill * vertex_albedo * ((1.0 - metallic) / PI);
 
     var direct = fill * shade;
 

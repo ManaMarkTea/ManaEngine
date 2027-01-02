@@ -52,6 +52,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
         private RenderPipeline* _enlargePipeline;
         private Texture* _finishedTexture;
         private TextureView* _finishedView;
+        // The tone-mapped scene FXAA reads, at the scene's size (fs_smooth).
+        private RenderPipeline* _smoothPipeline;
+        private BindGroup* _smoothBindGroup;
+        private Texture* _mappedTexture;
+        private TextureView* _mappedView;
         private BindGroup* _enlargeBindGroup;
         private Vector2D<int> _sceneSize;
 
@@ -227,7 +232,14 @@ namespace ManaGraphics.Code.Graphics.Renderers
             }
             if (_finishedView == null)
             {
-                CreateFinishedTarget();
+                var (texture, view, group) = CreatePictureTarget("Finished scene enlarged");
+                _finishedTexture = (Texture*)texture;
+                _finishedView = (TextureView*)view;
+                _enlargeBindGroup = (BindGroup*)group;
+            }
+            if (fxaa)
+            {
+                EncodeMapped(encoder);
             }
             var colorAttachment = new RenderPassColorAttachment
             {
@@ -239,9 +251,49 @@ namespace ManaGraphics.Code.Graphics.Renderers
             var passDescriptor = new RenderPassDescriptor { ColorAttachmentCount = 1, ColorAttachments = &colorAttachment };
             Gpu.PassTimer.Time("Tone Map", &passDescriptor);
             var pass = Api.CommandEncoderBeginRenderPass(encoder, &passDescriptor);
-            Draw(pass, fxaa);
+            if (fxaa)
+            {
+                DrawSmoothed(pass);
+            }
+            else
+            {
+                Draw(pass, fxaa: false);
+            }
             Api.RenderPassEncoderEnd(pass);
             Api.RenderPassEncoderRelease(pass);
+        }
+
+        /// <summary>The tone-mapped scene at its own size, for <see cref="DrawSmoothed"/>.</summary>
+        public void EncodeMapped(CommandEncoder* encoder)
+        {
+            if (_combineBindGroup == null)
+            {
+                return;
+            }
+            if (_smoothPipeline == null)
+            {
+                _smoothPipeline = CreatePipeline(_pipelineLayout, "fs_smooth", _surfaceFormat);
+            }
+            if (_mappedView == null)
+            {
+                var (texture, view, group) = CreatePictureTarget("Tone-mapped scene smoothed");
+                _mappedTexture = (Texture*)texture;
+                _mappedView = (TextureView*)view;
+                _smoothBindGroup = (BindGroup*)group;
+            }
+            EncodeTonemap(encoder, _mappedView);
+        }
+
+        /// <summary>FXAA over the picture of <see cref="EncodeMapped"/>, with the outline on top.</summary>
+        public void DrawSmoothed(RenderPassEncoder* renderPass)
+        {
+            if (_smoothPipeline == null || _smoothBindGroup == null)
+            {
+                return;
+            }
+            Api.RenderPassEncoderSetPipeline(renderPass, _smoothPipeline);
+            Api.RenderPassEncoderSetBindGroup(renderPass, 0, _smoothBindGroup, 0, null);
+            Api.RenderPassEncoderDraw(renderPass, 3, 1, 0, 0);
         }
 
         /// <summary>The picture of <see cref="EncodeFinished"/>, scaled to the pass.</summary>
@@ -256,7 +308,8 @@ namespace ManaGraphics.Code.Graphics.Renderers
             Api.RenderPassEncoderDraw(renderPass, 3, 1, 0, 0);
         }
 
-        private void CreateFinishedTarget()
+        // A picture in the window's format at the scene's size, and the group that reads it as the tone map reads the scene.
+        private (nint Texture, nint View, nint Group) CreatePictureTarget(string label)
         {
             var descriptor = new TextureDescriptor
             {
@@ -267,27 +320,27 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 MipLevelCount = 1,
                 SampleCount = 1
             };
-            _finishedTexture = Api.DeviceCreateTexture(Device, &descriptor);
-            if (_finishedTexture == null)
+            var texture = Api.DeviceCreateTexture(Device, &descriptor);
+            if (texture == null)
             {
-                throw new InvalidOperationException("Failed to create WebGPU finished scene texture.");
+                throw new InvalidOperationException("Failed to create WebGPU picture texture.");
             }
-            _finishedView = Api.TextureCreateView(_finishedTexture, null);
-            if (_finishedView == null)
+            var view = Api.TextureCreateView(texture, null);
+            if (view == null)
             {
-                throw new InvalidOperationException("Failed to create WebGPU finished scene texture view.");
+                throw new InvalidOperationException("Failed to create WebGPU picture texture view.");
             }
             var entries = stackalloc BindGroupEntry[5];
             entries[0] = new BindGroupEntry { Binding = 0, Sampler = _sampler };
-            entries[1] = new BindGroupEntry { Binding = 1, TextureView = _finishedView };
+            entries[1] = new BindGroupEntry { Binding = 1, TextureView = view };
             entries[2] = new BindGroupEntry { Binding = 2, TextureView = _bloomViewA }; // dummy
             entries[3] = new BindGroupEntry { Binding = 3, TextureView = _outlineMaskView };
             entries[4] = new BindGroupEntry { Binding = 4, Buffer = _gradeBuffer, Size = (ulong)sizeof(GradeUniform) };
             var groupDescriptor = new BindGroupDescriptor { Layout = _bindGroupLayout, EntryCount = 5, Entries = entries };
-            _enlargeBindGroup = CreateLabeledBindGroup("Finished scene enlarged", &groupDescriptor);
+            return ((nint)texture, (nint)view, (nint)CreateLabeledBindGroup(label, &groupDescriptor));
         }
 
-        private void ReleaseFinishedTarget()
+        private void ReleasePictureTargets()
         {
             if (_enlargeBindGroup != null)
             {
@@ -303,6 +356,21 @@ namespace ManaGraphics.Code.Graphics.Renderers
             {
                 Api.TextureRelease(_finishedTexture);
                 _finishedTexture = null;
+            }
+            if (_smoothBindGroup != null)
+            {
+                Api.BindGroupRelease(_smoothBindGroup);
+                _smoothBindGroup = null;
+            }
+            if (_mappedView != null)
+            {
+                Api.TextureViewRelease(_mappedView);
+                _mappedView = null;
+            }
+            if (_mappedTexture != null)
+            {
+                Api.TextureRelease(_mappedTexture);
+                _mappedTexture = null;
             }
         }
 
@@ -334,6 +402,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (_plainPipeline != null) Api.RenderPipelineRelease(_plainPipeline);
             if (_tonemapPipeline != null) Api.RenderPipelineRelease(_tonemapPipeline);
             if (_enlargePipeline != null) Api.RenderPipelineRelease(_enlargePipeline);
+            if (_smoothPipeline != null) Api.RenderPipelineRelease(_smoothPipeline);
             if (_gatherPipeline != null) Api.RenderPipelineRelease(_gatherPipeline);
             if (_shrinkPipeline != null) Api.RenderPipelineRelease(_shrinkPipeline);
             if (_blurVPipeline != null) Api.RenderPipelineRelease(_blurVPipeline);
@@ -470,7 +539,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
         private void ReleaseSceneTarget()
         {
-            ReleaseFinishedTarget();
+            ReleasePictureTargets();
             ReleaseBindGroups();
 
             if (_outlineMaskView != null)

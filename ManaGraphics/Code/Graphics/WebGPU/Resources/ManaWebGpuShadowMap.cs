@@ -10,12 +10,12 @@ namespace ManaGraphics.Code.Graphics.Resources
     internal sealed unsafe class ManaWebGpuShadowMap : ManaWebGpuDeviceObject
     {
         public const int CascadeCount = 3;
-        // Per cascade. 4096 on desktop (three Depth32 layers, about 200 MB); phones and the browser keep 2048, where memory and fill rate are tighter.
+        // Per cascade. 4096 on desktop (three Depth32 layers, about 200 MB); phones, the browser and a lower quality at the start keep 2048, where memory and fill rate are tighter.
         private static readonly uint Resolution = PickResolution();
 
         private static uint PickResolution()
         {
-            if (ManaWebGpuDevice.UseMobileRendering || OperatingSystem.IsBrowser())
+            if (ManaWebGpuDevice.UseMobileRendering || OperatingSystem.IsBrowser() || ManaQuality.Level != ManaQualityLevel.High)
             {
                 return 2048;
             }

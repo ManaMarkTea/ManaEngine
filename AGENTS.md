@@ -294,7 +294,13 @@ level, then the scene's resolution (75%, 55%, 40%); quick ones raise them; a low
 back, as the processor is what is slow. Changes are logged as `[Quality]` and shown on the page's GPU mark. Only the
 scene is scaled (`ManaSceneScale`): the canvas and the UI keep the screen's every pixel.
 
-To try a weak GPU on a PC that has built-in graphics as well: start Chrome with `--force_low_power_gpu`.
+To try a weak GPU on a PC that has built-in graphics as well: `MANA_GPU=integrated` (desktop; `profile_report` times each
+GPU pass there), or start Chrome with `--force_low_power_gpu`.
+
+On built-in graphics the cost is work per pixel, not draw calls, triangles or memory (Rally at Low: the processor took 7 ms
+of a 38 ms frame, and a seventh fewer triangles saved 0.3 ms). So in a shader that fills the screen: use a gather instead of
+several reads (`textureGatherCompare` in `include/shadows.wgsl`), skip a search when one read can say there is nothing to
+find (`include/outline_composite.wgsl`), and tone-map once before a filter that reads its neighbours (`fs_smooth`).
 
 ## Testing the web build
 

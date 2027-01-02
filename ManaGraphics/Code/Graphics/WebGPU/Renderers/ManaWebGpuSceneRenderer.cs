@@ -345,6 +345,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
 
             _retroActive = false;
             _enlarging = false;
+            _smoothing = false;
             if (useHdr)
             {
                 // Two full-screen passes of many reads: more than a phone's GPU has to spare.
@@ -383,6 +384,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     _hdr.EncodeFinished(encoder, _antiAliasing == ManaAntiAliasing.Fxaa);
                     _enlarging = true;
                 }
+                else if (_antiAliasing == ManaAntiAliasing.Fxaa)
+                {
+                    _hdr.EncodeMapped(encoder);
+                    _smoothing = true;
+                }
             }
 
             return !useHdr;
@@ -415,6 +421,9 @@ namespace ManaGraphics.Code.Graphics.Renderers
         /// <summary>The scene is not the window's size: its picture is finished already, at its own size.</summary>
         private bool _enlarging;
 
+        /// <summary>FXAA at the window's own size: the scene is tone-mapped already, and smoothed on its way to the window.</summary>
+        private bool _smoothing;
+
         /// <summary>Tone-maps the HDR scene into the surface pass the UI then draws over.</summary>
         public void DrawToneMap(RenderPassEncoder* pass)
         {
@@ -432,6 +441,11 @@ namespace ManaGraphics.Code.Graphics.Renderers
             if (_enlarging)
             {
                 _hdr.DrawEnlarged(pass);
+                return;
+            }
+            if (_smoothing)
+            {
+                _hdr.DrawSmoothed(pass);
                 return;
             }
             _hdr.Draw(pass, _antiAliasing == ManaAntiAliasing.Fxaa);

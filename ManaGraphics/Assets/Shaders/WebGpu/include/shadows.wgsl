@@ -95,18 +95,22 @@ fn mana_cascade_shadow(cascade : u32, relative : vec3<f32>, normal : vec3<f32>, 
     // A 3x3 tent of bilinear comparisons, done by hand over the 4x4 texels it touches: the comparison sampler is
     // Nearest (see CreateShadowMapResources), and plain nearest taps drew every edge as a staircase of texels.
     // Each texel's weight is how much of the tent covers it -- 1 inside, the fractional position at the rim.
+    // Four gathers, each of 2x2 texels: sixteen single reads were a third of the scene's time on built-in graphics.
     let texel = shadow_uv * map_size - vec2<f32>(0.5);
     let base = floor(texel);
     let f = texel - base;
-    var wx = array<f32, 4>(1.0 - f.x, 1.0, 1.0, f.x);
-    var wy = array<f32, 4>(1.0 - f.y, 1.0, 1.0, f.y);
-    var lit = 0.0;
-    for (var ix = 0; ix < 4; ix = ix + 1) {
-        for (var iy = 0; iy < 4; iy = iy + 1) {
-            let uv = (base + vec2<f32>(f32(ix - 1), f32(iy - 1)) + vec2<f32>(0.5)) / map_size;
-            lit = lit + wx[ix] * wy[iy] * textureSampleCompareLevel(shadow_map, shadow_sampler, uv, i32(cascade), shadow_depth);
-        }
-    }
+    let near = base / map_size;
+    let far = (base + vec2<f32>(2.0)) / map_size;
+    // A gather's order: left and right of the row with the larger v, then right and left of the other.
+    let a = textureGatherCompare(shadow_map, shadow_sampler, near, i32(cascade), shadow_depth);
+    let b = textureGatherCompare(shadow_map, shadow_sampler, vec2<f32>(far.x, near.y), i32(cascade), shadow_depth);
+    let c = textureGatherCompare(shadow_map, shadow_sampler, vec2<f32>(near.x, far.y), i32(cascade), shadow_depth);
+    let d = textureGatherCompare(shadow_map, shadow_sampler, far, i32(cascade), shadow_depth);
+    let g = vec2<f32>(1.0) - f;
+    let lit = dot(a, vec4<f32>(g.x, 1.0, g.y, g.x * g.y))
+        + dot(b, vec4<f32>(1.0, f.x, f.x * g.y, g.y))
+        + dot(c, vec4<f32>(g.x * f.y, f.y, 1.0, g.x))
+        + dot(d, vec4<f32>(f.y, f.x * f.y, f.x, 1.0));
 
     return lit / 9.0;
 }

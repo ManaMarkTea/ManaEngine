@@ -241,7 +241,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                             return;
                         }
 
-                        SaveScreenshotPng(readback.Result, copies.Width, copies.Height, copies.ScreenshotRowBytes, request.Path);
+                        SaveScreenshotPng(readback.Result, copies.Width, copies.Height, copies.ScreenshotRowBytes, Gpu.SurfaceFormat, request.Path);
                         request.Completion.TrySetResult();
                     }
                     catch (Exception ex)
@@ -252,7 +252,7 @@ namespace ManaGraphics.Code.Graphics.Renderers
                 TaskContinuationOptions.ExecuteSynchronously);
         }
 
-        private static void SaveScreenshotPng(byte[] readback, uint width, uint height, uint paddedRowBytes, string path)
+        private static void SaveScreenshotPng(byte[] readback, uint width, uint height, uint paddedRowBytes, TextureFormat format, string path)
         {
             var rowBytes = checked(width * BytesPerPixel);
             var pixels = new byte[rowBytes * height];
@@ -262,10 +262,13 @@ namespace ManaGraphics.Code.Graphics.Renderers
                     .CopyTo(new Span<byte>(pixels, (int)(y * rowBytes), (int)rowBytes));
             }
 
-            // The surface is Bgra8UnormSrgb; the codec wants RGBA.
-            for (var i = 0; i < pixels.Length; i += 4)
+            // The codec wants RGBA. Most windows are BGRA, but an AMD built-in GPU's can be RGBA already.
+            if (format is TextureFormat.BGRA8UnormSrgb or TextureFormat.BGRA8Unorm)
             {
-                (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+                for (var i = 0; i < pixels.Length; i += 4)
+                {
+                    (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+                }
             }
             ManaImageCodec.SavePng(new ManaImage((int)width, (int)height, pixels), path);
         }

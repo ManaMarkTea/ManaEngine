@@ -108,6 +108,10 @@ namespace ManaGraphics.Code.Graphics.Resources
             }
         }
 
+        // No frame takes this long: AMD's Vulkan driver now and then leaves a stray number for a time, and one of them
+        // drowned a whole profile. Such a frame is left out.
+        private const double LongestMs = 2000.0;
+
         // A pass the GPU skipped leaves zeros, or an end before its start.
         private static List<(string, double, double)> Read(string[] names, byte[] bytes, double msPerTick)
         {
@@ -127,7 +131,12 @@ namespace ManaGraphics.Code.Graphics.Resources
                 var end = Tick(bytes, i * 2 + 1);
                 if (start != 0 && end >= start)
                 {
-                    passes.Add((names[i], (start - origin) * msPerTick, (end - origin) * msPerTick));
+                    var ended = (end - origin) * msPerTick;
+                    if (ended > LongestMs)
+                    {
+                        return [];
+                    }
+                    passes.Add((names[i], (start - origin) * msPerTick, ended));
                 }
             }
             return passes;

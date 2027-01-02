@@ -31,12 +31,22 @@ namespace ManaGraphics.Code.Graphics.Pipelines
                 return;
             }
 
+            // Red with no alpha says nothing is outlined, so the tone map skips its search (include/outline_composite.wgsl).
+            var none = 1.0;
+            foreach (var mesh in frame.Meshes)
+            {
+                if (mesh.Instance.OutlineEnabled)
+                {
+                    none = 0.0;
+                    break;
+                }
+            }
             var colorAttachment = new RenderPassColorAttachment
             {
                 View = frame.OutlineMask,
                 LoadOp = LoadOp.Clear,
                 StoreOp = StoreOp.Store,
-                ClearValue = new Color { R = 0.0, G = 0.0, B = 0.0, A = 0.0 }
+                ClearValue = new Color { R = none, G = 0.0, B = 0.0, A = 0.0 }
             };
 
             var depthAttachment = new RenderPassDepthStencilAttachment
