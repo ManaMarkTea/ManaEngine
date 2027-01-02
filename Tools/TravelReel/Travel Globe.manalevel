@@ -1,0 +1,75 @@
+{
+  "format": "mana-level",
+  "version": 2,
+  "name": "Travel Globe",
+  "camera": {
+    "position": [14000000, 11000000, -9000000],
+    "rotation": [-0.5, 2.1, 0]
+  },
+  "sky": {
+    "mode": "Day"
+  },
+  "nodes": [
+    {
+      "id": "7d1f0a52c8e64b1f9a3de0b5c4412a01",
+      "name": "Earth",
+      "kind": "Planet",
+      "position": [0, 0, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "asset": "Assets/Planet/baseline.tif",
+      "planet": {
+        "patchesPerFaceEdge": 6,
+        "radius": 6371000,
+        "resolution": 24,
+        "heightExaggeration": 1,
+        "oceanResolution": 97,
+        "autoLodEnabled": true,
+        "nearOceanEnabled": false
+      },
+      "scripts": [
+        {
+          "id": "7d1f0a52c8e64b1f9a3de0b5c4412a02",
+          "type": "PlanetImagery",
+          "properties": {
+            "borderWidth": 1.8,
+            "borderColor": [0.5, 0.74, 0.95, 1],
+            "stateWidth": 1.1,
+            "stateColor": [0.25, 0.4, 0.55, 1],
+            "statesBelow": 30000,
+            "statesOf": "USA, CAN"
+          }
+        },
+        {
+          "id": "7d1f0a52c8e64b1f9a3de0b5c4412a0f",
+          "type": "PlanetPaint",
+          "properties": {
+            "relief": 1,
+            "reliefLightFrom": 315
+          }
+        }
+      ]
+    },
+    {
+      "id": "7d1f0a52c8e64b1f9a3de0b5c4412a03",
+      "name": "Sun",
+      "kind": "Group",
+      "position": [0, 0, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "scripts": [
+        {
+          "id": "7d1f0a52c8e64b1f9a3de0b5c4412a04",
+          "type": "Light",
+          "properties": {
+            "color": [1, 0.97, 0.92, 1],
+            "intensity": 2.4,
+            "lightType": "Directional",
+            "castsShadows": true,
+            "direction": [0, 0, 1]
+          }
+        }
+      ]
+    }
+  ]
+}
