@@ -25,7 +25,7 @@ game-mode formats.
 
 ## Build and run
 
-Install the .NET 10 SDK, then run these from the repository root:
+Install the .NET 11 SDK, then run these from the repository root:
 
 ```sh
 dotnet build
@@ -35,6 +35,11 @@ dotnet run --project ManaTests
 
 The headless tests do not require a GPU or window. See `AGENTS.md` for editor automation, browser builds, content
 formats, and additional test-running instructions.
+
+## Make a travel reel
+
+[Tools/TravelReel](Tools/TravelReel/README.md) turns a list of your trips into a vertical video on a turning globe. Its guide
+starts from nothing and needs no coding.
 
 ## License and third-party notices
 

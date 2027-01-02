@@ -22,6 +22,7 @@ These are development tools, not runtime dependencies unless a build explicitly 
 | `Sprites` | Reproduces the bow/arrow sprite assets (`make_bows.py`) and the sprite stack samples in `Content/Sprites/Stacks/` (`make_sprite_stacks.py`: small voxel models cut into slice sheets). |
 | `Terrain` | Reproduces the terrain layer atlases from the licensed material packs. |
 | `ThumbnailBaker` | Headless thumbnail executable called by web asset publishing. |
+| `TravelReel` | Films somebody's year of travel on the globe as a portrait video, from a file of their trips. Its `README.md` is a guide for anyone. |
 | `WebAssets` | Immutable asset catalogs, Pages/itch packaging, browser driver and their tests. |
 
 Removed obsolete initial-authoring tools:

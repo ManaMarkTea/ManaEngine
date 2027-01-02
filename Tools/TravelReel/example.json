@@ -1,0 +1,93 @@
+{
+  "title": "Travel example",
+  "year": "2030",
+  "headline": "MY YEAR, MAPPED",
+  "bpm": 72.58,
+  "beats": 36,
+  "music": {
+    "path": "Assets/Audio/Music/Pixel Peeker Polka - faster.wav",
+    "start": 0.387,
+    "volume": 0.85
+  },
+  "home": "den",
+  "rewind": [4.3, 5.9],
+  "finale": 23,
+  "labelSides": {
+    "den": "left"
+  },
+  "places": {
+    "den": ["Denver", 39.74, -104.99],
+    "bos": ["Boston", 42.36, -71.06],
+    "lis": ["Lisbon", 38.72, -9.14],
+    "por": ["Porto", 41.15, -8.61]
+  },
+  "trips": [
+    {
+      "month": 3,
+      "name": "BOSTON",
+      "when": "MAR 3–6",
+      "note": "3 NIGHTS",
+      "occasion": "A FRIEND'S WEDDING",
+      "from": 6,
+      "to": 11.5,
+      "legs": [
+        {
+          "from": "den",
+          "to": "bos",
+          "at": [6, 8],
+          "miles": 1754
+        },
+        {
+          "from": "bos",
+          "to": "den",
+          "at": [10, 11.5],
+          "miles": 1754
+        }
+      ]
+    },
+    {
+      "month": 9,
+      "name": "PORTUGAL",
+      "when": "SEP 10–20",
+      "note": "TEN DAYS",
+      "from": 12.5,
+      "to": 22.5,
+      "legs": [
+        {
+          "from": "den",
+          "to": "lis",
+          "at": [12.5, 15],
+          "miles": 4800
+        },
+        {
+          "from": "lis",
+          "to": "por",
+          "at": [16.5, 18],
+          "miles": 195,
+          "mode": "road",
+          "via": [[40.2, -8.4]]
+        },
+        {
+          "from": "por",
+          "to": "den",
+          "at": [20, 22.5],
+          "miles": 4750
+        }
+      ]
+    }
+  ],
+  "camera": [
+    [0, 35, -50, 16000, 8, 0.14],
+    [5, 41, -95, 8500, 16],
+    [8, 41, -90, 6500, 24],
+    [12.5, 42, -93, 7000, 20],
+    [15, 40, -9, 1500, 36],
+    [19.7, 40, -9, 1100, 40],
+    [23, 40, -72, 13500, 8, 0.1],
+    [36, 32, -40, 15500, 6, 0.1]
+  ],
+  "stats": {
+    "around": "HALF WAY AROUND THE EARTH",
+    "columns": [["4", "FLIGHTS"], ["2", "COUNTRIES"], ["13", "NIGHTS AWAY"]]
+  }
+}
