@@ -94,7 +94,7 @@ namespace ManaEditor.Code.Automation
                 {
                     throw new InvalidDataException("move: needs motion keyed by part.");
                 }
-                var tracks = new List<(ManaSceneNode Node, Vector3 Position, Vector3 Rotation, float[][] Frames)>();
+                var tracks = new List<(ManaSceneNode Node, Vector3 Position, Vector3 Rotation, Vector3 Scale, float[][] Frames)>();
                 var frames = 0;
                 foreach (var (part, track) in motion)
                 {
@@ -103,13 +103,13 @@ namespace ManaEditor.Code.Automation
                     {
                         node = FindPart(actor, part, "move");
                     }
-                    tracks.Add((node, node.Position, node.Rotation, track));
+                    tracks.Add((node, node.Position, node.Rotation, node.Scale, track));
                     frames = Math.Max(frames, track.Length);
                 }
                 var frame = 0;
                 void Apply()
                 {
-                    foreach (var (node, position, rotation, track) in tracks)
+                    foreach (var (node, position, rotation, scale, track) in tracks)
                     {
                         if (track.Length == 0)
                         {
@@ -119,6 +119,11 @@ namespace ManaEditor.Code.Automation
                         var key = track[Math.Min(frame, track.Length - 1)];
                         node.Position = position + new Vector3(key[0], key[1], key[2]);
                         node.Rotation = rotation + new Vector3(key[3], key[4], key[5]) * (MathF.PI / 180.0f);
+                        // A seventh number is its size, a share of the size it was placed at: 0 to 1 to pop in.
+                        if (key.Length > 6)
+                        {
+                            node.Scale = scale * MathF.Max(key[6], 0.001f);
+                        }
                     }
                 }
                 Apply();

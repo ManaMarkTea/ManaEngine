@@ -1,3 +1,4 @@
+using ManaCore.Loading;
 using Mana.Code.Nodes;
 using ManaCore.Diagnostics;
 using ManaCore.Graphics;
@@ -57,6 +58,22 @@ namespace Mana.Code.Automation
         private bool _recordClean;
         private bool _recordPaused;
         private int _recordFrame;
+        // record's settle: the scene is moved on a step, held still until nothing is loading, then filmed.
+        private bool _recordSettles;
+        private double _recordStep;
+        private bool _recordPosed;
+        private bool _recordStops;
+        private int _settledFrames;
+        private int _settleTimeouts;
+        // Frames of the take something loaded for, each a possible change in the picture; none after a full rehearsal.
+        private int _settleLoads;
+        private bool _settleLoaded;
+        // rehearse: the pose the camera is at, -1 before the first.
+        private int _rehearsedPose = -1;
+        private readonly System.Diagnostics.Stopwatch _settleClock = new();
+        // Frames drawn with nothing loading before one is filmed: what was just built has reached the GPU by then.
+        private const int SettledFramesNeeded = 3;
+        private const double SettleTimeoutSeconds = 20.0;
         private readonly List<Task> _recordTasks = new();
 
         // Glides under way (move_camera or sky with frames): each steps once a frame with an eased 0..1, and the
@@ -162,7 +179,21 @@ namespace Mana.Code.Automation
                 // Steps one at a time; a long hitch drops the backlog rather than racing to catch up.
                 _paceAhead = Math.Min(_paceAhead - pace, pace);
             }
-            if (!CaptureRecordedFrame())
+            if (_recordPosed)
+            {
+                FilmSettledFrame();
+                return;
+            }
+            if (_recordSettles && _recordFolder != null && !_recordPaused)
+            {
+                _recordPosed = true;
+                _settledFrames = 0;
+                _settleLoaded = false;
+                _settleClock.Restart();
+                ManaFilmWait.Take();
+                ManaTime.FixedFrameSeconds = 0.0;
+            }
+            else if (!CaptureRecordedFrame())
             {
                 // No frame was drawn for the last capture (a hidden or covered window draws nothing): hold the script
                 // until one is, or the take would run on without its frames.
@@ -671,18 +702,29 @@ namespace Mana.Code.Automation
                     Directory.CreateDirectory(command.Path);
                     _recordFolder = command.Path;
                     _recordFrame = 0;
-                    ManaTime.FixedFrameSeconds = 1.0 / (command.Frames > 0 ? command.Frames : 30);
+                    _recordStep = 1.0 / (command.Frames > 0 ? command.Frames : 30);
+                    _recordSettles = command.Settle;
+                    _settleTimeouts = 0;
+                    _settleLoads = 0;
+                    ManaFilmWait.Active = _recordSettles;
+                    ManaTime.FixedFrameSeconds = _recordStep;
                 }
                 _recordClean = command.Clean;
                 _recordPaused = command.Visible == false;
                 Mana.Code.UI.ManaEditorGizmos.FullWindowView = _recordClean;
             });
 
+            Register("rehearse", (command, _) => Rehearse(command));
+
             Register("stop_record", _ =>
             {
-                _recordFolder = null;
-                ManaTime.FixedFrameSeconds = null;
-                Mana.Code.UI.ManaEditorGizmos.FullWindowView = false;
+                if (_recordPosed)
+                {
+                    // This step's frame is still to be filmed.
+                    _recordStops = true;
+                    return;
+                }
+                StopRecording();
             });
 
             // The viewport's Post FX switch: screen effects while editing.
@@ -920,6 +962,104 @@ namespace Mana.Code.Automation
                 SetTime(timeOfDay);
             }
             return ManaCommandFlow.Next;
+        }
+
+        // The step is posed: films it once nothing has been loading for a few frames, or it has waited too long.
+        private void FilmSettledFrame()
+        {
+            var reason = ManaFilmWait.Take();
+            var late = _settleClock.Elapsed.TotalSeconds > SettleTimeoutSeconds;
+            if (reason != null && !_settleLoaded)
+            {
+                _settleLoaded = true;
+                _settleLoads++;
+            }
+            if (reason != null && !late)
+            {
+                _settledFrames = 0;
+                return;
+            }
+            _settledFrames++;
+            if (_settledFrames < SettledFramesNeeded && !late)
+            {
+                return;
+            }
+            if (!CaptureRecordedFrame())
+            {
+                return;
+            }
+            if (late && reason != null)
+            {
+                _settleTimeouts++;
+                ManaLog.WriteDiagnostic($"Command file: frame {_recordFrame - 1} filmed unsettled after {SettleTimeoutSeconds:0} s: {reason}");
+            }
+            _recordPosed = false;
+            ManaTime.FixedFrameSeconds = _recordStep;
+            if (_recordStops)
+            {
+                _recordStops = false;
+                StopRecording();
+            }
+        }
+
+        // Takes the camera to each pose of the take to come and waits there until all it needs has loaded, which then stays
+        // until the take ends.
+        private ManaCommandFlow Rehearse(ManaCommand command)
+        {
+            if (command.Motion is not { } motion || !motion.TryGetValue("camera", out var poses) || poses.Length == 0)
+            {
+                throw new InvalidDataException("rehearse: needs motion.camera, one [x, y, z, tx, ty, tz] a pose.");
+            }
+            var reason = ManaFilmWait.Take();
+            if (_rehearsedPose >= 0)
+            {
+                var late = _settleClock.Elapsed.TotalSeconds > SettleTimeoutSeconds;
+                if (reason != null && !late)
+                {
+                    _settledFrames = 0;
+                    return ManaCommandFlow.Retry;
+                }
+                _settledFrames++;
+                if (_settledFrames < SettledFramesNeeded && !late)
+                {
+                    return ManaCommandFlow.Retry;
+                }
+                if (reason != null)
+                {
+                    ManaLog.WriteDiagnostic($"Command file: pose {_rehearsedPose} rehearsed unsettled after {SettleTimeoutSeconds:0} s: {reason}");
+                }
+            }
+
+            _rehearsedPose++;
+            if (_rehearsedPose >= poses.Length)
+            {
+                _rehearsedPose = -1;
+                ManaLog.WriteDiagnostic($"Command file: rehearsed {poses.Length} poses");
+                return ManaCommandFlow.Next;
+            }
+            ManaFilmWait.Active = true;
+            ManaFilmWait.Keep = true;
+            var pose = poses[_rehearsedPose];
+            var camera = Context.World.MainCamera;
+            camera.Owner.Position = new Vector3(pose[0], pose[1], pose[2]);
+            LookAt(camera.Owner, new Vector3(pose[3], pose[4], pose[5]));
+            _settledFrames = 0;
+            _settleClock.Restart();
+            return ManaCommandFlow.Retry;
+        }
+
+        private void StopRecording()
+        {
+            if (_recordSettles)
+            {
+                ManaLog.WriteDiagnostic($"Command file: take settled, {_settleTimeouts} frames filmed before they were, {_settleLoads} loaded something");
+            }
+            _recordFolder = null;
+            _recordSettles = false;
+            ManaFilmWait.Active = false;
+            ManaFilmWait.Keep = false;
+            ManaTime.FixedFrameSeconds = null;
+            Mana.Code.UI.ManaEditorGizmos.FullWindowView = false;
         }
 
         /// <summary>Queues this frame of a take; false when it could not be (the last request is still waiting for a frame).</summary>

@@ -65,7 +65,19 @@ fn mana_haze(colour : vec3<f32>, world_position : vec3<f32>) -> vec3<f32> {
     // Only the stretch inside the air counts, so from orbit the samples are not spent on empty space.
     let eye = frame.camera_position.xyz - centre;
     let surface = world_position - centre;
-    let span = surface - eye;
+    let to_surface = surface - eye;
+    // Below sea level is water, not air: over a deep floor the ray ends where it meets the sea, or the whole depth counted
+    // as the thickest air and greyed the ocean by how deep each patch's height data put its floor.
+    var share = 1.0;
+    let eye_above = dot(eye, eye) - radius * radius;
+    if (eye_above > 0.0 && dot(surface, surface) < radius * radius) {
+        let along = dot(eye, normalize(to_surface));
+        let meets = along * along - eye_above;
+        if (meets > 0.0) {
+            share = clamp((-along - sqrt(meets)) / max(length(to_surface), 0.0001), 0.0, 1.0);
+        }
+    }
+    let span = to_surface * share;
     let span_length = length(span);
     if (span_length <= 0.0) {
         return colour;

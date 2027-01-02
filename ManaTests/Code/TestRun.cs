@@ -185,6 +185,8 @@ public static class TestRunner
         ("ManaEditor", "sprite assets", SpriteAssetChecks.Run),
         ("ManaEditor", "sprite asset dependencies", SpriteAssetDependencyChecks.Run),
         ("ManaGeoTools", "planet streaming and rebuild handoff", PlanetStreamingChecks.Run),
+        ("ManaGeoTools", "filming waits for the planet", FilmWaitChecks.Run),
+        ("ManaGeoTools", "a planet painted live", PlanetPaintChecks.Run),
         ("ManaGeoTools", "planet baseline", PlanetBaselineChecks.Run),
         ("ManaGeoTools", "flight traffic", FlightTrafficChecks.Run),
         ("ManaGeoTools", "planet water", PlanetWaterChecks.Run),

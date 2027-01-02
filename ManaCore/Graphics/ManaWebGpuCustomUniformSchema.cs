@@ -51,6 +51,12 @@ namespace ManaCore.Graphics
     {
         private const string DefaultShaderFileName = "pbr_irradiance.wgsl";
 
+        /// <summary>The PBR shader with a planet's ground painted from a picture of facts: lit, and drawn solid, as PBR is.</summary>
+        public const string PaintedEarthShader = "ManaPaintedEarthShader";
+
+        /// <summary>Whether a mesh is lit by pbr_irradiance.wgsl, under its own name or another's that includes it.</summary>
+        public static bool IsPbr(string? shaderName) => shaderName is null or "ManaPbrShader" or PaintedEarthShader;
+
         private static readonly Regex CustomUniformStructRegex = new(
             @"struct\s+CustomMaterialUniform\s*\{(?<body>.*?)\}\s*;",
             RegexOptions.Singleline | RegexOptions.Compiled);
@@ -90,6 +96,7 @@ namespace ManaCore.Graphics
                 ["ManaPlanetWaterShader"] = "planet_water.wgsl",
                 ["ManaPlanetRoadShader"] = "planet_road.wgsl",
                 ["ManaPbrShader"] = DefaultShaderFileName,
+                [PaintedEarthShader] = "painted_earth.wgsl",
                 ["ManaWaterShader"] = "water.wgsl",
             };
 

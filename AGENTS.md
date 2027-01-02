@@ -152,7 +152,8 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `post_fx` | `visible` | The viewport's Post FX switch: screen effects (a RetroFilter...) while editing; toggles without `visible` |
 | `depth_of_field` | `value` (blur, share of the picture's height, 0.008), `radius` (metres in focus), `visible` | A lens's depth of field over whatever is open; without `radius` it focuses on the camera's subject; `visible: false` takes it off |
 | `wireframe` | `visible`, `name` | The View menu's wireframe overlay on or off (toggles without `visible`); `name: "normals"` does the vertex normals |
-| `record` / `stop_record` | `path` (folder), `frames` (fps, 30), `clean`, `visible` | Saves every frame as `<path>/00000.jpg..` at a fixed step (1/fps a frame, so a slow save never speeds the game up); `record` with no path changes `clean`, and `visible: false` holds capture without ending the take. `Tools/Automation/sizzle.py` joins the takes of `Content/Scripts/Sizzle Reel.json` into an MP4 |
+| `record` / `stop_record` | `path` (folder), `frames` (fps, 30), `clean`, `visible`, `settle` | Saves every frame as `<path>/00000.jpg..` at a fixed step (1/fps a frame, so a slow save never speeds the game up); `record` with no path changes `clean`, and `visible: false` holds capture without ending the take. `settle: true` films each frame only once the planet's ground, lines and pictures have finished loading for it (`ManaFilmWait`), for films where waiting beats pop-in. `Tools/Automation/sizzle.py` joins the takes of `Content/Scripts/Sizzle Reel.json` into an MP4 |
+| `rehearse` | `motion.camera`, one `[x, y, z, tx, ty, tz]` a pose | Before a settling `record`: takes the camera to each pose and waits for all it needs, which then stays loaded, and as sharp, until the take ends (`ManaFilmWait.Keep`), so nothing changes detail as the camera zooms. `take settled, … N loaded something` in the log should be near 0 |
 | `play` / `stop_play` | | Enters and leaves play mode (F5) |
 | `teleport_player` | `position` | While playing, moves the character -- to look at a stretch of a level without walking there |
 | `walk_player` | `position` | While playing, walks the character to a world point as click-to-move does (turning to face the way) |
@@ -202,7 +203,7 @@ dotnet build ManaEditor -o Artifacts/AutomationBin      # a separate output, so 
 | `place` / `remove` | `name`, `path` (model or `.manaprefab`), `position`, `yaw` (degrees), `scale` / `name` (`*` clears) | Stories: puts a model, character or prefab in a never-saved "Story" scene (`StoryCommands`); characters start on `idle` |
 | `animate` / `walk` / `face` | `name`, `clip`, `loop`, `speed` / `position`, `frames`, `clip`, `background` / `target`, `frames` | Stories: plays a clip; walks there (walk clip, then idle; 1.4 m/s without frames); turns to face a point |
 | `title` | `name`, `path` (PNG), `position` (screen x, y in -1..1), `scale` (share of screen height), `visible` | Stories: a picture held in the scene just in front of the camera, so the retro filter pixelates it |
-| `talk` / `move` / `attach` / `detach` / `show` / `hide` | `name`, `poses` / `motion` / `parent`, `part`, `position`, `rotation`, `upright` / `effect`, `scale`, `position` | Stories: a face pose a frame; per-part offsets a frame; carry a prop on a part; switch meshes and lights on or off with a pixelfx puff |
+| `talk` / `move` / `attach` / `detach` / `show` / `hide` | `name`, `poses` / `motion` / `parent`, `part`, `position`, `rotation`, `upright` / `effect`, `scale`, `position` | Stories: a face pose a frame; per-part offsets a frame (`[x, y, z, rx, ry, rz]`, and a seventh number for its size, a share of the placed one); carry a prop on a part; switch meshes and lights on or off with a pixelfx puff |
 | `story_preview` | `path` (a story), `count` (one shot), `name` (`stop`, `clear`) | Stories: the Story Timeline panel's preview -- compiles the story's script and plays it live in the viewport with its sounds |
 | `overlay` | `name`, `path` (a picture), `position` ([width, height]), `size` (the story's frame), `motion.overlay` ([centre x, centre y, scale, opacity] a frame, frame pixels); `name: "*"` with `visible: false` clears | Stories: a caption or card drawn over everything, clean recordings included, sharp above the retro filter (`StoryOverlay`, the WebGPU context's `OverlayRoot`) |
 | `camera_track` / `light` / `stage_light` / `floor` | `motion.camera` ([x, y, z, tx, ty, tz, fov] a frame) / `name`, `position`, `color`, `value` (intensity), `radius`, `shadows` / `value` / `visible` | Stories: a per-frame camera path (shakes, zooms); a point light on the stage; the set's ambient, fill and soft glow (under 1) as a share of the level's own; the editor grid floor on or off |
@@ -713,9 +714,15 @@ dark when it casts shadows, which a click selects; the selected light's range as
   hands its children's tile to the merged patch when it covers it). Borders are never painted into the pictures (a
   painted line is a pixel wide: a smear kilometres across close up, and a white flash whenever a patch fell back to the
   whole picture): `PlanetBorderLayer` draws Natural Earth's coastlines and country borders (`borders`) and state lines
-  (`states`, below `statesBelow` km) as lines `borderWidth`/`stateWidth` pixels wide -- 10 m data on desktop, 50 m in the
+  (`states`, below `statesBelow` km, only the countries in `statesOf` when set: `USA, CAN`) as lines `borderWidth`/`stateWidth` pixels wide -- 10 m data on desktop, 50 m in the
   browser, cut into 10-degree cells over the visible half of the world, each thinned to its distance (100 m to 100 km
   between points).
+- **Painted planet:** a `PlanetPaint` script beside the `PlanetImagery` one colours the ground by height and depth, in relief,
+  instead of wearing a satellite picture: its colours, `relief` and `reliefLightFrom` show at once. The pictures are then of
+  facts (`PlanetFacts`: height, slope, share of land; from Terrarium's heights and Natural Earth's seas and lakes), made on
+  first sight and kept as `*.facts.png` in the same `Library/PlanetImagery/` (~1.2 MB each, about five a second), and
+  `painted_earth.wgsl` -- `pbr_irradiance.wgsl` built with `MANA_PAINTED` -- colours them as it draws. Bump
+  `PlanetFacts.Version` when what they hold changes; nothing needs making again for a colour.
 - **Planet lines** (`PlanetLineLayer`, the base of roads and borders): cells of lat/long lines loaded on a worker around
   the camera, laid on the drawn patches (`PlanetDrapedLineSet`), laid again on a worker when the patches under a cell change, rebuilt in one step when
   a cell's level of detail changes, and let go when the camera leaves. Lines are `draped_line.wgsl` ribbons with

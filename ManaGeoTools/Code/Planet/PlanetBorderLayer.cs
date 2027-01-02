@@ -22,7 +22,7 @@ namespace ManaGeoTools.Code.Planet
         // Below the roads (draped_line.wgsl's pull toward the camera): where a road follows a border the road wins.
         private const float TowardCamera = 0.003f;
 
-        private static readonly Lazy<Task<Dictionary<(int X, int Y), List<(int Class, (double Longitude, double Latitude)[] Points)>>>> Index =
+        private static readonly Lazy<Task<Dictionary<(int X, int Y), List<(int Class, string Country, (double Longitude, double Latitude)[] Points)>>>> Index =
             new(() => Task.Run(BuildIndex));
 
         protected override int MaxLoads => 3;
@@ -88,14 +88,23 @@ namespace ManaGeoTools.Code.Planet
             var lines = new List<(int Class, IReadOnlyList<(double Longitude, double Latitude)> Points)>();
             if (index.TryGetValue(key, out var pieces))
             {
-                foreach (var (lineClass, points) in pieces)
+                foreach (var (lineClass, country, points) in pieces)
                 {
+                    if (lineClass == States && !DrawsStatesOf(country))
+                    {
+                        continue;
+                    }
                     lines.Add((lineClass, Thin(points, spacing)));
                 }
             }
             // Cut finer where points are far apart, so the line follows hills between them; no finer than 300 m.
             var stepAngle = (float)(Math.Max(spacing, 300.0) / PlanetLoader.EarthRadiusMeters);
             return PlanetDrapedLineSet.From(lines, ClassCount, stepAngle);
+        }
+
+        private bool DrawsStatesOf(string country)
+        {
+            return string.IsNullOrWhiteSpace(imagery.StatesOf) || imagery.StatesOf.Contains(country, StringComparison.OrdinalIgnoreCase);
         }
 
         // Keeps a point once it is <paramref name="spacing"/> metres from the last kept one, and always both ends, so the
@@ -170,14 +179,14 @@ namespace ManaGeoTools.Code.Planet
 
         // Every ring, closed and cut where it crosses from one cell into the next (the crossing stays with the cell it
         // leaves, so the pieces join end to end).
-        private static Dictionary<(int X, int Y), List<(int Class, (double Longitude, double Latitude)[] Points)>> BuildIndex()
+        private static Dictionary<(int X, int Y), List<(int Class, string Country, (double Longitude, double Latitude)[] Points)>> BuildIndex()
         {
-            var index = new Dictionary<(int X, int Y), List<(int Class, (double Longitude, double Latitude)[] Points)>>();
+            var index = new Dictionary<(int X, int Y), List<(int Class, string Country, (double Longitude, double Latitude)[] Points)>>();
             var started = System.Diagnostics.Stopwatch.StartNew();
             var points = 0;
             foreach (var (lineClass, name) in new[] { (Countries, "admin_0_countries"), (States, "admin_1_states_provinces") })
             {
-                foreach (var ring in ReadRings(LinesFile(name)))
+                foreach (var (country, ring) in ReadRings(LinesFile(name)))
                 {
                     if (ring.Count < 2)
                     {
@@ -193,20 +202,20 @@ namespace ManaGeoTools.Code.Planet
                         var cell = CellOf(point);
                         if (cell != runCell)
                         {
-                            Add(index, runCell, lineClass, run);
+                            Add(index, runCell, lineClass, country, run);
                             run = new List<(double Longitude, double Latitude)> { point };
                             runCell = cell;
                         }
                     }
-                    Add(index, runCell, lineClass, run);
+                    Add(index, runCell, lineClass, country, run);
                 }
             }
             Console.WriteLine($"[Borders] {points:N0} points in {index.Count} cells, read in {started.Elapsed.TotalSeconds:0.0} s.");
             return index;
         }
 
-        private static void Add(Dictionary<(int X, int Y), List<(int Class, (double Longitude, double Latitude)[] Points)>> index,
-            (int X, int Y) cell, int lineClass, List<(double Longitude, double Latitude)> run)
+        private static void Add(Dictionary<(int X, int Y), List<(int Class, string Country, (double Longitude, double Latitude)[] Points)>> index,
+            (int X, int Y) cell, int lineClass, string country, List<(double Longitude, double Latitude)> run)
         {
             if (run.Count < 2)
             {
@@ -214,10 +223,10 @@ namespace ManaGeoTools.Code.Planet
             }
             if (!index.TryGetValue(cell, out var list))
             {
-                list = new List<(int Class, (double Longitude, double Latitude)[] Points)>();
+                list = new List<(int Class, string Country, (double Longitude, double Latitude)[] Points)>();
                 index[cell] = list;
             }
-            list.Add((lineClass, run.ToArray()));
+            list.Add((lineClass, country, run.ToArray()));
         }
 
         private static (int X, int Y) CellOf((double Longitude, double Latitude) point)
@@ -238,7 +247,7 @@ namespace ManaGeoTools.Code.Planet
             return "ne_10m_" + name;
         }
 
-        private static IEnumerable<IReadOnlyList<(double Longitude, double Latitude)>> ReadRings(string name)
+        private static IEnumerable<(string Country, IReadOnlyList<(double Longitude, double Latitude)> Ring)> ReadRings(string name)
         {
             var zip = ManaTexture.ResolveTexturePath(Path.Combine("Assets", "GeoData", name + ".zip"));
             if (!File.Exists(zip))
@@ -253,7 +262,23 @@ namespace ManaGeoTools.Code.Planet
             {
                 return [];
             }
-            return ShapefilePolygonReader.ReadRings(stream).ToList();
+            using var table = archive.GetEntry(name + ".dbf")?.Open();
+            List<string> countries = [];
+            if (table != null)
+            {
+                countries = DbfReader.ReadFieldValues(table, "ADM0_A3");
+            }
+            var rings = new List<(string Country, IReadOnlyList<(double Longitude, double Latitude)> Ring)>();
+            foreach (var (record, ring) in ShapefilePolygonReader.ReadRecordRings(stream))
+            {
+                var country = "";
+                if (record < countries.Count)
+                {
+                    country = countries[record];
+                }
+                rings.Add((country, ring));
+            }
+            return rings;
         }
     }
 }

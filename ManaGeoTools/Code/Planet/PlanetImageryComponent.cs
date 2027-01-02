@@ -1,3 +1,4 @@
+using ManaCore.Loading;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json.Serialization;
@@ -21,6 +22,8 @@ namespace ManaGeoTools.Code.Planet
 
         private const string GibsUrl = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi";
 
+        private const string FactsKey = "Facts";
+
         // Bumped when the painting changes, so every saved picture is made again.
         private const int PaintVersion = 3;
 
@@ -43,6 +46,9 @@ namespace ManaGeoTools.Code.Planet
 
         /// <summary>Height in km below which state lines show; above it the whole world's are a tangle.</summary>
         public float StatesBelow { get; set; } = 3000.0f;
+
+        /// <summary>Countries whose states are drawn, as three-letter codes ("USA, CAN"); empty for every country's.</summary>
+        public string StatesOf { get; set; } = "";
 
         public Vector4 BorderColor { get; set; } = new(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -99,6 +105,10 @@ namespace ManaGeoTools.Code.Planet
                 return;
             }
 
+            if (_work != null || _readyPath == null && _builtKey == null)
+            {
+                ManaFilmWait.Hold("the planet's picture");
+            }
             if (_work is { IsCompleted: true } finished)
             {
                 _work = null;
@@ -153,10 +163,22 @@ namespace ManaGeoTools.Code.Planet
             {
                 var split = spec.Key.IndexOf('/');
                 var folder = Path.Combine(CacheFolder, "Tiles", Safe(spec.Key[..split]));
-                var path = Path.Combine(folder, Safe(spec.Key[(split + 1)..]) + ".jpg");
+                var facts = spec.Key.StartsWith(FactsKey + "-", StringComparison.Ordinal);
+                var extension = ".jpg";
+                if (facts)
+                {
+                    extension = PlanetFacts.Extension;
+                }
+                var path = Path.Combine(folder, Safe(spec.Key[(split + 1)..]) + extension);
                 if (File.Exists(path))
                 {
                     ManaTexturePrefetch.Prepare(path);
+                    return path;
+                }
+
+                if (facts)
+                {
+                    SaveFacts(await PlanetFacts.BuildTileAsync(spec, cancellation).ConfigureAwait(false), path);
                     return path;
                 }
 
@@ -180,6 +202,16 @@ namespace ManaGeoTools.Code.Planet
                 Console.WriteLine($"[Imagery] Tile {spec.Key} failed: {ex.Message}");
                 return null;
             }
+        }
+
+        // Written beside and moved into place, so one cut short is never taken for finished.
+        private static void SaveFacts(ManaImage image, string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var part = path + "." + Environment.CurrentManagedThreadId + ".part.png";
+            ManaImageCodec.SavePng(image, part);
+            File.Move(part, path, overwrite: true);
+            ManaTexturePrefetch.Store(path, image);
         }
 
         public override void OnRemoved()
@@ -209,8 +241,15 @@ namespace ManaGeoTools.Code.Planet
             }
         }
 
+        // Painted rather than photographed: the pictures are of facts, and the shader colours them.
+        private bool Painted => Owner.GetComponent<PlanetPaintComponent>() is { Enabled: true };
+
         private string SettingsKey()
         {
+            if (Painted)
+            {
+                return $"{FactsKey}-{PictureWidth}-v{PlanetFacts.Version}";
+            }
             return $"{Layer}-{PictureWidth}-v{PaintVersion}";
         }
 
@@ -219,6 +258,10 @@ namespace ManaGeoTools.Code.Planet
             try
             {
                 Directory.CreateDirectory(CacheFolder);
+                if (key.StartsWith(FactsKey + "-", StringComparison.Ordinal))
+                {
+                    return await BuildFactsAsync(key, cancellation).ConfigureAwait(false);
+                }
                 var finished = Path.Combine(CacheFolder, Safe(key) + ".jpg");
                 if (File.Exists(finished))
                 {
@@ -259,6 +302,22 @@ namespace ManaGeoTools.Code.Planet
                 Status = $"No picture: {ex.Message}";
                 return null;
             }
+        }
+
+        private async Task<string?> BuildFactsAsync(string key, CancellationToken cancellation)
+        {
+            var path = Path.Combine(CacheFolder, Safe(key) + PlanetFacts.Extension);
+            if (File.Exists(path))
+            {
+                ManaTexturePrefetch.Prepare(path);
+                Status = "Painted, from the saved heights";
+                return path;
+            }
+            Status = "Gathering the planet's heights to paint";
+            Console.WriteLine($"[Imagery] {Status}");
+            SaveFacts(await PlanetFacts.BuildWholeAsync(PictureWidth, cancellation).ConfigureAwait(false), path);
+            Status = $"Painted, {PictureWidth} x {PictureWidth / 2}";
+            return path;
         }
 
         /// <summary>A small finished picture bundled with the app (Tools/Planet/make_starter_imagery.py), worn while the sharp one is made.</summary>

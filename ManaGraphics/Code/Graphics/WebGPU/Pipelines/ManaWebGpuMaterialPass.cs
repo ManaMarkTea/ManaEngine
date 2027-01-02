@@ -411,7 +411,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         // Drops none of its pixels, so it draws with the build that has no discard: a tiled GPU (Apple's, a phone's) then
         // finds what is in front before it lights anything, however the meshes are ordered.
         private static bool IsSolid(ManaRenderMeshInstance instance) =>
-            (instance.ShaderName is null or "ManaPbrShader") && !instance.IsTransparent && !instance.AlwaysOnTop
+            ManaWebGpuCustomUniformSchemaCache.IsPbr(instance.ShaderName) && !instance.IsTransparent && !instance.AlwaysOnTop
             && instance.OpacityMode == ManaOpacityMode.Opaque && instance.Fade >= 1.0f && instance.BuiltTo == null;
 
         private RenderPipeline* PipelineFor(ManaRenderMeshInstance instance) =>
@@ -464,6 +464,10 @@ namespace ManaGraphics.Code.Graphics.Pipelines
             {
                 moduleKey = shaderName + "#terrain";
                 defines = ["MANA_TERRAIN"];
+            }
+            if (shaderName == ManaWebGpuCustomUniformSchemaCache.PaintedEarthShader)
+            {
+                defines = [.. defines, "MANA_PAINTED"];
             }
             if (solid)
             {

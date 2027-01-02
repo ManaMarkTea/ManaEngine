@@ -28,6 +28,13 @@ namespace ManaGeoTools.Code.Shapefile
         /// </summary>
         public static IEnumerable<List<(double Longitude, double Latitude)>> ReadRings(Stream shpStream)
         {
+            return ReadRecordRings(shpStream).Select(entry => entry.Ring);
+        }
+
+        /// <summary>Every ring with the index of its record, which is its row in the paired .dbf.</summary>
+        public static IEnumerable<(int Record, List<(double Longitude, double Latitude)> Ring)> ReadRecordRings(Stream shpStream)
+        {
+            var record = -1;
             // Heap-allocated, not stackalloc -- this is an iterator method (uses yield return), and
             // stackalloc'd memory can't safely survive across a yield boundary.
             var header = new byte[100];
@@ -60,6 +67,7 @@ namespace ManaGeoTools.Code.Shapefile
 
                 // Content length is in 16-bit words, big-endian; excludes the record header itself.
                 var contentLengthBytes = BinaryPrimitives.ReadInt32BigEndian(recordHeader.AsSpan(4, 4)) * 2;
+                record++;
                 var content = new byte[contentLengthBytes];
                 ReadExact(shpStream, content);
 
@@ -97,7 +105,7 @@ namespace ManaGeoTools.Code.Shapefile
                     }
                     if (ring.Count > 0)
                     {
-                        yield return ring;
+                        yield return (record, ring);
                     }
                 }
             }

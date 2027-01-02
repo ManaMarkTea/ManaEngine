@@ -1,3 +1,4 @@
+using ManaCore.Loading;
 using System.Text;
 using ManaCore.Diagnostics;
 using ManaCore.Graphics;
@@ -66,6 +67,10 @@ namespace ManaGraphics.Code.Graphics.Resources
 
         // Indexes, for the size-proportional cost of a burst of large terrain patches.
         private const ulong MaxSceneMeshIndexUploadsPerFrame = 4_000_000;
+
+        // The same while filming, which waits for every mesh: still bounded, so the driver keeps up.
+        private const double MaxSceneMeshUploadMillisecondsPerFrameFilming = 60.0;
+        private const ulong MaxSceneMeshIndexUploadsPerFrameFilming = 24_000_000;
 
         // In-place rewrites at least this big wait for budget like new meshes do.
         private const ulong BudgetedInPlaceIndexes = 60_000;
@@ -331,6 +336,11 @@ namespace ManaGraphics.Code.Graphics.Resources
             // Not held on to: a mesh let go of here is let go of.
             nextSceneMeshes.Clear();
 
+            if (deferredCount > 0)
+            {
+                ManaFilmWait.Hold("meshes on their way to the GPU");
+            }
+
             if (uploadedCount > rewrittenCount || removedCount > 0 || deferredCount > 0)
             {
                 var residentIndexes = _sceneMeshes.Sum(mesh => mesh.Mesh.IndexCount);
@@ -355,8 +365,14 @@ namespace ManaGraphics.Code.Graphics.Resources
                 return false;
             }
 
-            return uploadClock.Elapsed.TotalMilliseconds >= MaxSceneMeshUploadMillisecondsPerFrame
-                || uploadedIndexes >= MaxSceneMeshIndexUploadsPerFrame;
+            var milliseconds = MaxSceneMeshUploadMillisecondsPerFrame;
+            var indexes = MaxSceneMeshIndexUploadsPerFrame;
+            if (ManaFilmWait.Active)
+            {
+                milliseconds = MaxSceneMeshUploadMillisecondsPerFrameFilming;
+                indexes = MaxSceneMeshIndexUploadsPerFrameFilming;
+            }
+            return uploadClock.Elapsed.TotalMilliseconds >= milliseconds || uploadedIndexes >= indexes;
         }
 
         private static string FormatSceneMeshDelta(ManaRenderMeshInstance instance, string key, uint? oldIndexes, uint? newIndexes)

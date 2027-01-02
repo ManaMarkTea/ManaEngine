@@ -93,7 +93,7 @@ namespace ManaGraphics.Code.Graphics.Pipelines
         /// <summary>What the prepass draws: opaque and cut-out PBR surfaces, the ones that read the occlusion back.</summary>
         public static bool Occludes(ManaRenderMeshInstance instance) =>
             !instance.IsTransparent && !instance.AlwaysOnTop && !instance.Unlit
-            && (instance.ShaderName == null || instance.ShaderName == "ManaPbrShader");
+            && ManaWebGpuCustomUniformSchemaCache.IsPbr(instance.ShaderName);
 
         public override void Prepare(ManaWebGpuFrame frame)
         {

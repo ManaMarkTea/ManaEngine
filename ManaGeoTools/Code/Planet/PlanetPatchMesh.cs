@@ -250,11 +250,42 @@ namespace ManaGeoTools.Code.Planet
             {
                 return detail.Map(u, globalUv.Y);
             }
-            return new Vector2(u, 1.0f - globalUv.Y);
+            return AwayFromPole(new Vector2(u, 1.0f - globalUv.Y));
+        }
+
+        /// <summary>A whole picture's coordinate (v up), gathered onto one longitude next to a pole.</summary>
+        // Every longitude meets at a pole, so a screen pixel there spans the picture's whole width and is drawn from its
+        // smallest mip: a dot of the picture's average colour, mixed with the opposite pole's. The last degrees gather onto
+        // one longitude and stop short of the picture's edge; both poles are one plain colour there.
+        public static Vector2 AwayFromPole(Vector2 coordinate)
+        {
+            const float gatherFrom = 86.0f;
+            const float gatherTo = 89.0f;
+            const float edge = 0.01f;
+            var latitude = MathF.Abs(coordinate.Y - 0.5f) * 180.0f;
+            if (latitude <= gatherFrom)
+            {
+                return coordinate;
+            }
+            var t = Math.Clamp((latitude - gatherFrom) / (gatherTo - gatherFrom), 0.0f, 1.0f);
+            return new Vector2(float.Lerp(coordinate.X, 0.5f, t * t * (3.0f - 2.0f * t)), Math.Clamp(coordinate.Y, edge, 1.0f - edge));
         }
 
         private void ApplyImagery(ManaMaterial material)
         {
+            // A picture of facts is coloured by the shader that knows how to read one.
+            var painted = PlanetFacts.IsFacts(ImageryPath);
+            if (painted != material.Shader is ManaPaintedEarthShader)
+            {
+                if (painted)
+                {
+                    material.Shader = new ManaPaintedEarthShader(Context);
+                }
+                else
+                {
+                    material.Shader = new ManaPbrShader(Context);
+                }
+            }
             if (ImageryPath == null)
             {
                 material.Albedo.TextureValue = null;

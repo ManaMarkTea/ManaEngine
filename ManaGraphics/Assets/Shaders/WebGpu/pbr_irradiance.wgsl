@@ -344,6 +344,12 @@ fn fs_main(input : VertexOutput) -> @location(0) vec4<f32> {
     alpha = object.material_albedo.a;
 #endif
 
+#if MANA_PAINTED
+    // A planet painted from a picture of facts (painted_earth.wgsl, which includes this).
+    vertex_albedo = mana_painted_ground(sampled, input.world_position) * material_albedo_linear;
+    alpha = object.material_albedo.a;
+#endif
+
     // Two-sided sheets (cloth) light whichever side faces the camera.
     let interpolated_n = normalize(input.world_normal);
     let back_side = object.parallax.y > 0.5 && dot(interpolated_n, frame.camera_position.xyz - input.world_position) < 0.0;

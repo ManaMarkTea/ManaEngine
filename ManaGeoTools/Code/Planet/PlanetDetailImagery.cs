@@ -1,3 +1,4 @@
+using ManaCore.Loading;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Mana;
@@ -27,6 +28,12 @@ namespace ManaGeoTools.Code.Planet
         public const int MaxTiles = 16;
         private const int KeepTiles = 24;
         private const int MaxFetches = 3;
+
+        // While filming every sharp picture the camera can see is worn, and waited for.
+        private const int MaxTilesFilming = 220;
+        private const int MaxFetchesFilming = 8;
+        // Ground outside the picture by this much is taken as in it, so a pan finds it ready.
+        private const float ViewMargin = 0.1f;
 
         // Past this latitude a tile's box is mostly longitude; the whole picture serves the poles.
         private const float MaxLatitude = 80.0f;
@@ -79,7 +86,7 @@ namespace ManaGeoTools.Code.Planet
         /// </summary>
         public void Update(PlanetNode planet, CameraComponent camera, string settingsKey, int wholeWidth, bool enabled = true)
         {
-            if (planet.ImageryPath == null || _clock.Elapsed.TotalSeconds - _lastUpdate < UpdateSeconds)
+            if (planet.ImageryPath == null || (_clock.Elapsed.TotalSeconds - _lastUpdate < UpdateSeconds && !ManaFilmWait.Active))
             {
                 return;
             }
@@ -92,6 +99,7 @@ namespace ManaGeoTools.Code.Planet
 
             if (planet.TryGetLeafMeshes() is not { } meshes || !Matrix4x4.Invert(planet.WorldTransform, out var worldToLocal))
             {
+                ManaFilmWait.Hold("sharp pictures");
                 return;
             }
 
@@ -107,6 +115,26 @@ namespace ManaGeoTools.Code.Planet
             var pixelAngle = 2.0f * MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360.0f) / screenHeight;
             var wholeMetresPerPixel = 2.0f * MathF.PI * radius / MathF.Max(1, wholeWidth);
             var tileSize = TileCubeSize(planet.PatchesPerFaceEdge, radius);
+            var reach = wholeMetresPerPixel / (pixelAngle * 1.5f);
+            var maxTiles = MaxTiles;
+            var keepTiles = KeepTiles;
+            Func<Vector3, float, bool>? sees = null;
+            planet.TooWideForPicture = null;
+            if (ManaFilmWait.Active && enabled)
+            {
+                maxTiles = MaxTilesFilming;
+                keepTiles = MaxTilesFilming;
+                var aspect = 1.0f;
+                if (camera.Context.Window is { } screen && screen.Size.Y > 0)
+                {
+                    aspect = (float)screen.Size.X / screen.Size.Y;
+                }
+                var forward = Vector3.Normalize(Vector3.TransformNormal(camera.Owner.Forward, worldToLocal));
+                sees = View(cameraLocal, forward, camera.FieldOfViewDegrees, aspect, radius);
+                var inView = sees;
+                planet.TooWideForPicture = (width, centre, size) =>
+                    width > tileSize * 1.001f && Vector3.Distance(cameraLocal, centre) - size < reach && inView(centre, size);
+            }
 
             var candidates = new List<(PlanetPatchMesh Mesh, PlanetImageryTileSpec? Spec, float Distance)>(meshes.Length);
             foreach (var mesh in meshes)
@@ -114,9 +142,14 @@ namespace ManaGeoTools.Code.Planet
                 var spec = TileFor(mesh, tileSize, radius, settingsKey);
                 var distance = Vector3.Distance(cameraLocal, CenterOf(mesh) * radius);
                 // Worth more than the whole picture only where a screen pixel covers less ground than one of its pixels.
-                if (!enabled || (spec != null && distance * pixelAngle * 1.5f > wholeMetresPerPixel))
+                if (!enabled || (spec != null && distance > reach))
                 {
                     spec = null;
+                }
+                // Out of the picture: left as it is.
+                if (spec != null && sees != null && !sees(CenterOf(mesh) * radius, (mesh.MaxU - mesh.MinU) * radius))
+                {
+                    continue;
                 }
                 candidates.Add((mesh, spec, distance));
             }
@@ -168,7 +201,7 @@ namespace ManaGeoTools.Code.Planet
                 ForgetUnwantedTiles(order, worn);
             }
 
-            StartFetches(order);
+            StartFetches(order, maxTiles, keepTiles);
 
             var changes = new List<(PlanetPatchMesh Mesh, PlanetImageryDetail? Detail)>();
             foreach (var (mesh, spec, _) in candidates)
@@ -182,10 +215,15 @@ namespace ManaGeoTools.Code.Planet
                 PlanetImageryDetail? wanted = null;
                 if (spec != null && order.TryGetValue(spec.Key, out var rank) && _tiles.TryGetValue(spec.Key, out var tile) && tile.Detail != null)
                 {
-                    if (rank < MaxTiles || (current?.Key == spec.Key && rank < KeepTiles))
+                    if (rank < maxTiles || (current?.Key == spec.Key && rank < keepTiles))
                     {
                         wanted = tile.Detail;
                     }
+                }
+                // A rehearsed take: once sharp, sharp to its end.
+                if (ManaFilmWait.Keep && wanted == null)
+                {
+                    continue;
                 }
                 if (current?.Key != wanted?.Key)
                 {
@@ -198,6 +236,35 @@ namespace ManaGeoTools.Code.Planet
             {
                 planet.DressDetail(changes, mesh => _dressing.TryRemove(mesh, out _));
             }
+            if (!_dressing.IsEmpty || changes.Count > 0 || _tiles.Values.Any(tile => tile.Work != null && tile.Path == null && !tile.Failed))
+            {
+                ManaFilmWait.Hold("sharp pictures");
+            }
+        }
+
+        /// <summary>
+        /// Whether a ball about a planet-local point is in the picture: within the cone round the frame's corners, and not
+        /// behind the planet's horizon.
+        /// </summary>
+        public static Func<Vector3, float, bool> View(Vector3 camera, Vector3 forward, float fieldOfViewDegrees, float aspect, float radius)
+        {
+            var half = MathF.Tan(fieldOfViewDegrees * MathF.PI / 360.0f);
+            var cone = MathF.Atan(half * MathF.Sqrt(1.0f + aspect * aspect)) + ViewMargin;
+            var height = camera.Length();
+            var below = camera / height;
+            var horizon = MathF.Acos(Math.Clamp(radius / height, 0.0f, 1.0f));
+            return (centre, size) =>
+            {
+                var away = centre - camera;
+                var distance = away.Length();
+                if (distance <= size)
+                {
+                    return true;
+                }
+                var off = MathF.Acos(Math.Clamp(Vector3.Dot(away / distance, forward), -1.0f, 1.0f));
+                var round = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(centre), below), -1.0f, 1.0f));
+                return off - MathF.Asin(size / distance) < cone && round - size / radius < horizon;
+            };
         }
 
         // The browser's files are raw pixels in the wasm heap, so a tile the camera has left is deleted and fetched
@@ -232,14 +299,19 @@ namespace ManaGeoTools.Code.Planet
 
         // Nearest tiles first, a few at a time; a failed one is not asked for again this run. A download for a place the
         // camera has left is called off (it starts again if the camera comes back), so the nearest ones are not kept waiting.
-        private void StartFetches(Dictionary<string, int> order)
+        private void StartFetches(Dictionary<string, int> order, int maxTiles, int keepTiles)
         {
+            var maxFetches = MaxFetches;
+            if (ManaFilmWait.Active)
+            {
+                maxFetches = MaxFetchesFilming;
+            }
             var running = 0;
             foreach (var tile in _tiles.Values)
             {
                 if (tile.Work is { IsCompleted: false })
                 {
-                    if (!order.TryGetValue(tile.Spec.Key, out var wanted) || wanted >= KeepTiles)
+                    if (!order.TryGetValue(tile.Spec.Key, out var wanted) || wanted >= keepTiles)
                     {
                         tile.Cancel?.Cancel();
                         tile.Cancel = null;
@@ -263,7 +335,7 @@ namespace ManaGeoTools.Code.Planet
 
             foreach (var (key, rank) in order.OrderBy(pair => pair.Value))
             {
-                if (running >= MaxFetches || rank >= MaxTiles)
+                if (running >= maxFetches || rank >= maxTiles)
                 {
                     break;
                 }

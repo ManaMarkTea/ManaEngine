@@ -92,6 +92,9 @@ namespace Mana.Code.Automation
         // record: Path is a new folder of frames (omit it while recording to change clean/visible), Frames the frame
         // rate (30), Clean drops the panels, Visible false holds capture (a level loading) without ending the take.
 
+        /// <summary>record: film each frame only once nothing is still loading in the background (a planet's ground, lines and pictures).</summary>
+        public bool Settle { get; set; }
+
         /// <summary>gizmos: whether editor helpers (axes, selection, markers) show -- off for a picture.</summary>
         public bool? Visible { get; set; }
 

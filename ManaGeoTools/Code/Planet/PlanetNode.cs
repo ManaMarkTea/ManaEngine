@@ -1,3 +1,4 @@
+using ManaCore.Loading;
 using static ManaGeoTools.Code.Planet.PlanetPatchGeometry;
 using static ManaGeoTools.Code.Planet.PlanetPatchPlanner;
 using System.Collections.Concurrent;
@@ -204,12 +205,15 @@ namespace ManaGeoTools.Code.Planet
 
         // Merges started a frame; the rest are picked up next frame.
         private const int AutoLodMergesPerFrame = 2;
+        private const int AutoLodChangesPerFrameFilming = 16;
 
         // Vertices across a split's child until its own data arrives.
         private const int SplitPlaceholderResolution = 33;
 
         // Screen pixels between terrain samples that still read as full detail; each step of two is a quarter the vertices.
         private const float AutoLodPixelsPerSample = 4.0f;
+        // While filming: fine enough that a patch changing detail is not seen to.
+        private const float AutoLodPixelsPerSampleFilming = 2.0f;
 
         private const float AutoLodActivationRadiusMultiplier = 3.0f;
         private const float AutoLodDeactivationRadiusMultiplier = 5.0f;
@@ -241,6 +245,13 @@ namespace ManaGeoTools.Code.Planet
         /// own pattern of a PlanetNode-owned setting an Inspector checkbox flips directly.
         /// </summary>
         public bool AutoLodEnabled { get; set; } = false;
+
+        /// <summary>
+        /// While filming: whether a patch this wide (cube units) about a local centre and radius is in the picture and too
+        /// big to wear the sharp picture it is near enough to need, so it splits though its heights are fine enough.
+        /// Otherwise sharp ground stops in a hard edge at the first patch wider than a picture.
+        /// </summary>
+        internal Func<float, Vector3, float, bool>? TooWideForPicture { get; set; }
 
         /// <summary>
         /// Live toggle for UpdateNearOcean, mirroring AutoLodEnabled. On by default: unlike auto-LOD it
@@ -1375,8 +1386,25 @@ namespace ManaGeoTools.Code.Planet
             {
                 return;
             }
-            if (!AutoLodEnabled || !Monitor.TryEnter(_rebuildLock))
+            if (!AutoLodEnabled)
             {
+                return;
+            }
+            // While filming nothing need keep up with real time, and every step waits for its ground.
+            var startsPerFrame = AutoLodStartsPerFrame;
+            var mergesPerFrame = AutoLodMergesPerFrame;
+            if (ManaFilmWait.Active)
+            {
+                startsPerFrame = AutoLodChangesPerFrameFilming;
+                mergesPerFrame = AutoLodChangesPerFrameFilming;
+            }
+            if (ManaFilmWait.Keep)
+            {
+                mergesPerFrame = 0;
+            }
+            if (!Monitor.TryEnter(_rebuildLock))
+            {
+                ManaFilmWait.Hold("ground");
                 return;
             }
 
@@ -1432,6 +1460,12 @@ namespace ManaGeoTools.Code.Planet
                     var groundDistance = NearestGroundDistance(leaf.LocalBoundsSphere, cameraDirection);
 
                     var patchTarget = PatchTargetMetersPerPixel(targetMetersPerPixel, altitude, groundDistance);
+                    var tooWide = TooWideForPicture?.Invoke(leaf.Mesh.MaxU - leaf.Mesh.MinU, leaf.LocalBoundsSphere.LocalCenter, leaf.LocalBoundsSphere.LocalRadius) == true;
+                    if (tooWide)
+                    {
+                        refinements.Add((key, groundDistance, status != PatchUpresStatus.Done));
+                        continue;
+                    }
                     if (groundDistance < activationRadius)
                     {
                         // Proximity alone isn't enough to escalate once the patch's current source data
@@ -1458,7 +1492,7 @@ namespace ManaGeoTools.Code.Planet
                 var started = 0;
                 foreach (var (key, _, upres) in refinements)
                 {
-                    if (started >= AutoLodStartsPerFrame)
+                    if (started >= startsPerFrame)
                     {
                         break;
                     }
@@ -1477,7 +1511,7 @@ namespace ManaGeoTools.Code.Planet
                 var merges = 0;
                 foreach (var parentKey in mergeCandidateParents)
                 {
-                    if (merges >= AutoLodMergesPerFrame)
+                    if (merges >= mergesPerFrame)
                     {
                         break;
                     }
@@ -1495,6 +1529,10 @@ namespace ManaGeoTools.Code.Planet
                     var mergedMinV = childLeaves.Min(l => l.Mesh.MinV);
                     var mergedMaxV = childLeaves.Max(l => l.Mesh.MaxV);
                     var unionLocalBounds = ComputePatchLocalBoundsSphere(faceNormal, mergedMinU, mergedMaxU, mergedMinV, mergedMaxV, Radius);
+                    if (TooWideForPicture?.Invoke(mergedMaxU - mergedMinU, unionLocalBounds.LocalCenter, unionLocalBounds.LocalRadius) == true)
+                    {
+                        continue;
+                    }
                     var unionGroundDistance = NearestGroundDistance(unionLocalBounds, cameraDirection);
                     // Folded for detail only when what the merge makes (one zoom coarser, or the baseline) is itself still
                     // twice as fine as needed: the first refinement jumps from the 28 km baseline to zoom 7, and judging
@@ -1506,6 +1544,15 @@ namespace ManaGeoTools.Code.Planet
                     {
                         merges++;
                         TryMergeSiblingGroup(parentKey);
+                    }
+                }
+
+                if (ManaFilmWait.Active)
+                {
+                    var status = GetStreamingStatus();
+                    if (status.PatchesUpresInProgress > 0 || !_splitPending.IsEmpty || !_mergePending.IsEmpty)
+                    {
+                        ManaFilmWait.Hold("ground");
                     }
                 }
             }
@@ -1585,7 +1632,13 @@ namespace ManaGeoTools.Code.Planet
         private static float PatchTargetMetersPerPixel(float targetMetersPerPixel, float altitude, float groundDistance)
         {
             var reach = MathF.Sqrt(altitude * altitude + groundDistance * groundDistance) / MathF.Max(0.001f, altitude);
-            return targetMetersPerPixel * reach * MathF.Sqrt(reach) * AutoLodPixelsPerSample;
+            // Finer, so a change of detail is small; a rehearsed take has none, and keeps every patch in memory.
+            var pixelsPerSample = AutoLodPixelsPerSample;
+            if (ManaFilmWait.Active && !ManaFilmWait.Keep)
+            {
+                pixelsPerSample = AutoLodPixelsPerSampleFilming;
+            }
+            return targetMetersPerPixel * reach * MathF.Sqrt(reach) * pixelsPerSample;
         }
 
         // Finer than needed by more than a merge undoes (one level, twice as coarse) and then twice again, so a patch

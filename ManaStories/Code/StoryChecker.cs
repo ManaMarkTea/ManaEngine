@@ -13,6 +13,16 @@ namespace ManaStories
         public const double MaxShotSeconds = 20.0;
         public const double MaxStorySeconds = 90.0;
 
+        /// <summary>A shot marked <c>continuous</c> is the whole film in one unbroken take, so it may run as long as a story.</summary>
+        private static double MaxSeconds(JsonNode shot)
+        {
+            if (Truthy(shot.Get("continuous")))
+            {
+                return MaxStorySeconds;
+            }
+            return MaxShotSeconds;
+        }
+
         /// <summary>Effect names a show or hide may play; anything with a "/" is taken as a pixelfx id as it is.</summary>
         public static readonly Dictionary<string, string> Effects = new()
         {
@@ -190,9 +200,9 @@ namespace ManaStories
                 }
                 level = shotLevel;
                 var seconds = 3.0;
-                if (!IsNumber(shot.Get("seconds")) || Num(shot.Get("seconds")) < 0.5 || Num(shot.Get("seconds")) > MaxShotSeconds)
+                if (!IsNumber(shot.Get("seconds")) || Num(shot.Get("seconds")) < 0.5 || Num(shot.Get("seconds")) > MaxSeconds(shot))
                 {
-                    problems.Add($"{where}: seconds must be between 0.5 and {MaxShotSeconds:0.##}.");
+                    problems.Add($"{where}: seconds must be between 0.5 and {MaxSeconds(shot):0.##}.");
                 }
                 else
                 {

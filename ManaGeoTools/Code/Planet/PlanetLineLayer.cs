@@ -1,3 +1,4 @@
+using ManaCore.Loading;
 using System.Diagnostics;
 using Mana;
 using Mana.Code;
@@ -132,7 +133,7 @@ namespace ManaGeoTools.Code.Planet
             AdoptFinished(planet);
 
             var now = _clock.Elapsed.TotalSeconds;
-            if (now - _lastUpdate < UpdateSeconds)
+            if (now - _lastUpdate < UpdateSeconds && !ManaFilmWait.Active)
             {
                 return;
             }
@@ -163,7 +164,7 @@ namespace ManaGeoTools.Code.Planet
             var dropped = 0;
             foreach (var (key, cell) in _cells.ToList())
             {
-                if (!keep.Contains(key))
+                if (!keep.Contains(key) && !ManaFilmWait.Keep)
                 {
                     if (cell.Geometry != null)
                     {
@@ -183,6 +184,10 @@ namespace ManaGeoTools.Code.Planet
             {
                 StartLoads(wanted, leaves, planet.Radius, now);
                 StartDrape(leaves, planet.Radius);
+            }
+            if (leaves == null || _drapeWork != null || _cells.Values.Any(cell => cell.Work != null))
+            {
+                ManaFilmWait.Hold(_groupName);
             }
 
             ApplyLook(altitudeKm, resize);
@@ -213,7 +218,7 @@ namespace ManaGeoTools.Code.Planet
                     cell = new LineCell(key, ClassCount);
                     _cells[key] = cell;
                 }
-                if (running >= MaxLoads)
+                if (running >= MaxLoads && !ManaFilmWait.Active)
                 {
                     continue;
                 }
@@ -221,7 +226,7 @@ namespace ManaGeoTools.Code.Planet
                 {
                     continue;
                 }
-                if (cell.Geometry != null && !Rebuilds(cell.Level, level))
+                if (cell.Geometry != null && (!Rebuilds(cell.Level, level) || (ManaFilmWait.Keep && level > cell.Level)))
                 {
                     continue;
                 }
@@ -248,7 +253,7 @@ namespace ManaGeoTools.Code.Planet
                 {
                     continue;
                 }
-                if (built >= BuildsPerFrame && work.IsCompletedSuccessfully && work.Result != null)
+                if (built >= BuildsPerFrame && !ManaFilmWait.Active && work.IsCompletedSuccessfully && work.Result != null)
                 {
                     continue;
                 }

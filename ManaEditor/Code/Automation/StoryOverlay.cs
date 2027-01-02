@@ -18,6 +18,9 @@ namespace ManaEditor.Code.Automation
     {
         private static readonly ConditionalWeakTable<ManaContext, StoryOverlay> Overlays = new();
 
+        // Room for a whole minute and a half filmed in one take, whose pictures all stay until it ends (64 MB, stories only).
+        private const int AtlasSize = 4096;
+
         private readonly ManaContext _context;
         private readonly Dictionary<string, (UiImage Image, Vector2 Size)> _items = new(StringComparer.Ordinal);
         private UiRoot? _root;
@@ -41,7 +44,7 @@ namespace ManaEditor.Code.Automation
             }
             if (_root == null || _frame == null)
             {
-                _root = new UiRoot(new ManaFontManager());
+                _root = new UiRoot(new ManaFontManager(images: new ManaImageAtlas(AtlasSize, AtlasSize)));
                 // The story's frame, centred in the window: positions are in its own pixels.
                 _frame = new Canvas
                 {

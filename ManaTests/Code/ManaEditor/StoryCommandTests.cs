@@ -38,5 +38,25 @@ public static class StoryCommandChecks
         Check("blink clamps without inverting the eye", Near(eye.Scale.Y, 0.04f));
         rig.Apply(default);
         Check("rest restores the face", mouth.Scale == new Vector3(2) && eye.Scale == Vector3.One);
+
+        var script = Path.Combine(Path.GetTempPath(), $"mana-move-{Guid.NewGuid():N}.json");
+        File.WriteAllText(script, "[{\"type\":\"move\",\"name\":\"Craft\",\"motion\":{\"\":[[0,0,0,0,0,0,0.5],[1,0,0,0,0,0]]}},{\"type\":\"wait\",\"frames\":4}]");
+        try
+        {
+            var craft = new ManaSceneNode(context, Matrix4x4.Identity) { Name = "Craft", Scale = new Vector3(4) };
+            var scene = new ManaScene(context);
+            context.World.Scenes.Add(scene);
+            scene.Children.Add(craft);
+            var runner = new Mana.Code.Automation.ManaCommandRunner(script, context);
+            StoryCommands.Register(runner);
+            runner.Tick();
+            Check("move sizes a node as a share of its placed size", craft.Scale == new Vector3(2), $"{craft.Scale}");
+            runner.Tick();
+            Check("a track with no size leaves it alone", craft.Scale == new Vector3(2) && craft.Position.X == 1.0f, $"{craft.Scale} {craft.Position}");
+        }
+        finally
+        {
+            File.Delete(script);
+        }
     }
 }

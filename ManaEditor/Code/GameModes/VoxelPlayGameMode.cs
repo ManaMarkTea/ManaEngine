@@ -292,6 +292,8 @@ namespace Mana.Code.GameModes
                     () => _levelSelectOpen && _pendingLevel == null, SafeArea));
             }
             layer.Children.Add(ManaScriptBanner.Build(host.Root.Theme, () => _commandRunner));
+            // A clean take is of the scene alone, in the window as in its frames.
+            layer.BindPolled(el => el.Visibility, () => Mana.Code.UI.ManaEditorGizmos.FullWindowView ? Visibility.Collapsed : Visibility.Visible);
             host.Root.Content = layer;
         }
 
@@ -581,6 +583,8 @@ namespace Mana.Code.GameModes
             });
             _commandRunner.Register("ui_click", command => ClickLabel(command.Name));
             FlightSelectionOverlay.RegisterCommand(_commandRunner, Context.World);
+            // Films are made here too: the window then shows what is being filmed, with no editor around it.
+            ManaEditor.Code.Automation.StoryCommands.Register(_commandRunner);
         }
 
         private Mana.Code.Networking.ManaNetSession? _net;

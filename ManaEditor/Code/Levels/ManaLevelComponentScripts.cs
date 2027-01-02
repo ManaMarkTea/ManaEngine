@@ -132,6 +132,13 @@ namespace ManaEditor.Code.Levels
                     ComponentType = typeof(ManaGeoTools.Code.Planet.PlanetImageryComponent),
                     Create = node => new ManaGeoTools.Code.Planet.PlanetImageryComponent(node)
                 },
+                // The planet in colours of one's own, by height and depth, in place of its satellite picture; beside a PlanetImagery.
+                new()
+                {
+                    Type = ManaGeoTools.Code.Planet.PlanetPaintComponent.ScriptType,
+                    ComponentType = typeof(ManaGeoTools.Code.Planet.PlanetPaintComponent),
+                    Create = node => new ManaGeoTools.Code.Planet.PlanetPaintComponent(node)
+                },
                 // OpenStreetMap's larger roads drawn on a planet near the camera (ManaGeoTools); nothing on any other node.
                 new()
                 {
@@ -372,6 +379,7 @@ namespace ManaEditor.Code.Levels
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaUiCanvasComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaGeoTools.Code.Flights.FlightTrafficComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaGeoTools.Code.Planet.PlanetImageryComponent))]
+        [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaGeoTools.Code.Planet.PlanetPaintComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaGeoTools.Code.Planet.PlanetRoadsComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaAudioSourceComponent))]
         [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(ManaBoxColliderComponent))]
